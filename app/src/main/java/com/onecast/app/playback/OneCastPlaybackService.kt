@@ -138,6 +138,13 @@ class OneCastPlaybackService : MediaLibraryService() {
             }
         })
 
+        // Live-sync Skip Silence and audio effects settings to ExoPlayer
+        serviceScope.launch {
+            container.settingsRepository.settingsFlow.collect { settings ->
+                player.skipSilenceEnabled = settings.skipSilence
+            }
+        }
+
         // Periodic position persistence every 8 seconds during podcast/audiobook playback
         serviceScope.launch {
             while (true) {
