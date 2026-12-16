@@ -11,5 +11,6 @@
 *.jks
 *.keystore
 TASK.md
+REQ.md
 stitch_unified_audio_player.zip
 .keenable/

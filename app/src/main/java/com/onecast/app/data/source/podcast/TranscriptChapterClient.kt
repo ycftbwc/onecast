@@ -10,10 +10,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 @Serializable
-private data class JsonChaptersDoc(val chapters: List<JsonChapterDto> = emptyList())
+internal data class JsonChaptersDoc(val chapters: List<JsonChapterDto> = emptyList())
 
 @Serializable
-private data class JsonChapterDto(
+internal data class JsonChapterDto(
     val startTime: Double = 0.0,
     val title: String = "",
     val img: String = "",
@@ -21,10 +21,10 @@ private data class JsonChapterDto(
 )
 
 @Serializable
-private data class JsonTranscriptDoc(val segments: List<JsonSegmentDto> = emptyList())
+internal data class JsonTranscriptDoc(val segments: List<JsonSegmentDto> = emptyList())
 
 @Serializable
-private data class JsonSegmentDto(
+internal data class JsonSegmentDto(
     val startTime: Double = 0.0,
     val endTime: Double = 0.0,
     val body: String = "",

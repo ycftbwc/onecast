@@ -3,14 +3,17 @@ package com.onecast.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,17 +23,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -41,6 +42,8 @@ import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -67,6 +71,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -197,7 +203,8 @@ fun OneCastTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showBrandMark) {
@@ -225,14 +232,14 @@ fun OneCastTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onSearchClick) {
+        IconButton(onClick = onSearchClick, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = "Search",
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
-        IconButton(onClick = onSettingsClick) {
+        IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Settings,
                 contentDescription = "Settings",
@@ -271,15 +278,19 @@ fun FilterChipStrip(
                 color = bg,
                 border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
+                    .heightIn(min = 38.dp)
                     .clip(CircleShape)
                     .clickable { onSelect(index) },
             ) {
-                Text(
-                    text = options[index],
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = fg,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = options[index],
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = fg,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    )
+                }
             }
         }
     }
@@ -298,6 +309,7 @@ fun AudioItemRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -319,7 +331,7 @@ fun AudioItemRow(
                 ) {
                     Text(
                         text = "LIVE",
-                        style = MonoTabularStyle.copy(fontSize = 8.spColorSafe()),
+                        style = MonoTabularStyle.copy(fontSize = TextUnit(8f, TextUnitType.Sp)),
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                     )
@@ -358,7 +370,7 @@ fun AudioItemRow(
                     .size(18.dp),
             )
         } else if (onDownloadClick != null && !item.isLive) {
-            IconButton(onClick = onDownloadClick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onDownloadClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.Download,
                     contentDescription = "Download",
@@ -368,7 +380,7 @@ fun AudioItemRow(
             }
         }
         if (onMenuClick != null) {
-            IconButton(onClick = onMenuClick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "More options",
@@ -380,8 +392,6 @@ fun AudioItemRow(
     }
 }
 
-private fun Int.spColorSafe() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
-
 @Composable
 fun MiniPlayerBar(
     item: AudioItem,
@@ -389,34 +399,62 @@ fun MiniPlayerBar(
     positionMs: Long,
     durationMs: Long,
     icyTitle: String,
+    showPrevNext: Boolean,
+    swipeDownToDismiss: Boolean,
+    disableSwipeToSkip: Boolean,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
+    onDismissMiniPlayer: () -> Unit,
     onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val progress = if (item.isLive) 1f else if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val animatedY by animateFloatAsState(
+        targetValue = dragY,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "mini_y",
+    )
     val trackBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val barColor = CrimsonContainer
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
+            .graphicsLayer {
+                translationY = animatedY.coerceAtLeast(0f)
+                alpha = (1f - (animatedY.coerceAtLeast(0f) / 220f)).coerceIn(0.2f, 1f)
+            }
             .clip(RoundedCornerShape(12.dp))
-            .pointerInput(item.id) {
-                detectHorizontalDragGestures(
+            .pointerInput(item.id, swipeDownToDismiss, disableSwipeToSkip) {
+                detectDragGestures(
                     onDragEnd = {
-                        if (abs(dragDelta) > 90f) {
-                            if (dragDelta < 0f) onSkipNext() else onSkipPrevious()
+                        if (swipeDownToDismiss && dragY > 90f) {
+                            onDismissMiniPlayer()
+                        } else if (!disableSwipeToSkip && abs(dragX) > 100f && abs(dragX) > abs(dragY)) {
+                            if (dragX < 0f) onSkipNext() else onSkipPrevious()
                         }
-                        dragDelta = 0f
+                        dragX = 0f
+                        dragY = 0f
                     },
-                    onHorizontalDrag = { _, amount -> dragDelta += amount },
+                    onDragCancel = {
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDrag = { _, delta ->
+                        if (swipeDownToDismiss && (dragY > 8f || (delta.y > 0f && abs(delta.y) > abs(delta.x)))) {
+                            dragY = (dragY + delta.y).coerceAtLeast(0f)
+                        } else if (!disableSwipeToSkip) {
+                            dragX += delta.x
+                        }
+                    },
                 )
             }
             .clickable(onClick = onOpenNowPlaying),
@@ -458,12 +496,22 @@ fun MiniPlayerBar(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = onTogglePlay) {
+                if (showPrevNext) {
+                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.SkipPrevious, "Previous", tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                IconButton(onClick = onTogglePlay, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+                if (showPrevNext) {
+                    IconButton(onClick = onSkipNext, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.SkipNext, "Next", tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
             Box(

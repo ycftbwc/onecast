@@ -5,12 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,40 +43,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.SearchResults
-import com.onecast.app.data.repository.DiscoverFeeds
+import com.onecast.app.ui.DirectoryState
 import com.onecast.app.ui.components.ArtworkImage
 import com.onecast.app.ui.components.AudioItemRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
 import com.onecast.app.ui.screens.home.CollectionSquareCard
-import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import kotlinx.collections.immutable.persistentListOf
 
 private val SEARCH_TABS = persistentListOf("All", "Music", "Radio", "Podcasts", "Books", "Local")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverScreen(
     query: String,
     searchResults: SearchResults,
-    feeds: DiscoverFeeds,
+    directoryState: DirectoryState,
     activeItemId: String?,
     isPlaying: Boolean,
     onQueryChange: (String) -> Unit,
+    onBrowseDirectory: (String, String) -> Unit,
     onSettingsClick: () -> Unit,
     onOpenAddUrl: () -> Unit,
     onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
     onOpenCollection: (CollectionItem) -> Unit,
     onToggleSubscribe: (CollectionItem) -> Unit,
-    onToggleLike: (AudioItem) -> Unit,
     onOpenMenu: (AudioItem) -> Unit,
     onDownloadItem: (AudioItem) -> Unit,
 ) {
@@ -83,11 +83,11 @@ fun DiscoverScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
             OneCastTopBar(
-                title = "Discover",
+                title = "Search & Directory",
                 onSearchClick = {},
                 onSettingsClick = onSettingsClick,
             )
@@ -132,7 +132,7 @@ fun DiscoverScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AddLink,
-                        contentDescription = "Paste Stream / RSS URL",
+                        contentDescription = "Paste Stream, Spotify, RSS, or Track URL",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(12.dp),
                     )
@@ -241,84 +241,98 @@ fun DiscoverScreen(
                 }
             }
         } else {
-            // Explore 2x2 Category Cards matching mockup
-            item(key = "explore_h") {
-                SectionTitle("Explore")
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ExploreTile("Ambient & Focus", Color(0xFF1F2937), Modifier.weight(1f)) {
-                            onQueryChange("ambient focus")
-                        }
-                        ExploreTile("World Radio", Color(0xFF4C1D95), Modifier.weight(1f)) {
-                            onQueryChange("jazz radio")
+            // Pure on-demand open directory explorer — zero preloaded or hardcoded items
+            item(key = "dir_intro") {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Open directory", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Pick a category below to query live Radio-Browser, LibriVox, or Podcast directories on demand, or search anything above.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
+
+                    Text("Radio by tag", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Top Voted", "Jazz", "Ambient", "Classical", "Electronic", "News", "Lo-Fi", "Rock").forEach { tag ->
+                            DirectoryFilterChip(tag) { onBrowseDirectory("radio", tag) }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ExploreTile("Tech & Design", Color(0xFF064E3B), Modifier.weight(1f)) {
-                            onQueryChange("technology design")
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("Audiobooks by genre", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Latest Catalog", "Fiction", "Philosophy", "Science", "History", "Poetry", "Adventure").forEach { genre ->
+                            DirectoryFilterChip(genre) { onBrowseDirectory("books", genre) }
                         }
-                        ExploreTile("Classic Fiction", Color(0xFF78350F), Modifier.weight(1f)) {
-                            onQueryChange("Moby Dick")
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("Podcasts by topic", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Technology", "Science", "History", "Design", "Music", "News").forEach { topic ->
+                            DirectoryFilterChip(topic) { onBrowseDirectory("podcasts", topic) }
                         }
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(18.dp))
             }
 
-            if (feeds.featuredMusic.isNotEmpty()) {
-                item(key = "feat_music_h") { SectionTitle("Featured Music") }
-                items(feeds.featuredMusic.take(5), key = { "fm_${it.id}" }) { track ->
+            if (directoryState.isLoading) {
+                item(key = "dir_load") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(color = CrimsonPrimary)
+                    }
+                }
+            } else if (directoryState.selectedCategoryLabel.isNotBlank()) {
+                item(key = "dir_res_h") {
+                    SectionTitle(directoryState.selectedCategoryLabel)
+                }
+                items(directoryState.radioStations, key = { "dr_${it.id}" }) { station ->
                     AudioItemRow(
-                        item = track,
+                        item = station,
                         isPlayingNow = isPlaying,
-                        isActiveItem = track.id == activeItemId,
-                        onClick = { onPlayItem(track, feeds.featuredMusic) },
-                        onMenuClick = { onOpenMenu(track) },
-                        onDownloadClick = { onDownloadItem(track) },
+                        isActiveItem = station.id == activeItemId,
+                        onClick = { onPlayItem(station, directoryState.radioStations) },
+                        onMenuClick = { onOpenMenu(station) },
                     )
                 }
-                item(key = "feat_music_sp") { Spacer(Modifier.height(14.dp)) }
-            }
-
-            item(key = "feat_radio_h") { SectionTitle("Top World Radio") }
-            items(feeds.topStations.take(6), key = { "fr_${it.id}" }) { st ->
-                AudioItemRow(
-                    item = st,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = st.id == activeItemId,
-                    onClick = { onPlayItem(st, feeds.topStations) },
-                    onMenuClick = { onOpenMenu(st) },
-                )
-            }
-
-            item(key = "feat_pod_h") {
-                Spacer(Modifier.height(14.dp))
-                SectionTitle("Trending Podcasts")
-            }
-            items(feeds.trendingPodcasts.take(5), key = { "fp_${it.id}" }) { show ->
-                CollectionDiscoverRow(
-                    collection = show,
-                    onOpen = { onOpenCollection(show) },
-                    onToggleSubscribe = { onToggleSubscribe(show) },
-                )
-            }
-
-            item(key = "feat_book_h") {
-                Spacer(Modifier.height(14.dp))
-                SectionTitle("Public Domain Audiobooks")
-            }
-            items(feeds.classicAudiobooks.take(6), key = { "fb_${it.id}" }) { book ->
-                CollectionDiscoverRow(
-                    collection = book,
-                    onOpen = { onOpenCollection(book) },
-                    onToggleSubscribe = { onToggleSubscribe(book) },
-                )
+                items(directoryState.collections, key = { "dc_${it.id}" }) { col ->
+                    CollectionDiscoverRow(
+                        collection = col,
+                        onOpen = { onOpenCollection(col) },
+                        onToggleSubscribe = { onToggleSubscribe(col) },
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DirectoryFilterChip(label: String, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .heightIn(min = 38.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        )
     }
 }
 
@@ -327,45 +341,8 @@ private fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
     )
-}
-
-@Composable
-private fun ExploreTile(
-    title: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .height(68.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                color = accent,
-                shape = RoundedCornerShape(4.dp),
-                modifier = Modifier.size(width = 4.dp, height = 32.dp),
-            ) {}
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                maxLines = 2,
-            )
-        }
-    }
 }
 
 @Composable
@@ -377,6 +354,7 @@ private fun CollectionDiscoverRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clickable(onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +376,7 @@ private fun CollectionDiscoverRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onToggleSubscribe) {
+        IconButton(onClick = onToggleSubscribe, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = if (collection.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
                 contentDescription = "Subscribe or Save",

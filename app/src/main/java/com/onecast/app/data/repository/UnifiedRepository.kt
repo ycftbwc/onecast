@@ -3,7 +3,6 @@ package com.onecast.app.data.repository
 import android.content.Context
 import com.onecast.app.core.cache.MediaCacheManager
 import com.onecast.app.core.database.BookmarkEntity
-import com.onecast.app.core.database.CacheEntryEntity
 import com.onecast.app.core.database.ChapterCacheEntity
 import com.onecast.app.core.database.HistoryEntity
 import com.onecast.app.core.database.LyricsCacheEntity
@@ -25,10 +24,14 @@ import com.onecast.app.core.model.SearchResults
 import com.onecast.app.core.model.TranscriptCue
 import com.onecast.app.core.network.NetworkModule
 import com.onecast.app.data.source.audiobook.LibriVoxClient
+import com.onecast.app.data.source.music.ExternalMusicLinkResolver
 import com.onecast.app.data.source.music.InnerTubeClient
+import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
 import com.onecast.app.data.source.music.LrcParser
 import com.onecast.app.data.source.music.LrclibClient
+import com.onecast.app.data.source.music.ReturnYouTubeDislikeClient
+import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.OpmlManager
 import com.onecast.app.data.source.podcast.RssPodcastParser
@@ -40,10 +43,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -85,14 +86,6 @@ object StatsCalculator {
     }
 }
 
-@Serializable
-data class DiscoverFeeds(
-    val featuredMusic: List<AudioItem> = emptyList(),
-    val topStations: List<AudioItem> = emptyList(),
-    val trendingPodcasts: List<CollectionItem> = emptyList(),
-    val classicAudiobooks: List<CollectionItem> = emptyList(),
-)
-
 class UnifiedRepository(
     private val context: Context,
     private val db: OneCastDatabase,
@@ -105,6 +98,9 @@ class UnifiedRepository(
     val podcastClient: ItunesPodcastClient,
     val transcriptClient: TranscriptChapterClient,
     val libraVox: LibriVoxClient,
+    val sponsorBlock: SponsorBlockClient,
+    val rydClient: ReturnYouTubeDislikeClient,
+    val scrobbler: ListenBrainzScrobbler,
 ) {
     private val audioDao = db.audioItemDao()
     private val collectionDao = db.collectionDao()
@@ -115,32 +111,19 @@ class UnifiedRepository(
     private val cacheDao = db.cacheDao()
 
     val likedItemsFlow: Flow<List<AudioItem>> = audioDao.observeLiked().map { list -> list.map { it.toModel() } }
+    val pinnedItemsFlow: Flow<List<AudioItem>> = audioDao.observePinned().map { list -> list.map { it.toModel() } }
     val savedStationsFlow: Flow<List<AudioItem>> = audioDao.observeByType(MediaType.RADIO.name).map { list -> list.map { it.toModel() } }
     val downloadedItemsFlow: Flow<List<AudioItem>> = audioDao.observeDownloaded().map { list -> list.map { it.toModel() } }
     val recordingsFlow: Flow<List<AudioItem>> = audioDao.observeByType(MediaType.RECORDING.name).map { list -> list.map { it.toModel() } }
     val localAudioFlow: Flow<List<AudioItem>> = audioDao.observeLocalAudio().map { list -> list.map { it.toModel() } }
     val inProgressFlow: Flow<List<AudioItem>> = audioDao.observeInProgress().map { list -> list.map { it.toModel() } }
     val subscribedCollectionsFlow: Flow<List<CollectionItem>> = collectionDao.observeSubscribed().map { list -> list.map { it.toModel() } }
-    val queueFlow: Flow<List<AudioItem>> = queueDao.observeQueue().map { list -> list.map { it.toModel() } }
+    val recentItemsFlow: Flow<List<AudioItem>> = historyDao.observeRecentDistinctItems().map { list -> list.map { it.toModel() } }
     val historyFlow: Flow<List<HistoryEntry>> = historyDao.observeRecent().map { list -> list.map { it.toModel() } }
     val statsFlow: Flow<ListeningStats> = historyFlow.map { StatsCalculator.computeStats(it) }
 
     fun observeBookmarks(itemId: String): Flow<List<Bookmark>> =
         bookmarkDao.observeForItem(itemId).map { list -> list.map { it.toModel() } }
-
-    fun observeCollection(collectionId: String): Flow<CollectionDetail?> = combine(
-        collectionDao.observeById(collectionId),
-        audioDao.observeByCollection(collectionId),
-    ) { col, items ->
-        col ?: return@combine null
-        CollectionDetail(
-            collection = col.toModel(),
-            items = items.map { it.toModel() }.toImmutableList(),
-        )
-    }
-
-    fun observePlaylistItems(playlistId: String): Flow<List<AudioItem>> =
-        playlistDao.observePlaylistItems(playlistId).map { list -> list.map { it.toModel() } }
 
     suspend fun getItemById(id: String): AudioItem? = withContext(Dispatchers.IO) {
         audioDao.getById(id)?.toModel()
@@ -150,11 +133,16 @@ class UnifiedRepository(
         queueDao.getQueueOnce().map { it.toModel() }
     }
 
+    suspend fun getSmartDownloadCandidates(limit: Int): List<AudioItem> = withContext(Dispatchers.IO) {
+        historyDao.getFrequentlyPlayed(limit).map { it.toModel() }.filter { !it.isDownloaded }
+    }
+
     suspend fun saveAudioItem(item: AudioItem) = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val merged = if (existing != null) {
             item.copy(
                 isLiked = item.isLiked || existing.isLiked,
+                isPinned = item.isPinned || existing.isPinned,
                 isDownloaded = item.isDownloaded || existing.isDownloaded,
                 localFilePath = item.localFilePath ?: existing.localFilePath,
                 positionMs = maxOf(item.positionMs, existing.positionMs),
@@ -175,6 +163,17 @@ class UnifiedRepository(
         nextLiked
     }
 
+    suspend fun togglePin(item: AudioItem): Boolean = withContext(Dispatchers.IO) {
+        val existing = audioDao.getById(item.id)
+        val nextPinned = !(existing?.isPinned ?: item.isPinned)
+        if (existing == null) {
+            audioDao.upsert(item.copy(isPinned = nextPinned).toEntity())
+        } else {
+            audioDao.setPinned(item.id, nextPinned)
+        }
+        nextPinned
+    }
+
     suspend fun toggleSubscribe(collection: CollectionItem): Boolean = withContext(Dispatchers.IO) {
         val existing = collectionDao.getById(collection.id)
         val nextSub = !(existing?.isSubscribed ?: collection.isSubscribed)
@@ -186,16 +185,21 @@ class UnifiedRepository(
         nextSub
     }
 
-    suspend fun createPlaylist(title: String, initialItems: List<AudioItem> = emptyList()): CollectionItem = withContext(Dispatchers.IO) {
+    suspend fun setPlaylistTags(collectionId: String, tags: String) = withContext(Dispatchers.IO) {
+        collectionDao.setTags(collectionId, tags.trim())
+    }
+
+    suspend fun createPlaylist(title: String, tags: String = "", initialItems: List<AudioItem> = emptyList()): CollectionItem = withContext(Dispatchers.IO) {
         val id = "pl_${UUID.randomUUID().toString().take(8)}"
         val col = CollectionItem(
             id = id,
             mediaType = MediaType.MUSIC,
             title = title.trim(),
-            subtitle = "Custom playlist · ${initialItems.size} items",
+            subtitle = "Playlist · ${initialItems.size} items",
             author = "You",
             itemCount = initialItems.size,
             isSubscribed = true,
+            tags = tags.trim(),
         )
         collectionDao.upsert(col.toEntity())
         initialItems.forEachIndexed { index, audioItem ->
@@ -211,7 +215,7 @@ class UnifiedRepository(
         playlistDao.addItem(PlaylistItemEntity(playlistId = playlistId, itemId = item.id, sortOrder = nextOrd, addedAtMs = System.currentTimeMillis()))
         val col = collectionDao.getById(playlistId)
         if (col != null) {
-            collectionDao.upsert(col.copy(itemCount = col.itemCount + 1, subtitle = "Custom playlist · ${col.itemCount + 1} items", updatedAtMs = System.currentTimeMillis()))
+            collectionDao.upsert(col.copy(itemCount = col.itemCount + 1, subtitle = "Playlist · ${col.itemCount + 1} items", updatedAtMs = System.currentTimeMillis()))
         }
     }
 
@@ -241,14 +245,6 @@ class UnifiedRepository(
 
     suspend fun updatePlaybackPosition(itemId: String, positionMs: Long, durationMs: Long) = withContext(Dispatchers.IO) {
         audioDao.updatePosition(itemId, positionMs, durationMs)
-    }
-
-    suspend fun markPlayed(itemId: String, played: Boolean) = withContext(Dispatchers.IO) {
-        audioDao.setPlayed(itemId, played)
-    }
-
-    suspend fun markDownloaded(itemId: String, downloaded: Boolean, localPath: String? = null) = withContext(Dispatchers.IO) {
-        audioDao.setDownloaded(itemId, downloaded, localPath)
     }
 
     suspend fun addBookmark(item: AudioItem, positionMs: Long, note: String) = withContext(Dispatchers.IO) {
@@ -361,40 +357,25 @@ class UnifiedRepository(
         )
     }
 
-    suspend fun loadDiscoverFeeds(forceRefresh: Boolean = false): DiscoverFeeds = withContext(Dispatchers.IO) {
-        val cacheKey = "discover_feeds_v1"
-        if (!forceRefresh) {
-            val cached = cacheDao.getApiCache(cacheKey)
-            if (cached != null && System.currentTimeMillis() - cached.fetchedAtMs < cached.ttlMs) {
-                runCatching { return@withContext NetworkModule.json.decodeFromString<DiscoverFeeds>(cached.payload) }
-            }
+    // Pure on-demand open directory queries (triggered only when user explicitly taps a directory tag/genre)
+    suspend fun queryRadioDirectoryByTag(tag: String): List<AudioItem> = withContext(Dispatchers.IO) {
+        if (tag.equals("Top Voted", ignoreCase = true)) {
+            radioClient.getTopStations(30)
+        } else {
+            radioClient.getStationsByTag(tag.lowercase(), 30)
         }
+    }
 
-        coroutineScope {
-            val musicDef = async { runCatching { innerTube.getHomeOrCharts("FEmusic_charts") }.getOrNull() }
-            val radioDef = async { runCatching { radioClient.getTopStations(15) }.getOrDefault(emptyList()) }
-            val podDef = async { runCatching { podcastClient.searchPodcasts("technology design science", 12) }.getOrDefault(emptyList()) }
-            val bookDef = async { runCatching { libraVox.browseRecent(12).map { it.collection } }.getOrDefault(emptyList()) }
-
-            val musicRes = musicDef.await()
-            val feeds = DiscoverFeeds(
-                featuredMusic = musicRes?.tracks.orEmpty().take(12),
-                topStations = (radioDef.await().ifEmpty { fallbackStations() }).take(12),
-                trendingPodcasts = (podDef.await().ifEmpty { fallbackPodcasts() }).take(12),
-                classicAudiobooks = (bookDef.await().ifEmpty { fallbackAudiobooks() }).take(12),
-            )
-            runCatching {
-                cacheDao.putApiCache(
-                    CacheEntryEntity(
-                        cacheKey = cacheKey,
-                        payload = NetworkModule.json.encodeToString(DiscoverFeeds.serializer(), feeds),
-                        fetchedAtMs = System.currentTimeMillis(),
-                        ttlMs = 30L * 60L * 1000L,
-                    ),
-                )
-            }
-            feeds
+    suspend fun queryAudiobookDirectoryByGenre(genre: String): List<CollectionItem> = withContext(Dispatchers.IO) {
+        if (genre.equals("Latest Catalog", ignoreCase = true)) {
+            libraVox.browseRecent(25).map { it.collection }
+        } else {
+            libraVox.searchByGenre(genre, 25).map { it.collection }
         }
+    }
+
+    suspend fun queryPodcastDirectory(term: String): List<CollectionItem> = withContext(Dispatchers.IO) {
+        podcastClient.searchPodcasts(term, 25)
     }
 
     suspend fun loadCollectionDetail(collection: CollectionItem): CollectionDetail = withContext(Dispatchers.IO) {
@@ -481,8 +462,19 @@ class UnifiedRepository(
     }
 
     suspend fun addBySmartUrl(rawUrl: String): Result<String> = withContext(Dispatchers.IO) {
-        val detected = SmartUrlDetector.classify(rawUrl)
-            ?: return@withContext Result.failure(IllegalArgumentException("Enter a valid http:// or https:// audio, RSS, M3U, or YouTube Music URL."))
+        val trimmed = rawUrl.trim()
+        if (ExternalMusicLinkResolver.isExternalMusicServiceUrl(trimmed)) {
+            val query = ExternalMusicLinkResolver.extractSearchQueryFromUrl(httpClient, trimmed)
+                ?: return@withContext Result.failure(IllegalStateException("Could not resolve metadata from external music link"))
+            val res = innerTube.searchMusic(query, songsOnly = true)
+            val best = res.tracks.firstOrNull()
+                ?: return@withContext Result.failure(IllegalStateException("No playable match found for "$query""))
+            saveAudioItem(best.copy(isLiked = true))
+            return@withContext Result.success("Matched & saved: ${best.title}")
+        }
+
+        val detected = SmartUrlDetector.classify(trimmed)
+            ?: return@withContext Result.failure(IllegalArgumentException("Enter a valid http:// or https:// audio, RSS, M3U, Spotify, Apple Music, TIDAL, or YouTube Music URL."))
         when (detected) {
             is DetectedUrl.YouTubeMusicTrack -> {
                 val item = AudioItem(
@@ -575,96 +567,5 @@ class UnifiedRepository(
             refreshed++
         }
         refreshed
-    }
-
-    companion object {
-        fun fallbackStations(): List<AudioItem> = listOf(
-            AudioItem(
-                id = "radio_somafm_groovesalad",
-                mediaType = MediaType.RADIO,
-                title = "SomaFM Groove Salad",
-                subtitle = "Live stream · 128 kbps · Ambient",
-                artistOrAuthor = "US · SomaFM",
-                artworkUrl = "https://somafm.com/img3/groovesalad-400.jpg",
-                streamUrl = "https://ice2.somafm.com/groovesalad-128-aac",
-                bitrateKbps = 128,
-                codec = "AAC",
-                isLive = true,
-            ),
-            AudioItem(
-                id = "radio_fip_paris",
-                mediaType = MediaType.RADIO,
-                title = "FIP Paris",
-                subtitle = "Live stream · 192 kbps · Eclectic",
-                artistOrAuthor = "FR · Radio France",
-                streamUrl = "https://icecast.radiofrance.fr/fip-hifi.aac",
-                bitrateKbps = 192,
-                codec = "AAC",
-                isLive = true,
-            ),
-            AudioItem(
-                id = "radio_kexp_seattle",
-                mediaType = MediaType.RADIO,
-                title = "KEXP 90.3 FM Seattle",
-                subtitle = "Live stream · 128 kbps · Indie",
-                artistOrAuthor = "US · KEXP",
-                streamUrl = "https://kexp-mp3-128.streamguys1.com/kexp128.mp3",
-                bitrateKbps = 128,
-                codec = "MP3",
-                isLive = true,
-            ),
-            AudioItem(
-                id = "radio_somafm_dronezone",
-                mediaType = MediaType.RADIO,
-                title = "SomaFM Drone Zone",
-                subtitle = "Live stream · 128 kbps · Atmospheric",
-                artistOrAuthor = "US · SomaFM",
-                artworkUrl = "https://somafm.com/img3/dronezone-400.jpg",
-                streamUrl = "https://ice2.somafm.com/dronezone-128-aac",
-                bitrateKbps = 128,
-                codec = "AAC",
-                isLive = true,
-            ),
-        )
-
-        fun fallbackPodcasts(): List<CollectionItem> = listOf(
-            CollectionItem(
-                id = "pod_99pi",
-                mediaType = MediaType.PODCAST,
-                title = "99% Invisible",
-                subtitle = "Roman Mars · Design & Architecture",
-                author = "Roman Mars",
-                sourceUrl = "https://feeds.simplecast.com/BqbsxVfO",
-            ),
-            CollectionItem(
-                id = "pod_darknet",
-                mediaType = MediaType.PODCAST,
-                title = "Darknet Diaries",
-                subtitle = "Jack Rhysider · Cybersecurity",
-                author = "Jack Rhysider",
-                sourceUrl = "https://feeds.megaphone.fm/darknetdiaries",
-            ),
-        )
-
-        fun fallbackAudiobooks(): List<CollectionItem> = listOf(
-            CollectionItem(
-                id = "lv_51",
-                mediaType = MediaType.AUDIOBOOK,
-                title = "Moby-Dick; or, The Whale",
-                subtitle = "Herman Melville · 135 chapters",
-                author = "Herman Melville",
-                sourceUrl = "https://librivox.org/rss/51",
-                itemCount = 135,
-            ),
-            CollectionItem(
-                id = "lv_135",
-                mediaType = MediaType.AUDIOBOOK,
-                title = "Pride and Prejudice",
-                subtitle = "Jane Austen · 61 chapters",
-                author = "Jane Austen",
-                sourceUrl = "https://librivox.org/rss/135",
-                itemCount = 61,
-            ),
-        )
     }
 }

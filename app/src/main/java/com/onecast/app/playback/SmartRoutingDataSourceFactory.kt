@@ -10,14 +10,20 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.onecast.app.core.cache.MediaCacheManager
 import com.onecast.app.core.datastore.SettingsRepository
 import com.onecast.app.core.model.AudioQuality
+import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.core.network.NetworkModule
+import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.data.source.music.InnerTubeClient
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -26,21 +32,34 @@ import java.io.IOException
 class SmartRoutingDataSourceFactory(
     private val context: Context,
     httpClient: OkHttpClient,
-    private val cacheManager: MediaCacheManager,
+    cacheManager: MediaCacheManager,
     private val innerTubeClient: InnerTubeClient,
-    private val settingsRepository: SettingsRepository,
+    settingsRepository: SettingsRepository,
 ) : DataSource.Factory {
+
+    companion object {
+        const val LIVE_NOCACHE_KEY = "onecast_nocache_live"
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var latestSettings: AudioSettings = AudioSettings()
+
+    init {
+        scope.launch {
+            settingsRepository.settingsFlow.collect { latestSettings = it }
+        }
+    }
 
     private val okHttpFactory = OkHttpDataSource.Factory(httpClient)
         .setUserAgent(NetworkModule.USER_AGENT)
 
-    // Tier 2: Read/Write streaming LRU cache
     private val streamingCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(cacheManager.streamingCache)
         .setUpstreamDataSourceFactory(okHttpFactory)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-    // Tier 1: Read-only permanent download cache falling back to streaming LRU cache
     private val tieredCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(cacheManager.downloadCache)
         .setUpstreamDataSourceFactory(streamingCacheFactory)
@@ -49,43 +68,33 @@ class SmartRoutingDataSourceFactory(
 
     private val localFactory = DefaultDataSource.Factory(context, okHttpFactory)
 
-    // Live Radio bypasses disk caches completely
-    private val liveOkHttpFactory: DataSource.Factory = okHttpFactory
-
     private val resolvingCachedFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(tieredCacheFactory) { spec ->
         val uriStr = spec.uri.toString()
-        when {
-            uriStr.startsWith("onecast://yt/") -> {
-                val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
-                val quality = currentPreferredQuality()
-                val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, quality) }
-                    ?: throw IOException("Unable to resolve YouTube Music audio stream for $videoId")
-                val headers = HashMap(spec.httpRequestHeaders)
-                headers["User-Agent"] = resolved.userAgent
-                spec.buildUpon()
-                    .setUri(Uri.parse(resolved.url))
-                    .setKey("yt_$videoId")
-                    .setHttpRequestHeaders(headers)
-                    .build()
-            }
-            else -> spec.buildUpon().setKey(spec.key ?: uriStr).build()
+        if (uriStr.startsWith("onecast://yt/")) {
+            val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
+            val quality = currentPreferredQuality()
+            val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, quality) }
+                ?: throw IOException("Unable to resolve YouTube Music audio stream for $videoId")
+            val headers = HashMap(spec.httpRequestHeaders)
+            headers["User-Agent"] = resolved.userAgent
+            spec.buildUpon()
+                .setUri(Uri.parse(resolved.url))
+                .setKey("yt_$videoId")
+                .setHttpRequestHeaders(headers)
+                .build()
+        } else {
+            spec.buildUpon().setKey(spec.key ?: uriStr).build()
         }
     }
 
-    override fun createDataSource(): DataSource {
-        val delegateResolver = resolvingCachedFactory.createDataSource()
-        val liveDelegate = liveOkHttpFactory.createDataSource()
-        val localDelegate = localFactory.createDataSource()
-        return RouterDataSource(
-            cachedResolver = delegateResolver,
-            liveDelegate = liveDelegate,
-            localDelegate = localDelegate,
-        )
-    }
+    override fun createDataSource(): DataSource = RouterDataSource(
+        cachedResolver = resolvingCachedFactory.createDataSource(),
+        liveDelegate = okHttpFactory.createDataSource(),
+        localDelegate = localFactory.createDataSource(),
+    )
 
     private fun currentPreferredQuality(): AudioQuality {
-        val settings = runBlocking { settingsRepository.settingsFlow.first() }
-        return if (isOnUnmeteredWifi()) settings.wifiQuality else settings.cellularQuality
+        return if (isOnUnmeteredWifi()) latestSettings.wifiQuality else latestSettings.cellularQuality
     }
 
     private fun isOnUnmeteredWifi(): Boolean {
@@ -95,9 +104,6 @@ class SmartRoutingDataSourceFactory(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    /**
-     * Also exposed for DownloadManager (which reads directly into downloadCache).
-     */
     fun createDownloadUpstreamFactory(): DataSource.Factory = ResolvingDataSource.Factory(okHttpFactory) { spec ->
         val uriStr = spec.uri.toString()
         if (uriStr.startsWith("onecast://yt/")) {
@@ -123,7 +129,7 @@ class SmartRoutingDataSourceFactory(
     ) : DataSource {
         private var active: DataSource = cachedResolver
 
-        override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+        override fun addTransferListener(transferListener: TransferListener) {
             cachedResolver.addTransferListener(transferListener)
             liveDelegate.addTransferListener(transferListener)
             localDelegate.addTransferListener(transferListener)
@@ -134,13 +140,10 @@ class SmartRoutingDataSourceFactory(
             val uriStr = dataSpec.uri.toString()
             active = when {
                 scheme == "content" || scheme == "file" -> localDelegate
-                uriStr.startsWith("onecast://live") -> {
-                    val realUrl = dataSpec.uri.getQueryParameter("url") ?: uriStr
-                    val newSpec = dataSpec.buildUpon().setUri(Uri.parse(realUrl)).build()
-                    return liveDelegate.open(newSpec)
-                }
+                dataSpec.key == LIVE_NOCACHE_KEY -> liveDelegate
                 else -> cachedResolver
             }
+            DiagnosticLog.log("DataSource", "Open [${active.javaClass.simpleName}] ${uriStr.take(80)}")
             return active.open(dataSpec)
         }
 

@@ -1,7 +1,6 @@
 package com.onecast.app.ui.screens.player
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -37,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,7 +59,6 @@ import com.onecast.app.playback.PlaybackUiState
 import com.onecast.app.ui.components.ArtworkImage
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.formatDuration
-import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
 import kotlinx.collections.immutable.persistentListOf
@@ -75,6 +73,7 @@ fun LyricsNotesChaptersSheet(
     chapters: List<Chapter>,
     transcript: List<TranscriptCue>,
     bookmarks: List<Bookmark>,
+    keepScreenOn: Boolean,
     onSeekTo: (Long) -> Unit,
     onTogglePlay: () -> Unit,
     onDeleteBookmark: (String) -> Unit,
@@ -84,6 +83,13 @@ fun LyricsNotesChaptersSheet(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var syncOffsetMs by remember { mutableLongStateOf(0L) }
     val listState = rememberLazyListState()
+    val view = LocalView.current
+
+    DisposableEffect(keepScreenOn) {
+        val prev = view.keepScreenOn
+        if (keepScreenOn) view.keepScreenOn = true
+        onDispose { view.keepScreenOn = prev }
+    }
 
     val syncedLines = lyrics?.syncedLines.orEmpty()
     val activeIdx = remember(syncedLines, playback.positionMs, syncOffsetMs) {
@@ -96,229 +102,232 @@ fun LyricsNotesChaptersSheet(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxSize(),
     ) {
-        // Header
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Rounded.KeyboardArrowDown, "Back")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Back", tint = MaterialTheme.colorScheme.onBackground)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.artistOrAuthor.ifBlank { item.subtitle }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.artistOrAuthor.ifBlank { item.subtitle }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-        }
 
-        FilterChipStrip(
-            options = TABS,
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
-        )
-        Spacer(Modifier.height(12.dp))
+            FilterChipStrip(
+                options = TABS,
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+            )
+            Spacer(Modifier.height(12.dp))
 
-        Box(modifier = Modifier.weight(1f)) {
-            when (selectedTab) {
-                0 -> {
-                    if (syncedLines.isNotEmpty()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Source: ${lyrics?.source.orEmpty()} · Sync ${syncOffsetMs / 1000.0}s",
-                                    style = MonoTabularStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { syncOffsetMs -= 200L }) { Text("-0.2s") }
-                                TextButton(onClick = { syncOffsetMs += 200L }) { Text("+0.2s") }
+            Box(modifier = Modifier.weight(1f)) {
+                when (selectedTab) {
+                    0 -> {
+                        if (syncedLines.isNotEmpty()) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Source: ${lyrics?.source.orEmpty()} · Sync ${syncOffsetMs / 1000.0}s",
+                                        style = MonoTabularStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = { syncOffsetMs -= 200L }) { Text("-0.2s") }
+                                    TextButton(onClick = { syncOffsetMs += 200L }) { Text("+0.2s") }
+                                }
+                                LazyColumn(
+                                    state = listState,
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    itemsIndexed(syncedLines, key = { idx, l -> "${idx}_${l.timeMs}" }) { idx, line ->
+                                        val isCurrent = idx == activeIdx
+                                        Text(
+                                            text = "${formatDuration(line.timeMs)} · ${line.text}",
+                                            style = if (isCurrent) MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
+                                            color = if (isCurrent) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onSeekTo(line.timeMs) },
+                                        )
+                                    }
+                                }
                             }
+                        } else if (transcript.isNotEmpty()) {
                             LazyColumn(
-                                state = listState,
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                itemsIndexed(syncedLines, key = { idx, l -> "${idx}_${l.timeMs}" }) { idx, line ->
-                                    val isCurrent = idx == activeIdx
-                                    Text(
-                                        text = "${formatDuration(line.timeMs)} · ${line.text}",
-                                        style = if (isCurrent) MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
-                                        color = if (isCurrent) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                items(transcript, key = { "${it.startMs}_${it.text.hashCode()}" }) { cue ->
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { onSeekTo(line.timeMs) },
-                                    )
+                                            .clickable { onSeekTo(cue.startMs) },
+                                    ) {
+                                        Text(
+                                            "${formatDuration(cue.startMs)}${if (cue.speaker.isNotBlank()) " · ${cue.speaker}" else ""}",
+                                            style = MonoTabularStyle,
+                                            color = CrimsonPrimary,
+                                        )
+                                        Text(cue.text, style = MaterialTheme.typography.bodyMedium)
+                                    }
                                 }
                             }
+                        } else {
+                            val plain = lyrics?.plainText.orEmpty().ifBlank {
+                                if (lyrics?.isInstrumental == true) "Instrumental track" else "No synced lyrics found for this item yet."
+                            }
+                            Text(
+                                text = plain,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp),
+                            )
                         }
-                    } else if (transcript.isNotEmpty()) {
+                    }
+
+                    1 -> {
+                        val formatted = remember(item.description) { ShowNotesFormatter.format(item.description) }
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(transcript, key = { "${it.startMs}_${it.text.hashCode()}" }) { cue ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onSeekTo(cue.startMs) },
-                                ) {
-                                    Text(
-                                        "${formatDuration(cue.startMs)}${if (cue.speaker.isNotBlank()) " · ${cue.speaker}" else ""}",
-                                        style = MonoTabularStyle,
-                                        color = CrimsonPrimary,
-                                    )
-                                    Text(cue.text, style = MaterialTheme.typography.bodyMedium)
+                            item(key = "notes_header") {
+                                Text("Episode & track notes", style = MaterialTheme.typography.headlineSmall)
+                            }
+                            if (formatted.timestamps.isNotEmpty()) {
+                                item(key = "jumps") {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        formatted.timestamps.forEach { ts ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                shape = CircleShape,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.clickable { onSeekTo(ts.positionMs) },
+                                            ) {
+                                                Text(
+                                                    ts.label,
+                                                    style = MonoTabularStyle,
+                                                    color = CrimsonPrimary,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item(key = "notes_body") {
+                                Text(
+                                    text = formatted.cleanText.ifBlank { "No show notes provided." },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    2 -> {
+                        if (chapters.isEmpty()) {
+                            Text(
+                                "No embedded or Podcasting 2.0 chapters for this item.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        } else {
+                            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+                                itemsIndexed(chapters, key = { i, c -> "${i}_${c.startMs}" }) { idx, ch ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSeekTo(ch.startMs) }
+                                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "%02d · %s".format(idx + 1, ch.title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(formatDuration(ch.startMs), style = MonoTabularStyle, color = CrimsonPrimary)
+                                    }
                                 }
                             }
                         }
-                    } else {
-                        val plain = lyrics?.plainText.orEmpty().ifBlank {
-                            if (lyrics?.isInstrumental == true) "Instrumental track" else "No synced lyrics found for this item yet."
-                        }
-                        Text(
-                            text = plain,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
                     }
-                }
 
-                1 -> {
-                    val formatted = remember(item.description) { ShowNotesFormatter.format(item.description) }
-                    LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item(key = "notes_header") {
-                            Text("Episode & track notes", style = MaterialTheme.typography.headlineSmall)
-                        }
-                        if (formatted.timestamps.isNotEmpty()) {
-                            item(key = "jumps") {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    formatted.timestamps.forEach { ts ->
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.surfaceContainer,
-                                            shape = CircleShape,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                            modifier = Modifier.clickable { onSeekTo(ts.positionMs) },
-                                        ) {
-                                            Text(
-                                                ts.label,
-                                                style = MonoTabularStyle,
-                                                color = CrimsonPrimary,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            )
+                    3 -> {
+                        if (bookmarks.isEmpty()) {
+                            Text(
+                                "No bookmarks yet. Tap Bookmark on Now Playing to save timestamps.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        } else {
+                            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+                                items(bookmarks, key = { it.id }) { bm ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSeekTo(bm.positionMs) }
+                                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(formatDuration(bm.positionMs), style = MonoTabularStyle, color = CrimsonPrimary)
+                                            Text(bm.note, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        IconButton(onClick = { onDeleteBookmark(bm.id) }) {
+                                            Icon(Icons.Rounded.DeleteOutline, "Delete bookmark")
                                         }
                                     }
                                 }
                             }
                         }
-                        item(key = "notes_body") {
-                            Text(
-                                text = formatted.cleanText.ifBlank { "No show notes provided." },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                2 -> {
-                    if (chapters.isEmpty()) {
-                        Text(
-                            "No embedded or Podcasting 2.0 chapters for this item.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    } else {
-                        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                            itemsIndexed(chapters, key = { i, c -> "${i}_${c.startMs}" }) { idx, ch ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onSeekTo(ch.startMs) }
-                                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        "%02d · %s".format(idx + 1, ch.title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(formatDuration(ch.startMs), style = MonoTabularStyle, color = CrimsonPrimary)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                3 -> {
-                    if (bookmarks.isEmpty()) {
-                        Text(
-                            "No bookmarks yet. Tap Bookmark on Now Playing to save timestamps.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    } else {
-                        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                            items(bookmarks, key = { it.id }) { bm ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onSeekTo(bm.positionMs) }
-                                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(formatDuration(bm.positionMs), style = MonoTabularStyle, color = CrimsonPrimary)
-                                        Text(bm.note, style = MaterialTheme.typography.titleSmall)
-                                    }
-                                    IconButton(onClick = { onDeleteBookmark(bm.id) }) {
-                                        Icon(Icons.Rounded.DeleteOutline, "Delete bookmark")
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
-        }
 
-        // Compact Footer Transport Bar
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(38.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
-                    style = MonoTabularStyle,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onTogglePlay) {
-                    Icon(if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
+                        style = MonoTabularStyle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onTogglePlay) {
+                        Icon(if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
+                    }
                 }
             }
         }

@@ -1,15 +1,20 @@
 package com.onecast.app.playback
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.net.Uri
-import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,7 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.onecast.app.MainActivity
 import com.onecast.app.OneCastApplication
 import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.MediaType
+import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.widget.OneCastWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,12 +45,9 @@ class OneCastPlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
     private var mediaLibrarySession: MediaLibrarySession? = null
-
-    companion object {
-        const val CUSTOM_ACTION_ICY_META = "com.onecast.app.ICY_META"
-        const val EXTRA_ICY_TITLE = "icy_title"
-        const val EXTRA_ICY_BITRATE = "icy_bitrate"
-    }
+    private var pauseWhenMuted = false
+    private var pausedByMute = false
+    private var volumeReceiver: BroadcastReceiver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -138,14 +140,46 @@ class OneCastPlaybackService : MediaLibraryService() {
             }
         })
 
-        // Live-sync Skip Silence and audio effects settings to ExoPlayer
+        // Live-sync audio preferences (skip silence, audio ducking, pause-when-muted)
+        var prevDuckingDisabled: Boolean? = null
         serviceScope.launch {
             container.settingsRepository.settingsFlow.collect { settings ->
                 player.skipSilenceEnabled = settings.skipSilence
+                pauseWhenMuted = settings.pauseWhenMuted
+                if (prevDuckingDisabled != settings.disableAudioDucking) {
+                    prevDuckingDisabled = settings.disableAudioDucking
+                    player.setAudioAttributes(audioAttributes, !settings.disableAudioDucking)
+                }
             }
         }
 
-        // Periodic position persistence every 8 seconds during podcast/audiobook playback
+        // Morphe "Pause when muted" volume observer
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (!pauseWhenMuted) return
+                val streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+                if (streamType != AudioManager.STREAM_MUSIC) return
+                val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+                val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (vol == 0 && player.isPlaying) {
+                    pausedByMute = true
+                    player.pause()
+                    DiagnosticLog.log("Audio", "Paused playback on mute")
+                } else if (vol > 0 && pausedByMute) {
+                    pausedByMute = false
+                    player.play()
+                    DiagnosticLog.log("Audio", "Resumed playback on unmute")
+                }
+            }
+        }
+        volumeReceiver = receiver
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+
         serviceScope.launch {
             while (true) {
                 delay(8_000L)
@@ -177,6 +211,7 @@ class OneCastPlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         persistCurrentPosition()
+        volumeReceiver?.let { runCatching { unregisterReceiver(it) } }
         (application as OneCastApplication).container.effectsController.release()
         mediaLibrarySession?.release()
         player.release()
@@ -245,18 +280,26 @@ class OneCastPlaybackService : MediaLibraryService() {
             )
             .build()
 
-        private fun AudioItem.toAutoMediaItem(): MediaItem = MediaItem.Builder()
-            .setMediaId(id)
-            .setUri(if (isLive) Uri.parse("onecast://live?url=${Uri.encode(streamUrl)}") else Uri.parse(streamUrl))
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artistOrAuthor.ifBlank { subtitle })
-                    .setArtworkUri(artworkUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .build(),
-            )
-            .build()
+        private fun AudioItem.toAutoMediaItem(): MediaItem {
+            val builder = MediaItem.Builder()
+                .setMediaId(id)
+                .setUri(Uri.parse(streamUrl))
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(artistOrAuthor.ifBlank { subtitle })
+                        .setArtworkUri(artworkUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
+                        .setIsBrowsable(false)
+                        .setIsPlayable(true)
+                        .build(),
+                )
+            if (isLive) {
+                builder.setCustomCacheKey(SmartRoutingDataSourceFactory.LIVE_NOCACHE_KEY)
+            }
+            if (streamUrl.contains(".m3u8", ignoreCase = true)) {
+                builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            return builder.build()
+        }
     }
 }

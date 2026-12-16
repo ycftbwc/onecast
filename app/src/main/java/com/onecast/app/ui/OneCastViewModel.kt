@@ -1,7 +1,6 @@
 package com.onecast.app.ui
 
 import android.app.Application
-import android.content.Intent
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,10 +18,12 @@ import com.onecast.app.core.model.HistoryEntry
 import com.onecast.app.core.model.ListeningStats
 import com.onecast.app.core.model.LyricsResult
 import com.onecast.app.core.model.MediaType
+import com.onecast.app.core.model.PlaylistTapAction
 import com.onecast.app.core.model.SearchResults
+import com.onecast.app.core.model.StartTabOption
 import com.onecast.app.core.model.TranscriptCue
-import com.onecast.app.data.repository.DiscoverFeeds
-import com.onecast.app.data.repository.UnifiedRepository
+import com.onecast.app.core.util.DiagnosticLog
+import com.onecast.app.data.source.music.LinkSanitizer
 import com.onecast.app.playback.PlaybackUiState
 import com.onecast.app.playback.SleepTimerState
 import com.onecast.app.ui.components.formatDuration
@@ -42,10 +43,18 @@ import kotlinx.coroutines.launch
 
 @Immutable
 data class HomeUiState(
-    val speedDial: ImmutableList<AudioItem> = persistentListOf(),
-    val quickPicks: ImmutableList<AudioItem> = persistentListOf(),
+    val pinnedItems: ImmutableList<AudioItem> = persistentListOf(),
     val continueListening: ImmutableList<AudioItem> = persistentListOf(),
-    val mixedCollections: ImmutableList<CollectionItem> = persistentListOf(),
+    val recentItems: ImmutableList<AudioItem> = persistentListOf(),
+    val likedItems: ImmutableList<AudioItem> = persistentListOf(),
+)
+
+@Immutable
+data class DirectoryState(
+    val selectedCategoryLabel: String = "",
+    val radioStations: ImmutableList<AudioItem> = persistentListOf(),
+    val collections: ImmutableList<CollectionItem> = persistentListOf(),
+    val isLoading: Boolean = false,
 )
 
 @OptIn(FlowPreview::class)
@@ -63,6 +72,10 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.Eagerly, AudioSettings())
 
     val likedItems: StateFlow<List<AudioItem>> = repo.likedItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val pinnedItems: StateFlow<List<AudioItem>> = repo.pinnedItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recentItems: StateFlow<List<AudioItem>> = repo.recentItemsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val savedStations: StateFlow<List<AudioItem>> = repo.savedStationsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -83,20 +96,29 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     val stats: StateFlow<ListeningStats> = repo.statsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ListeningStats())
 
-    private val _discoverFeeds = MutableStateFlow(
-        DiscoverFeeds(
-            topStations = UnifiedRepository.fallbackStations(),
-            trendingPodcasts = UnifiedRepository.fallbackPodcasts(),
-            classicAudiobooks = UnifiedRepository.fallbackAudiobooks(),
-        ),
-    )
-    val discoverFeeds: StateFlow<DiscoverFeeds> = _discoverFeeds.asStateFlow()
+    // Strictly user-curated Home state — zero unsolicited or hardcoded recommendations
+    val homeState: StateFlow<HomeUiState> = combine(
+        pinnedItems,
+        inProgressItems,
+        recentItems,
+        likedItems,
+    ) { pinned, inProgress, recent, liked ->
+        HomeUiState(
+            pinnedItems = pinned.toImmutableList(),
+            continueListening = inProgress.toImmutableList(),
+            recentItems = recent.toImmutableList(),
+            likedItems = liked.toImmutableList(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val _searchResults = MutableStateFlow(SearchResults())
     val searchResults: StateFlow<SearchResults> = _searchResults.asStateFlow()
+
+    private val _directoryState = MutableStateFlow(DirectoryState())
+    val directoryState: StateFlow<DirectoryState> = _directoryState.asStateFlow()
 
     private val _activeCollection = MutableStateFlow<CollectionDetail?>(null)
     val activeCollection: StateFlow<CollectionDetail?> = _activeCollection.asStateFlow()
@@ -125,38 +147,10 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     private val _downloadCacheUsedBytes = MutableStateFlow(0L)
     val downloadCacheUsedBytes: StateFlow<Long> = _downloadCacheUsedBytes.asStateFlow()
 
-    val homeState: StateFlow<HomeUiState> = combine(
-        likedItems,
-        inProgressItems,
-        downloadedItems,
-        subscribedCollections,
-        _discoverFeeds,
-    ) { liked, inProgress, downloaded, subs, feeds ->
-        val speedDialPool = (liked + feeds.topStations + feeds.featuredMusic + downloaded)
-            .distinctBy { it.id }
-            .take(6)
-            .toImmutableList()
-        val quickPicksPool = (inProgress + feeds.featuredMusic + feeds.topStations + liked)
-            .distinctBy { it.id }
-            .take(12)
-            .toImmutableList()
-        val mixedCols = (subs + feeds.trendingPodcasts + feeds.classicAudiobooks)
-            .distinctBy { it.id }
-            .take(10)
-            .toImmutableList()
-        HomeUiState(
-            speedDial = speedDialPool,
-            quickPicks = quickPicksPool,
-            continueListening = inProgress.toImmutableList(),
-            mixedCollections = mixedCols,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
-
     init {
-        refreshDiscover(force = false)
         refreshCacheSizes()
         observeSearch()
-        observeCurrentTrackMetadata()
+        observePlaybackErrorsAndSmartDownloads()
     }
 
     private fun observeSearch() {
@@ -175,13 +169,24 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun observeCurrentTrackMetadata() {
+    private fun observePlaybackErrorsAndSmartDownloads() {
         viewModelScope.launch {
+            var lastItemId: String? = null
             playbackState.collect { st ->
-                val item = st.currentItem ?: return@collect
-                if (item.mediaType == MediaType.MUSIC || item.mediaType == MediaType.LOCAL) {
-                    if (_lyrics.value == null || _lyrics.value?.source?.isBlank() == true) {
-                        launch { _lyrics.value = repo.getLyricsForTrack(item) }
+                val err = st.errorMessage
+                if (!err.isNullOrBlank()) {
+                    _snackbarMessage.value = err
+                    player.clearError()
+                }
+                val item = st.currentItem
+                if (item != null && item.id != lastItemId) {
+                    lastItemId = item.id
+                    loadCompanionMetadata(item)
+                    if (settings.value.smartDownloadsEnabled) {
+                        val candidates = repo.getSmartDownloadCandidates(settings.value.smartDownloadsLimit)
+                        if (candidates.isNotEmpty()) {
+                            downloads.enqueueBatch(candidates.take(3), settings.value.downloadWifiOnly)
+                        }
                     }
                 }
             }
@@ -206,9 +211,35 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun refreshDiscover(force: Boolean = true) {
+    fun browseDirectory(kind: String, filterLabel: String) {
         viewModelScope.launch {
-            _discoverFeeds.value = repo.loadDiscoverFeeds(forceRefresh = force)
+            _directoryState.value = DirectoryState(selectedCategoryLabel = filterLabel, isLoading = true)
+            when (kind) {
+                "radio" -> {
+                    val stations = repo.queryRadioDirectoryByTag(filterLabel)
+                    _directoryState.value = DirectoryState(
+                        selectedCategoryLabel = "Radio · $filterLabel",
+                        radioStations = stations.toImmutableList(),
+                        isLoading = false,
+                    )
+                }
+                "books" -> {
+                    val books = repo.queryAudiobookDirectoryByGenre(filterLabel)
+                    _directoryState.value = DirectoryState(
+                        selectedCategoryLabel = "Audiobooks · $filterLabel",
+                        collections = books.toImmutableList(),
+                        isLoading = false,
+                    )
+                }
+                "podcasts" -> {
+                    val shows = repo.queryPodcastDirectory(filterLabel)
+                    _directoryState.value = DirectoryState(
+                        selectedCategoryLabel = "Podcasts · $filterLabel",
+                        collections = shows.toImmutableList(),
+                        isLoading = false,
+                    )
+                }
+            }
         }
     }
 
@@ -228,7 +259,17 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
 
     fun playItem(item: AudioItem, queue: List<AudioItem> = listOf(item)) {
         player.playItem(item, queue)
-        loadCompanionMetadata(item)
+    }
+
+    fun handleCollectionTrackTap(item: AudioItem, collectionTracks: List<AudioItem>) {
+        when (settings.value.playlistTapAction) {
+            PlaylistTapAction.PLAY_COLLECTION -> playItem(item, collectionTracks)
+            PlaylistTapAction.PLAY_SINGLE -> playItem(item, listOf(item))
+            PlaylistTapAction.ADD_TO_QUEUE -> {
+                player.addToQueueEnd(item)
+                _snackbarMessage.value = "Added "${item.title}" to queue"
+            }
+        }
     }
 
     fun toggleLike(item: AudioItem) {
@@ -238,20 +279,34 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun togglePin(item: AudioItem) {
+        viewModelScope.launch {
+            val pinned = repo.togglePin(item)
+            _snackbarMessage.value = if (pinned) "Pinned to Home" else "Unpinned from Home"
+        }
+    }
+
     fun toggleSubscribe(collection: CollectionItem) {
         viewModelScope.launch {
             val sub = repo.toggleSubscribe(collection)
             _activeCollection.value = _activeCollection.value?.let {
                 if (it.collection.id == collection.id) it.copy(collection = it.collection.copy(isSubscribed = sub)) else it
             }
-            _snackbarMessage.value = if (sub) "Subscribed to ${collection.title}" else "Unsubscribed"
+            _snackbarMessage.value = if (sub) "Saved ${collection.title}" else "Removed"
         }
     }
 
-    fun createPlaylist(title: String) {
+    fun createPlaylist(title: String, tags: String = "") {
         viewModelScope.launch {
-            repo.createPlaylist(title)
+            repo.createPlaylist(title, tags)
             _snackbarMessage.value = "Created playlist \"$title\""
+        }
+    }
+
+    fun setPlaylistTags(collectionId: String, tags: String) {
+        viewModelScope.launch {
+            repo.setPlaylistTags(collectionId, tags)
+            _snackbarMessage.value = "Updated playlist tags"
         }
     }
 
@@ -338,6 +393,11 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         container.sleepTimerController.cancel()
     }
 
+    fun sanitizeShareUrl(rawUrl: String): String =
+        if (settings.value.sanitizeSharedLinks) LinkSanitizer.clean(rawUrl) else rawUrl
+
+    fun getDiagnosticDump(): String = DiagnosticLog.dump()
+
     fun setWifiQuality(q: AudioQuality) = viewModelScope.launch { settingsRepo.setWifiQuality(q) }
     fun setCellularQuality(q: AudioQuality) = viewModelScope.launch { settingsRepo.setCellularQuality(q) }
     fun setCacheLimitBytes(bytes: Long) = viewModelScope.launch { settingsRepo.setCacheLimitBytes(bytes) }
@@ -346,8 +406,34 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         settingsRepo.setLoudnessNormalization(v)
         container.effectsController.applySettings(settings.value.copy(loudnessNormalization = v))
     }
+    fun setDisableDrc(v: Boolean) = viewModelScope.launch {
+        settingsRepo.setDisableDrcAudio(v)
+        container.effectsController.applySettings(settings.value.copy(disableDrcAudio = v))
+    }
+    fun setLoudnessGain(mb: Int) = viewModelScope.launch {
+        settingsRepo.setLoudnessGain(mb)
+        container.effectsController.applySettings(settings.value.copy(loudnessGainMb = mb))
+    }
     fun setSkipSilence(v: Boolean) = viewModelScope.launch { settingsRepo.setSkipSilence(v) }
     fun setAutoplay(v: Boolean) = viewModelScope.launch { settingsRepo.setAutoplay(v) }
+    fun setNoAutomaticMix(v: Boolean) = viewModelScope.launch { settingsRepo.setNoAutomaticMix(v) }
+    fun setCrossfadeSeconds(s: Int) = viewModelScope.launch { settingsRepo.setCrossfadeSeconds(s) }
+    fun setRememberRepeat(v: Boolean) = viewModelScope.launch { settingsRepo.setRememberRepeat(v) }
+    fun setRememberShuffle(v: Boolean) = viewModelScope.launch { settingsRepo.setRememberShuffle(v) }
+    fun setPauseWhenMuted(v: Boolean) = viewModelScope.launch { settingsRepo.setPauseWhenMuted(v) }
+    fun setDisableDucking(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableAudioDucking(v) }
+    fun setShowMiniPrevNext(v: Boolean) = viewModelScope.launch { settingsRepo.setShowMiniPlayerPrevNext(v) }
+    fun setSwipeDismissMini(v: Boolean) = viewModelScope.launch { settingsRepo.setSwipeDownToDismissMiniPlayer(v) }
+    fun setDisableSwipeTrack(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableSwipeToChangeTrack(v) }
+    fun setSponsorBlock(v: Boolean) = viewModelScope.launch { settingsRepo.setSponsorBlockEnabled(v) }
+    fun setReturnDislike(v: Boolean) = viewModelScope.launch { settingsRepo.setReturnDislikeEnabled(v) }
+    fun setSanitizeLinks(v: Boolean) = viewModelScope.launch { settingsRepo.setSanitizeSharedLinks(v) }
+    fun setSmartDownloads(v: Boolean) = viewModelScope.launch { settingsRepo.setSmartDownloadsEnabled(v) }
+    fun setForcePortrait(v: Boolean) = viewModelScope.launch { settingsRepo.setForcePortrait(v) }
+    fun setKeepScreenLyrics(v: Boolean) = viewModelScope.launch { settingsRepo.setKeepScreenOnLyrics(v) }
+    fun setStartTab(tab: StartTabOption) = viewModelScope.launch { settingsRepo.setStartTab(tab) }
+    fun setPlaylistTapAction(action: PlaylistTapAction) = viewModelScope.launch { settingsRepo.setPlaylistTapAction(action) }
+    fun setListenBrainzToken(token: String) = viewModelScope.launch { settingsRepo.setListenBrainzToken(token) }
     fun setThemeMode(m: AppThemeMode) = viewModelScope.launch { settingsRepo.setThemeMode(m) }
     fun setShakeToExtendSleep(v: Boolean) = viewModelScope.launch { settingsRepo.setShakeToExtendSleep(v) }
     fun setPodcastAutoDownload(v: Boolean) = viewModelScope.launch { settingsRepo.setPodcastAutoDownload(v) }
@@ -369,15 +455,9 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         settingsRepo.setBassBoost(strength)
         container.effectsController.applySettings(settings.value.copy(bassBoostStrength = strength))
     }
-
-    fun openSystemEqualizer() {
-        val ctx = getApplication<Application>()
-        val intent = container.effectsController.createSystemEqualizerIntent(ctx).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { ctx.startActivity(intent) }.onFailure {
-            _snackbarMessage.value = "System equalizer panel unavailable on this ROM"
-        }
+    fun setVirtualizer(strength: Int) = viewModelScope.launch {
+        settingsRepo.setVirtualizer(strength)
+        container.effectsController.applySettings(settings.value.copy(virtualizerStrength = strength))
     }
 
     fun handleIncomingUri(rawUri: String, titleHint: String = "Opened Audio") {

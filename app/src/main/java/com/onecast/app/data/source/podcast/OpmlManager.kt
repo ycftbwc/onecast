@@ -15,13 +15,7 @@ data class OpmlEntry(
 
 object OpmlManager {
     fun parseOpml(xmlContent: String): List<OpmlEntry> {
-        val doc = runCatching {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = false
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            }
-            factory.newDocumentBuilder().parse(InputSource(StringReader(xmlContent.trim())))
-        }.getOrNull() ?: return emptyList()
+        val doc = XmlHelper.parseSafe(xmlContent) ?: return emptyList()
 
         val outlines = doc.getElementsByTagName("outline")
         val entries = mutableListOf<OpmlEntry>()

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -93,7 +94,7 @@ fun QueueDownloadsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
             OneCastTopBar(
@@ -148,6 +149,7 @@ fun QueueDownloadsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 60.dp)
                                 .clickable { onPlayQueueItem(item) }
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -170,16 +172,16 @@ fun QueueDownloadsScreen(
                                 )
                             }
                             if (index > 0) {
-                                IconButton(onClick = { onMoveQueueItem(index, index - 1) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.ArrowUpward, "Move up", modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { onMoveQueueItem(index, index - 1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.ArrowUpward, "Move up", modifier = Modifier.size(18.dp))
                                 }
                             }
                             if (index < queue.lastIndex) {
-                                IconButton(onClick = { onMoveQueueItem(index, index + 1) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.ArrowDownward, "Move down", modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { onMoveQueueItem(index, index + 1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.ArrowDownward, "Move down", modifier = Modifier.size(18.dp))
                                 }
                             }
-                            IconButton(onClick = { onRemoveQueueItem(index) }, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = { onRemoveQueueItem(index) }, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Rounded.Close, "Remove", modifier = Modifier.size(18.dp))
                             }
                         }
@@ -216,7 +218,7 @@ fun QueueDownloadsScreen(
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "Stream cache: ${formatBytes(streamCacheBytes)} / ${formatBytes(settings.cacheLimitBytes)}",
+                                    "Stream cache: ${formatBytes(streamCacheBytes)} / ${formatCacheLimit(settings.cacheLimitBytes)}",
                                     style = MonoTabularStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
@@ -266,21 +268,9 @@ fun QueueDownloadsScreen(
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StatTile(
-                            label = "This week",
-                            value = formatDuration(stats.weekDurationMs),
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatTile(
-                            label = "Streak",
-                            value = "${stats.streakDays} days",
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatTile(
-                            label = "Plays",
-                            value = "${stats.totalPlays}",
-                            modifier = Modifier.weight(1f),
-                        )
+                        StatTile("This week", formatDuration(stats.weekDurationMs), Modifier.weight(1f))
+                        StatTile("Streak", "${stats.streakDays} days", Modifier.weight(1f))
+                        StatTile("Plays", "${stats.totalPlays}", Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(16.dp))
                 }
@@ -289,6 +279,7 @@ fun QueueDownloadsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -367,7 +358,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 68.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -382,3 +373,6 @@ fun formatBytes(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024.0) "%.1f GB".format(mb / 1024.0) else "%.0f MB".format(mb)
 }
+
+fun formatCacheLimit(limitBytes: Long): String =
+    if (limitBytes <= 0L) "Unlimited" else formatBytes(limitBytes)

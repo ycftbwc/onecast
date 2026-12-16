@@ -2,6 +2,7 @@ package com.onecast.app.data.source.music
 
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
+import com.onecast.app.core.util.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
@@ -23,21 +24,31 @@ data class InnerTubeProfile(
     val deviceMake: String? = null,
     val deviceModel: String? = null,
     val androidSdkVersion: String? = null,
+    val isWebClient: Boolean = false,
 )
 
 class InnerTubeClient(private val httpClient: OkHttpClient) {
     private val streamCache = ConcurrentHashMap<String, ResolvedStream>()
 
+    @Volatile
+    private var cachedVisitorData: String? = null
+
+    @Volatile
+    private var visitorFetchedAtMs: Long = 0L
+
     companion object {
-        private const val API_BASE = "https://music.youtube.com/youtubei/v1"
+        private const val MUSIC_API_BASE = "https://music.youtube.com/youtubei/v1"
+        private const val PLAYER_API_BASE = "https://youtubei.googleapis.com/youtubei/v1"
         private const val ORIGIN = "https://music.youtube.com"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+        private val VISITOR_REGEX = Regex("\"(Cgt[a-zA-Z0-9_%-]+)\"")
 
         val WEB_REMIX = InnerTubeProfile(
             clientName = "WEB_REMIX",
             clientVersion = "1.20260707.12.00",
             clientId = "67",
             userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
+            isWebClient = true,
         )
 
         val STREAM_FALLBACK_CLIENTS = listOf(
@@ -52,6 +63,16 @@ class InnerTubeClient(private val httpClient: OkHttpClient) {
                 deviceModel = "RealityDevice17,1",
             ),
             InnerTubeProfile(
+                clientName = "IOS",
+                clientVersion = "20.10.4",
+                clientId = "5",
+                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+            ),
+            InnerTubeProfile(
                 clientName = "ANDROID_VR",
                 clientVersion = "1.65.10",
                 clientId = "28",
@@ -64,78 +85,97 @@ class InnerTubeClient(private val httpClient: OkHttpClient) {
             ),
             InnerTubeProfile(
                 clientName = "ANDROID_VR",
-                clientVersion = "1.61.48",
+                clientVersion = "1.43.32",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1)",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1)",
                 osName = "Android",
                 osVersion = "12",
                 deviceMake = "Oculus",
                 deviceModel = "Quest 3",
             ),
-            InnerTubeProfile(
-                clientName = "IOS",
-                clientVersion = "20.10.4",
-                clientId = "5",
-                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
-                osName = "iPhone",
-                osVersion = "18.3.2.22D82",
-                deviceMake = "Apple",
-                deviceModel = "iPhone16,2",
-            ),
         )
     }
 
+    private fun getOrFetchVisitorData(): String? {
+        val now = System.currentTimeMillis()
+        val existing = cachedVisitorData
+        if (!existing.isNullOrBlank() && now - visitorFetchedAtMs < 2L * 3600L * 1000L) {
+            return existing
+        }
+        val req = Request.Builder()
+            .url("https://music.youtube.com/sw.js_data")
+            .header("User-Agent", WEB_REMIX.userAgent)
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        val fetched = runCatching {
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val txt = resp.body?.string() ?: return@use null
+                VISITOR_REGEX.find(txt)?.groupValues?.get(1)
+            }
+        }.getOrNull()
+        if (!fetched.isNullOrBlank()) {
+            cachedVisitorData = fetched
+            visitorFetchedAtMs = now
+            DiagnosticLog.log("InnerTube", "Refreshed visitorData (${fetched.take(16)}...)")
+        }
+        return fetched ?: existing
+    }
+
     suspend fun searchMusic(query: String, songsOnly: Boolean = false): MusicBrowseResult = withContext(Dispatchers.IO) {
+        val visitor = getOrFetchVisitorData()
         val body = buildJsonObject {
-            putContext(WEB_REMIX)
+            putContext(WEB_REMIX, visitor)
             put("query", query)
             if (songsOnly) {
                 put("params", "EgWKAQIIAWoMEAMQBBAJEAoQBRAV")
             }
         }.toString()
-        val json = postJson("$API_BASE/search?prettyPrint=false", WEB_REMIX, body) ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
+        val json = postJson("$MUSIC_API_BASE/search?prettyPrint=false", WEB_REMIX, body, visitor)
+            ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
         InnerTubeParser.parseSearchResponse(json)
     }
 
-    suspend fun getSearchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptyList()
-        val body = buildJsonObject {
-            putContext(WEB_REMIX)
-            put("input", query)
-        }.toString()
-        val json = postJson("$API_BASE/music/get_search_suggestions?prettyPrint=false", WEB_REMIX, body) ?: return@withContext emptyList()
-        InnerTubeParser.parseSearchSuggestions(json)
-    }
-
     suspend fun getHomeOrCharts(browseId: String = "FEmusic_charts"): MusicBrowseResult = withContext(Dispatchers.IO) {
+        val visitor = getOrFetchVisitorData()
         val body = buildJsonObject {
-            putContext(WEB_REMIX)
+            putContext(WEB_REMIX, visitor)
             put("browseId", browseId)
         }.toString()
-        val json = postJson("$API_BASE/browse?prettyPrint=false", WEB_REMIX, body) ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
+        val json = postJson("$MUSIC_API_BASE/browse?prettyPrint=false", WEB_REMIX, body, visitor)
+            ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
         InnerTubeParser.parseBrowseDetailResponse(json, browseId)
     }
 
     suspend fun getCollectionDetail(browseId: String): MusicBrowseResult = withContext(Dispatchers.IO) {
         val cleanId = browseId.removePrefix("ytcol_")
+        val visitor = getOrFetchVisitorData()
         val body = buildJsonObject {
-            putContext(WEB_REMIX)
+            putContext(WEB_REMIX, visitor)
             put("browseId", cleanId)
         }.toString()
-        val json = postJson("$API_BASE/browse?prettyPrint=false", WEB_REMIX, body) ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
+        val json = postJson("$MUSIC_API_BASE/browse?prettyPrint=false", WEB_REMIX, body, visitor)
+            ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
         InnerTubeParser.parseBrowseDetailResponse(json, "ytcol_$cleanId")
     }
 
     suspend fun getRadioQueue(videoId: String): List<AudioItem> = withContext(Dispatchers.IO) {
         val cleanId = videoId.removePrefix("yt_")
+        val visitor = getOrFetchVisitorData()
         val body = buildJsonObject {
-            putContext(WEB_REMIX)
+            putContext(WEB_REMIX, visitor)
             put("videoId", cleanId)
             put("playlistId", "RDAMVM$cleanId")
             put("isAudioOnly", true)
         }.toString()
-        val json = postJson("$API_BASE/next?prettyPrint=false", WEB_REMIX, body) ?: return@withContext emptyList()
+        val json = postJson("$MUSIC_API_BASE/next?prettyPrint=false", WEB_REMIX, body, visitor)
+            ?: return@withContext emptyList()
         InnerTubeParser.parseNextRadioResponse(json)
+    }
+
+    fun invalidateStream(videoId: String) {
+        val cleanId = videoId.removePrefix("yt_")
+        streamCache.keys.filter { it.startsWith("${cleanId}_") }.forEach { streamCache.remove(it) }
     }
 
     suspend fun resolveAudioStream(videoId: String, quality: AudioQuality = AudioQuality.LOSSLESS_HIGH): ResolvedStream? {
@@ -146,31 +186,48 @@ class InnerTubeClient(private val httpClient: OkHttpClient) {
             return cached
         }
         return withContext(Dispatchers.IO) {
+            val visitor = getOrFetchVisitorData()
             for (profile in STREAM_FALLBACK_CLIENTS) {
                 val body = buildJsonObject {
-                    putContext(profile)
+                    putContext(profile, visitor)
                     put("videoId", cleanId)
                     put("contentCheckOk", true)
                     put("racyCheckOk", true)
                 }.toString()
-                val raw = postJson("$API_BASE/player?prettyPrint=false", profile, body) ?: continue
+                val raw = postJson("$PLAYER_API_BASE/player?prettyPrint=false", profile, body, visitor) ?: continue
                 val resolved = InnerTubeParser.selectBestAudioFormat(raw, quality, profile.userAgent)
-                if (resolved != null) {
+                if (resolved != null && verifyStreamReachable(resolved.url, profile.userAgent)) {
                     streamCache[cacheKey] = resolved
+                    DiagnosticLog.log("InnerTube", "Resolved $cleanId via ${profile.clientName} (${resolved.bitrateKbps} kbps)")
                     return@withContext resolved
+                } else {
+                    DiagnosticLog.log("InnerTube", "Client ${profile.clientName} unusable for $cleanId")
                 }
             }
+            DiagnosticLog.log("InnerTube", "All player clients failed for $cleanId")
             null
         }
     }
 
-    private fun kotlinx.serialization.json.JsonObjectBuilder.putContext(profile: InnerTubeProfile) {
+    private fun verifyStreamReachable(url: String, userAgent: String): Boolean = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", userAgent)
+            .header("Range", "bytes=0-1")
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            resp.code in 200..299
+        }
+    }.getOrDefault(false)
+
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putContext(profile: InnerTubeProfile, visitorData: String?) {
         putJsonObject("context") {
             putJsonObject("client") {
                 put("clientName", profile.clientName)
                 put("clientVersion", profile.clientVersion)
                 put("hl", "en")
                 put("gl", "US")
+                visitorData?.let { put("visitorData", it) }
                 profile.osName?.let { put("osName", it) }
                 profile.osVersion?.let { put("osVersion", it) }
                 profile.deviceMake?.let { put("deviceMake", it) }
@@ -180,21 +237,30 @@ class InnerTubeClient(private val httpClient: OkHttpClient) {
         }
     }
 
-    private fun postJson(url: String, profile: InnerTubeProfile, body: String): String? {
-        val req = Request.Builder()
+    private fun postJson(url: String, profile: InnerTubeProfile, body: String, visitorData: String?): String? {
+        val builder = Request.Builder()
             .url(url)
             .post(body.toRequestBody(JSON_MEDIA))
             .header("User-Agent", profile.userAgent)
             .header("X-YouTube-Client-Name", profile.clientId)
             .header("X-YouTube-Client-Version", profile.clientVersion)
-            .header("Origin", ORIGIN)
-            .header("Referer", "$ORIGIN/")
             .header("Accept", "application/json")
-            .build()
+        if (!visitorData.isNullOrBlank()) {
+            builder.header("X-Goog-Visitor-Id", visitorData)
+        }
+        if (profile.isWebClient) {
+            builder.header("Origin", ORIGIN)
+            builder.header("Referer", "$ORIGIN/")
+        }
         return runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
+            httpClient.newCall(builder.build()).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else {
+                    DiagnosticLog.log("InnerTube", "HTTP ${resp.code} on ${profile.clientName}")
+                    null
+                }
             }
+        }.onFailure {
+            DiagnosticLog.log("InnerTube", "Network error ${it.message}")
         }.getOrNull()
     }
 }

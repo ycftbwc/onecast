@@ -1,6 +1,6 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# kotlinx.serialization
+# kotlinx.serialization (all app packages: DTOs + models)
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
@@ -8,10 +8,11 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.onecast.app.core.model.**$$serializer { *; }
--keepclassmembers class com.onecast.app.core.model.** {
+-keep,includedescriptorclasses class com.onecast.app.**$$serializer { *; }
+-keepclassmembers class com.onecast.app.** {
     *** Companion;
 }
+-keep @kotlinx.serialization.Serializable class com.onecast.app.** { *; }
 
 # Room entities & DB
 -keep class * extends androidx.room.RoomDatabase

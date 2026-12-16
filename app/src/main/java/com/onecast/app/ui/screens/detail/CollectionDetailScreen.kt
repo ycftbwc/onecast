@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +57,7 @@ fun CollectionDetailScreen(
     isPlaying: Boolean,
     onBack: () -> Unit,
     onPlayAll: (List<AudioItem>) -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onTrackTap: (AudioItem, List<AudioItem>) -> Unit,
     onDownloadAll: (CollectionDetail) -> Unit,
     onDownloadItem: (AudioItem) -> Unit,
     onToggleSubscribe: (CollectionItem) -> Unit,
@@ -74,10 +73,11 @@ fun CollectionDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
             Text(
@@ -88,7 +88,7 @@ fun CollectionDetailScreen(
                 modifier = Modifier.weight(1f),
             )
             if (col != null) {
-                IconButton(onClick = { onToggleSubscribe(col) }) {
+                IconButton(onClick = { onToggleSubscribe(col) }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
                         contentDescription = "Subscribe or Save",
@@ -114,7 +114,7 @@ fun CollectionDetailScreen(
                             url = col.artworkUrl,
                             mediaType = col.mediaType,
                             contentDescription = col.title,
-                            modifier = Modifier.size(200.dp),
+                            modifier = Modifier.size(188.dp),
                             cornerRadius = 14.dp,
                         )
                         Spacer(Modifier.height(16.dp))
@@ -149,10 +149,10 @@ fun CollectionDetailScreen(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(46.dp),
+                                modifier = Modifier.size(48.dp),
                                 onClick = { if (detail != null) onDownloadAll(detail) },
                             ) {
-                                Icon(Icons.Rounded.Download, "Download all", modifier = Modifier.padding(11.dp))
+                                Icon(Icons.Rounded.Download, "Download all", modifier = Modifier.padding(12.dp))
                             }
                             Button(
                                 onClick = { if (items.isNotEmpty()) onPlayAll(items) },
@@ -163,6 +163,7 @@ fun CollectionDetailScreen(
                                     contentColor = MaterialTheme.colorScheme.onSecondary,
                                 ),
                                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, null)
                                 Spacer(Modifier.width(6.dp))
@@ -172,14 +173,14 @@ fun CollectionDetailScreen(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = CircleShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(46.dp),
+                                modifier = Modifier.size(48.dp),
                                 onClick = { onToggleSubscribe(col) },
                             ) {
                                 Icon(
                                     imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
                                     contentDescription = "Save",
                                     tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(11.dp),
+                                    modifier = Modifier.padding(12.dp),
                                 )
                             }
                         }
@@ -211,7 +212,8 @@ fun CollectionDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onPlayItem(item, items) }
+                            .heightIn(min = 58.dp)
+                            .clickable { onTrackTap(item, items) }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -219,7 +221,7 @@ fun CollectionDetailScreen(
                             text = "%02d".format(idx + 1),
                             style = MonoTabularStyle,
                             color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(30.dp),
+                            modifier = Modifier.width(32.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -248,7 +250,7 @@ fun CollectionDetailScreen(
                         } else if (item.isDownloaded) {
                             Icon(Icons.Rounded.OfflinePin, "Offline", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                         } else {
-                            IconButton(onClick = { onDownloadItem(item) }, modifier = Modifier.size(34.dp)) {
+                            IconButton(onClick = { onDownloadItem(item) }, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Rounded.Download, "Download", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

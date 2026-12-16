@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -25,6 +28,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -41,7 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AppThemeMode
 import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.model.AudioSettings
+import com.onecast.app.core.model.PlaylistTapAction
+import com.onecast.app.core.model.StartTabOption
+import com.onecast.app.playback.AudioEffectsController
 import com.onecast.app.ui.screens.queue.formatBytes
+import com.onecast.app.ui.screens.queue.formatCacheLimit
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
 
@@ -54,6 +62,7 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     onOpenSleepTimer: () -> Unit,
     onToggleLoudness: (Boolean) -> Unit,
+    onToggleDisableDrc: (Boolean) -> Unit,
     onToggleSkipSilence: (Boolean) -> Unit,
     onToggleWifiOnlyDownloads: (Boolean) -> Unit,
     onTogglePodcastAutoDownload: (Boolean) -> Unit,
@@ -65,11 +74,35 @@ fun SettingsScreen(
     onImportOpml: () -> Unit,
     onExportOpml: () -> Unit,
     onSelectTheme: (AppThemeMode) -> Unit,
+    onSelectCrossfade: (Int) -> Unit,
+    onToggleSponsorBlock: (Boolean) -> Unit,
+    onToggleReturnDislike: (Boolean) -> Unit,
+    onToggleNoAutoMix: (Boolean) -> Unit,
+    onToggleRememberRepeat: (Boolean) -> Unit,
+    onToggleRememberShuffle: (Boolean) -> Unit,
+    onTogglePauseWhenMuted: (Boolean) -> Unit,
+    onToggleDisableDucking: (Boolean) -> Unit,
+    onToggleMiniPrevNext: (Boolean) -> Unit,
+    onToggleSwipeDismissMini: (Boolean) -> Unit,
+    onToggleDisableSwipeTrack: (Boolean) -> Unit,
+    onToggleSanitizeLinks: (Boolean) -> Unit,
+    onToggleSmartDownloads: (Boolean) -> Unit,
+    onToggleForcePortrait: (Boolean) -> Unit,
+    onToggleKeepScreenLyrics: (Boolean) -> Unit,
+    onSelectStartTab: (StartTabOption) -> Unit,
+    onSelectPlaylistTapAction: (PlaylistTapAction) -> Unit,
+    onSaveListenBrainzToken: (String) -> Unit,
+    onGetDiagnosticDump: () -> String,
 ) {
     var showWifiQualityDialog by remember { mutableStateOf(false) }
     var showCellQualityDialog by remember { mutableStateOf(false) }
     var showCacheLimitDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
+    var showStartTabDialog by remember { mutableStateOf(false) }
+    var showTapActionDialog by remember { mutableStateOf(false) }
+    var showLbDialog by remember { mutableStateOf(false) }
+    var showDiagDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -79,10 +112,11 @@ fun SettingsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
@@ -93,32 +127,61 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {
             item(key = "sec_audio") {
-                SectionLabel("AUDIO & PLAYBACK")
+                SectionLabel("Audio & playback")
                 SettingsCard {
+                    val presetName = AudioEffectsController.PRESETS.getOrNull(settings.eqPresetIndex)?.name ?: "Custom"
                     SettingRow(
-                        title = "Equalizer & Speed",
-                        subtitle = if (settings.eqEnabled) "5-band EQ active" else "Flat · System audio effects",
+                        title = "Equalizer, Speed & Pitch",
+                        subtitle = if (settings.eqEnabled) "$presetName · ${AudioEffectsController.PRESETS.size} built-in profiles" else "Off · ${AudioEffectsController.PRESETS.size} profiles available",
                         trailing = { Icon(Icons.Rounded.ChevronRight, null) },
                         onClick = onOpenEqualizer,
                     )
                     CardDivider()
                     SettingSwitchRow(
-                        title = "Loudness Normalization",
-                        subtitle = "Balance volume across tracks & shows",
+                        title = "Smart Loudness Gain",
+                        subtitle = "Normalize & boost quiet tracks (${settings.loudnessGainMb / 100} dB)",
                         checked = settings.loudnessNormalization,
                         onCheckedChange = onToggleLoudness,
                     )
                     CardDivider()
                     SettingSwitchRow(
-                        title = "Skip Silence (Podcasts & Books)",
-                        subtitle = "Default speed ${settings.defaultPodcastSpeed}x · Skip ${settings.skipBackSeconds}s / ${settings.skipForwardSeconds}s",
+                        title = "Disable DRC Compression",
+                        subtitle = "Keep full original dynamic range",
+                        checked = settings.disableDrcAudio,
+                        onCheckedChange = onToggleDisableDrc,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Skip Silence",
+                        subtitle = "Automatically skip pauses in podcasts & books",
                         checked = settings.skipSilence,
                         onCheckedChange = onToggleSkipSilence,
                     )
                     CardDivider()
                     SettingRow(
+                        title = "Crossfade",
+                        subtitle = if (settings.crossfadeSeconds == 0) "Off" else "${settings.crossfadeSeconds}s smooth fade between tracks",
+                        trailing = { Text(if (settings.crossfadeSeconds == 0) "Off" else "${settings.crossfadeSeconds}s", style = MonoTabularStyle, color = CrimsonPrimary) },
+                        onClick = { showCrossfadeDialog = true },
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Disable Audio Ducking",
+                        subtitle = "Keep volume steady during short notifications",
+                        checked = settings.disableAudioDucking,
+                        onCheckedChange = onToggleDisableDucking,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Pause When Muted",
+                        subtitle = "Pause on zero media volume and resume when raised",
+                        checked = settings.pauseWhenMuted,
+                        onCheckedChange = onTogglePauseWhenMuted,
+                    )
+                    CardDivider()
+                    SettingRow(
                         title = "Sleep Timer",
-                        subtitle = "End of track or countdown with 15s fade",
+                        subtitle = "Countdown with 15s fade-out or end of track",
                         trailing = { Icon(Icons.Rounded.ChevronRight, null) },
                         onClick = onOpenSleepTimer,
                     )
@@ -126,8 +189,84 @@ fun SettingsScreen(
                 Spacer(Modifier.height(18.dp))
             }
 
+            item(key = "sec_morphe") {
+                SectionLabel("YouTube Music & Morphe")
+                SettingsCard {
+                    SettingSwitchRow(
+                        title = "SponsorBlock Auto-Skip",
+                        subtitle = "Skip non-music intros, outros, and sponsor segments",
+                        checked = settings.sponsorBlockEnabled,
+                        onCheckedChange = onToggleSponsorBlock,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Return YouTube Dislike",
+                        subtitle = "Display community like/dislike counts in player",
+                        checked = settings.returnDislikeEnabled,
+                        onCheckedChange = onToggleReturnDislike,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "No Automatic Mix",
+                        subtitle = "Play single track without auto-filling radio mix",
+                        checked = settings.noAutomaticMix,
+                        onCheckedChange = onToggleNoAutoMix,
+                    )
+                    CardDivider()
+                    SettingRow(
+                        title = "Playlist Track Tap Action",
+                        subtitle = settings.playlistTapAction.label,
+                        trailing = { Icon(Icons.Rounded.ChevronRight, null) },
+                        onClick = { showTapActionDialog = true },
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Remember Repeat & Shuffle",
+                        subtitle = "Restore repeat and shuffle state across tracks",
+                        checked = settings.rememberRepeatMode && settings.rememberShuffleState,
+                        onCheckedChange = { onToggleRememberRepeat(it); onToggleRememberShuffle(it) },
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Mini-Player Prev / Next Buttons",
+                        subtitle = "Show skip controls directly inside mini-player",
+                        checked = settings.showMiniPlayerPrevNext,
+                        onCheckedChange = onToggleMiniPrevNext,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Swipe Down Mini-Player to Dismiss",
+                        subtitle = "Drag mini-player down to stop and clear it",
+                        checked = settings.swipeDownToDismissMiniPlayer,
+                        onCheckedChange = onToggleSwipeDismissMini,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Disable Swipe to Change Track",
+                        subtitle = "Prevent accidental horizontal skips on mini-player",
+                        checked = settings.disableSwipeToChangeTrack,
+                        onCheckedChange = onToggleDisableSwipeTrack,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Sanitize Shared Links",
+                        subtitle = "Strip tracking parameters (si, utm_*, feature) on share",
+                        checked = settings.sanitizeSharedLinks,
+                        onCheckedChange = onToggleSanitizeLinks,
+                    )
+                    CardDivider()
+                    SettingRow(
+                        title = "ListenBrainz Scrobbling",
+                        subtitle = if (settings.listenBrainzToken.isBlank()) "Not linked — tap to add user token" else "Linked (auto-scrobbles after 30s)",
+                        trailing = { Icon(Icons.Rounded.ChevronRight, null) },
+                        onClick = { showLbDialog = true },
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+
             item(key = "sec_stream") {
-                SectionLabel("STREAMING & STORAGE")
+                SectionLabel("Cache & offline")
                 SettingsCard {
                     SettingRow(
                         title = "Wi-Fi Audio Quality",
@@ -150,10 +289,17 @@ fun SettingsScreen(
                         onCheckedChange = onToggleWifiOnlyDownloads,
                     )
                     CardDivider()
+                    SettingSwitchRow(
+                        title = "Smart Downloads",
+                        subtitle = "Auto-download frequently replayed tracks",
+                        checked = settings.smartDownloadsEnabled,
+                        onCheckedChange = onToggleSmartDownloads,
+                    )
+                    CardDivider()
                     SettingRow(
-                        title = "Offline Cache Limit",
-                        subtitle = "${formatBytes(streamCacheBytes)} stream + ${formatBytes(downloadCacheBytes)} downloaded",
-                        trailing = { Text(formatBytes(settings.cacheLimitBytes), style = MonoTabularStyle, color = CrimsonPrimary) },
+                        title = "Stream Cache Limit",
+                        subtitle = "${formatBytes(streamCacheBytes)} cached + ${formatBytes(downloadCacheBytes)} downloaded",
+                        trailing = { Text(formatCacheLimit(settings.cacheLimitBytes), style = MonoTabularStyle, color = CrimsonPrimary) },
                         onClick = { showCacheLimitDialog = true },
                     )
                     CardDivider()
@@ -167,7 +313,7 @@ fun SettingsScreen(
             }
 
             item(key = "sec_backup") {
-                SectionLabel("LIBRARY & BACKUP")
+                SectionLabel("Library & backup")
                 SettingsCard {
                     SettingRow(
                         title = "Local Audio Folders",
@@ -201,13 +347,41 @@ fun SettingsScreen(
             }
 
             item(key = "sec_theme") {
-                SectionLabel("APPEARANCE")
+                SectionLabel("Interface & diagnostics")
                 SettingsCard {
                     SettingRow(
                         title = "Theme Mode",
                         subtitle = settings.themeMode.label,
                         trailing = { Icon(Icons.Rounded.ChevronRight, null) },
                         onClick = { showThemeDialog = true },
+                    )
+                    CardDivider()
+                    SettingRow(
+                        title = "Start Page",
+                        subtitle = settings.startTab.label,
+                        trailing = { Icon(Icons.Rounded.ChevronRight, null) },
+                        onClick = { showStartTabDialog = true },
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Force Portrait Orientation",
+                        subtitle = "Lock app screen to portrait",
+                        checked = settings.forcePortrait,
+                        onCheckedChange = onToggleForcePortrait,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Keep Screen On in Lyrics / Notes",
+                        subtitle = "Prevent sleep while reading synced lyrics or notes",
+                        checked = settings.keepScreenOnLyrics,
+                        onCheckedChange = onToggleKeepScreenLyrics,
+                    )
+                    CardDivider()
+                    SettingRow(
+                        title = "Playback Diagnostic Log",
+                        subtitle = "Inspect stream resolution and network logs",
+                        trailing = { Icon(Icons.Rounded.BugReport, null) },
+                        onClick = { showDiagDialog = true },
                     )
                 }
                 Spacer(Modifier.height(28.dp))
@@ -216,31 +390,26 @@ fun SettingsScreen(
     }
 
     if (showWifiQualityDialog) {
-        QualityPickerDialog(
-            title = "Wi-Fi Audio Quality",
-            selected = settings.wifiQuality,
-            onSelect = { onSelectWifiQuality(it); showWifiQualityDialog = false },
-            onDismiss = { showWifiQualityDialog = false },
-        )
+        QualityPickerDialog("Wi-Fi Audio Quality", settings.wifiQuality, { onSelectWifiQuality(it); showWifiQualityDialog = false }) { showWifiQualityDialog = false }
     }
-
     if (showCellQualityDialog) {
-        QualityPickerDialog(
-            title = "Cellular Audio Quality",
-            selected = settings.cellularQuality,
-            onSelect = { onSelectCellularQuality(it); showCellQualityDialog = false },
-            onDismiss = { showCellQualityDialog = false },
-        )
+        QualityPickerDialog("Cellular Audio Quality", settings.cellularQuality, { onSelectCellularQuality(it); showCellQualityDialog = false }) { showCellQualityDialog = false }
     }
-
     if (showCacheLimitDialog) {
-        val options = listOf(1L, 2L, 4L, 8L, 16L).map { it * 1024L * 1024L * 1024L }
+        val options = listOf(
+            AudioSettings.CACHE_UNLIMITED to "Unlimited (No eviction)",
+            1L * 1024L * 1024L * 1024L to "1 GB",
+            2L * 1024L * 1024L * 1024L to "2 GB",
+            4L * 1024L * 1024L * 1024L to "4 GB",
+            8L * 1024L * 1024L * 1024L to "8 GB",
+            16L * 1024L * 1024L * 1024L to "16 GB",
+        )
         AlertDialog(
             onDismissRequest = { showCacheLimitDialog = false },
-            title = { Text("Streaming Cache Limit") },
+            title = { Text("Stream Cache Limit") },
             text = {
                 Column {
-                    options.forEach { bytes ->
+                    options.forEach { (bytes, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -250,7 +419,7 @@ fun SettingsScreen(
                         ) {
                             RadioButton(selected = settings.cacheLimitBytes == bytes, onClick = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(formatBytes(bytes))
+                            Text(label)
                         }
                     }
                 }
@@ -258,7 +427,6 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { showCacheLimitDialog = false }) { Text("Close") } },
         )
     }
-
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -283,13 +451,115 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text("Close") } },
         )
     }
+    if (showCrossfadeDialog) {
+        AlertDialog(
+            onDismissRequest = { showCrossfadeDialog = false },
+            title = { Text("Track Crossfade") },
+            text = {
+                Column {
+                    listOf(0, 2, 4, 6, 8, 12).forEach { sec ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectCrossfade(sec); showCrossfadeDialog = false }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = settings.crossfadeSeconds == sec, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (sec == 0) "Off" else "$sec seconds")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCrossfadeDialog = false }) { Text("Close") } },
+        )
+    }
+    if (showStartTabDialog) {
+        AlertDialog(
+            onDismissRequest = { showStartTabDialog = false },
+            title = { Text("Start Page") },
+            text = {
+                Column {
+                    StartTabOption.entries.forEach { opt ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectStartTab(opt); showStartTabDialog = false }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = settings.startTab == opt, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(opt.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showStartTabDialog = false }) { Text("Close") } },
+        )
+    }
+    if (showTapActionDialog) {
+        AlertDialog(
+            onDismissRequest = { showTapActionDialog = false },
+            title = { Text("Playlist Track Tap Action") },
+            text = {
+                Column {
+                    PlaylistTapAction.entries.forEach { act ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectPlaylistTapAction(act); showTapActionDialog = false }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = settings.playlistTapAction == act, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(act.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showTapActionDialog = false }) { Text("Close") } },
+        )
+    }
+    if (showLbDialog) {
+        var token by remember { mutableStateOf(settings.listenBrainzToken) }
+        AlertDialog(
+            onDismissRequest = { showLbDialog = false },
+            title = { Text("ListenBrainz User Token") },
+            text = {
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    placeholder = { Text("Paste token from listenbrainz.org/settings") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onSaveListenBrainzToken(token); showLbDialog = false }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showLbDialog = false }) { Text("Cancel") } },
+        )
+    }
+    if (showDiagDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiagDialog = false },
+            title = { Text("Diagnostic Log") },
+            text = {
+                Text(onGetDiagnosticDump(), style = MonoTabularStyle)
+            },
+            confirmButton = { TextButton(onClick = { showDiagDialog = false }) { Text("Close") } },
+        )
+    }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MonoTabularStyle,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
@@ -322,6 +592,7 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -347,6 +618,7 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

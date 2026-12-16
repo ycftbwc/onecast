@@ -33,13 +33,7 @@ object RssPodcastParser {
     }
 
     fun parseFeed(xmlContent: String, feedUrl: String): ParsedPodcastFeed? {
-        val doc = runCatching {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = false
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            }
-            factory.newDocumentBuilder().parse(InputSource(StringReader(xmlContent.trim())))
-        }.getOrNull() ?: return null
+        val doc = XmlHelper.parseSafe(xmlContent) ?: return null
 
         val root = doc.documentElement ?: return null
         val channel = childElement(root, "channel") ?: root

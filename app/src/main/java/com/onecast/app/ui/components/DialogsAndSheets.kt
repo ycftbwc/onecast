@@ -12,16 +12,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,7 +74,7 @@ fun AddUrlDialog(
         text = {
             Column {
                 Text(
-                    "Paste a YouTube Music URL, podcast RSS feed, radio M3U/PLS/stream link, or LibriVox URL.",
+                    "Paste a YouTube Music, Spotify, Apple Music, TIDAL, podcast RSS, radio M3U/PLS, or LibriVox URL.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -90,7 +93,7 @@ fun AddUrlDialog(
                 onClick = { if (text.isNotBlank()) onSubmit(text.trim()) },
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
             ) {
-                Text("Add")
+                Text("Add", color = Color.White)
             }
         },
         dismissButton = {
@@ -102,28 +105,41 @@ fun AddUrlDialog(
 @Composable
 fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, String) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
+    var tags by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text("New Playlist") },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text("Late Night Focus") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    placeholder = { Text("Late Night Focus") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = tags,
+                    onValueChange = { tags = it },
+                    label = { Text("Tags (comma-separated, optional)") },
+                    placeholder = { Text("ambient, focus") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
         confirmButton = {
             Button(
-                onClick = { if (name.isNotBlank()) onCreate(name.trim()) },
+                onClick = { if (name.isNotBlank()) onCreate(name.trim(), tags.trim()) },
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
             ) {
-                Text("Create")
+                Text("Create", color = Color.White)
             }
         },
         dismissButton = {
@@ -155,7 +171,7 @@ fun BookmarkDialog(
             Button(
                 onClick = { onSave(note.ifBlank { "Bookmark @ ${formatDuration(positionMs)}" }) },
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
-            ) { Text("Save") }
+            ) { Text("Save", color = Color.White) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -176,7 +192,11 @@ fun SleepTimerSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
             Text("Sleep Timer", style = MaterialTheme.typography.headlineSmall)
             if (state.isActive) {
                 Spacer(Modifier.height(6.dp))
@@ -261,13 +281,16 @@ fun SleepTimerSheet(
 fun AudioEffectsSheet(
     settings: AudioSettings,
     currentSpeed: Float,
-    onSpeedChange: (Float) -> Unit,
+    currentPitch: Float,
+    onSpeedAndPitchChange: (Float, Float) -> Unit,
     onToggleEq: (Boolean) -> Unit,
     onSelectPreset: (Int, List<Int>) -> Unit,
     onBandChange: (Int, Int) -> Unit,
     onBassBoostChange: (Int) -> Unit,
+    onVirtualizerChange: (Int) -> Unit,
+    onLoudnessGainChange: (Int) -> Unit,
     onToggleLoudness: (Boolean) -> Unit,
-    onOpenSystemEq: () -> Unit,
+    onToggleDisableDrc: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val freqLabels = listOf("60Hz", "230Hz", "910Hz", "3.6k", "14k")
@@ -275,49 +298,82 @@ fun AudioEffectsSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Audio & Equalizer", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpenSystemEq) {
-                    Icon(Icons.Rounded.Tune, null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("System EQ")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+        ) {
+            Text("Audio Engine & Equalizer", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Playback Speed", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text("%.2fx".format(currentSpeed), style = MonoTabularStyle, color = CrimsonPrimary)
             }
             Slider(
                 value = currentSpeed,
-                onValueChange = onSpeedChange,
-                valueRange = 0.5f..2.5f,
+                onValueChange = { onSpeedAndPitchChange(it, currentPitch) },
+                valueRange = 0.25f..3.0f,
                 colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
             )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Pitch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("%.2fx".format(currentPitch), style = MonoTabularStyle, color = CrimsonPrimary)
+            }
+            Slider(
+                value = currentPitch,
+                onValueChange = { onSpeedAndPitchChange(currentSpeed, it) },
+                valueRange = 0.5f..2.0f,
+                colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
+            )
+
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Loudness Normalization", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("Smart Loudness Gain", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Switch(checked = settings.loudnessNormalization, onCheckedChange = onToggleLoudness)
             }
+            if (settings.loudnessNormalization && !settings.disableDrcAudio) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Target Boost", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 54.dp))
+                    Slider(
+                        value = settings.loudnessGainMb.toFloat(),
+                        onValueChange = { onLoudnessGainChange(it.toInt()) },
+                        valueRange = 0f..1500f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
+                    )
+                    Text("+${settings.loudnessGainMb / 100} dB", style = MonoTabularStyle)
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("5-Band Equalizer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("Disable DRC Compression", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Switch(checked = settings.disableDrcAudio, onCheckedChange = onToggleDisableDrc)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("5-Band Equalizer (${AudioEffectsController.PRESETS.size} profiles)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Switch(checked = settings.eqEnabled, onCheckedChange = onToggleEq)
             }
+
             if (settings.eqEnabled) {
                 Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     AudioEffectsController.PRESETS.forEachIndexed { idx, preset ->
                         val active = settings.eqPresetIndex == idx
                         Surface(
                             shape = CircleShape,
                             color = if (active) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.clickable { onSelectPreset(idx, preset.bandOffsetsMb) },
                         ) {
                             Text(
                                 preset.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             )
                         }
                     }
@@ -326,29 +382,39 @@ fun AudioEffectsSheet(
                 settings.eqBandLevels.forEachIndexed { idx, levelMb ->
                     var sliderVal by remember(levelMb) { mutableFloatStateOf(levelMb.toFloat()) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(freqLabels.getOrElse(idx) { "" }, style = MonoTabularStyle, modifier = Modifier.width(48.dp))
+                        Text(freqLabels.getOrElse(idx) { "" }, style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
                         Slider(
                             value = sliderVal,
                             onValueChange = { sliderVal = it },
                             onValueChangeFinished = { onBandChange(idx, sliderVal.toInt()) },
                             valueRange = -1000f..1000f,
                             modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = CrimsonPrimary),
+                            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
                         )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Bass", style = MonoTabularStyle, modifier = Modifier.width(48.dp))
+                    Text("Bass", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
                     Slider(
                         value = settings.bassBoostStrength.toFloat(),
                         onValueChange = { onBassBoostChange(it.toInt()) },
                         valueRange = 0f..1000f,
                         modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = CrimsonPrimary),
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Wide", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
+                    Slider(
+                        value = settings.virtualizerStrength.toFloat(),
+                        onValueChange = { onVirtualizerChange(it.toInt()) },
+                        valueRange = 0f..1000f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -361,6 +427,7 @@ fun AudioItemActionSheet(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onToggleLike: () -> Unit,
+    onTogglePin: () -> Unit,
     onDownload: () -> Unit,
     onAddToPlaylist: (String) -> Unit,
     onShare: () -> Unit,
@@ -396,6 +463,12 @@ fun AudioItemActionSheet(
                 leadingContent = { Icon(Icons.Rounded.PlaylistAdd, null) },
                 colors = itemColors,
                 modifier = Modifier.clickable { onAddToQueue(); onDismiss() },
+            )
+            ListItem(
+                headlineContent = { Text(if (item.isPinned) "Unpin from Home" else "Pin to Home") },
+                leadingContent = { Icon(Icons.Rounded.PushPin, null, tint = if (item.isPinned) CrimsonPrimary else MaterialTheme.colorScheme.onSurface) },
+                colors = itemColors,
+                modifier = Modifier.clickable { onTogglePin(); onDismiss() },
             )
             ListItem(
                 headlineContent = { Text(if (item.isLiked) "Remove from Saved & Liked" else "Save to Liked") },

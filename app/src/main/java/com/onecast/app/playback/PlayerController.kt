@@ -7,6 +7,8 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.Immutable
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -16,7 +18,11 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.onecast.app.core.datastore.SettingsRepository
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.MediaType
+import com.onecast.app.core.model.SponsorSegment
+import com.onecast.app.core.model.TrackVoteCounts
+import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.data.repository.UnifiedRepository
+import com.onecast.app.data.source.music.SponsorBlockParser
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -31,6 +37,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+object AbLoopLogic {
+    fun shouldLoopBack(positionMs: Long, loopAMs: Long?, loopBMs: Long?): Boolean {
+        if (loopAMs == null || loopBMs == null || loopBMs <= loopAMs) return false
+        return positionMs >= loopBMs
+    }
+}
+
 @Immutable
 data class PlaybackUiState(
     val currentItem: AudioItem? = null,
@@ -41,6 +54,7 @@ data class PlaybackUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val speed: Float = 1.0f,
+    val pitch: Float = 1.0f,
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val icyTitle: String = "",
@@ -49,6 +63,10 @@ data class PlaybackUiState(
     val sleepEndOfTrack: Boolean = false,
     val isRecordingRadio: Boolean = false,
     val recordingElapsedMs: Long = 0L,
+    val loopAMs: Long? = null,
+    val loopBMs: Long? = null,
+    val sponsorSegments: ImmutableList<SponsorSegment> = persistentListOf(),
+    val voteCounts: TrackVoteCounts? = null,
     val errorMessage: String? = null,
 )
 
@@ -65,7 +83,8 @@ class PlayerController(
     private var controller: MediaController? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
     private var progressJob: Job? = null
-    private var lastTrackedStartMs: Long = 0L
+    private var retriedTrackId: String? = null
+    private var scrobbledTrackId: String? = null
 
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
@@ -117,11 +136,19 @@ class PlayerController(
                 _state.value = _state.value.copy(repeatMode = repeatMode)
             }
 
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                _state.value = _state.value.copy(
-                    isBuffering = false,
-                    errorMessage = error.localizedMessage ?: "Playback failed",
-                )
+            override fun onPlayerError(error: PlaybackException) {
+                val cur = _state.value.currentItem
+                DiagnosticLog.log("Player", "Error on ${cur?.id}: ${error.errorCodeName} - ${error.message}")
+                if (cur != null && cur.id.startsWith("yt_") && retriedTrackId != cur.id) {
+                    retriedTrackId = cur.id
+                    repository.innerTube.invalidateStream(cur.id)
+                    playItem(cur, _state.value.queue)
+                } else {
+                    _state.value = _state.value.copy(
+                        isBuffering = false,
+                        errorMessage = error.localizedMessage ?: "Playback failed (${error.errorCodeName})",
+                    )
+                }
             }
         })
     }
@@ -164,6 +191,7 @@ class PlayerController(
         val normalizedQueue = if (queue.any { it.id == item.id }) queue else listOf(item) + queue
         normalizedQueue.forEach { itemRegistry[it.id] = it }
         val startIndex = normalizedQueue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+        scrobbledTrackId = null
 
         scope.launch {
             val settings = settingsRepository.settingsFlow.first()
@@ -179,6 +207,7 @@ class PlayerController(
                 MediaType.RADIO -> 1.0f
                 else -> settings.defaultMusicSpeed
             }
+            val targetPitch = if (item.mediaType == MediaType.RADIO) 1.0f else settings.playbackPitch
 
             _state.value = _state.value.copy(
                 currentItem = item,
@@ -187,9 +216,15 @@ class PlayerController(
                 icyTitle = "",
                 icyBitrateKbps = item.bitrateKbps,
                 speed = targetSpeed,
+                pitch = targetPitch,
+                loopAMs = null,
+                loopBMs = null,
+                sponsorSegments = persistentListOf(),
+                voteCounts = null,
                 errorMessage = null,
             )
 
+            loadTrackEnhancements(item)
             repository.saveQueue(normalizedQueue, startIndex)
             repository.recordListening(item, item.durationMs.coerceAtMost(120_000L))
             if (item.mediaType == MediaType.RADIO) {
@@ -201,12 +236,60 @@ class PlayerController(
 
             withController { mc ->
                 val mediaItems = normalizedQueue.map { it.toMediaItem() }
+                if (settings.rememberRepeatMode) mc.repeatMode = settings.savedRepeatMode
+                if (settings.rememberShuffleState) mc.shuffleModeEnabled = settings.savedShuffleEnabled
+                mc.volume = 1f
                 mc.setMediaItems(mediaItems, startIndex, resumeMs)
-                mc.playbackParameters = PlaybackParameters(targetSpeed)
+                mc.playbackParameters = PlaybackParameters(targetSpeed, targetPitch)
                 mc.prepare()
                 mc.play()
             }
         }
+    }
+
+    private fun loadTrackEnhancements(item: AudioItem) {
+        if (!item.id.startsWith("yt_")) return
+        scope.launch {
+            val settings = settingsRepository.settingsFlow.first()
+            if (settings.sponsorBlockEnabled) {
+                val segs = repository.sponsorBlock.getSegments(item.id)
+                if (_state.value.currentItem?.id == item.id) {
+                    _state.value = _state.value.copy(sponsorSegments = segs.toImmutableList())
+                }
+            }
+            if (settings.returnDislikeEnabled) {
+                val votes = repository.rydClient.getVotes(item.id)
+                if (_state.value.currentItem?.id == item.id) {
+                    _state.value = _state.value.copy(voteCounts = votes)
+                }
+            }
+        }
+    }
+
+    fun dismissMiniPlayer() {
+        withController { mc ->
+            mc.stop()
+            mc.clearMediaItems()
+        }
+        radioRecorder.stopRecording()
+        stopProgressTicker()
+        _state.value = PlaybackUiState()
+        scope.launch { repository.saveQueue(emptyList(), -1) }
+    }
+
+    fun setLoopA(ms: Long = _state.value.positionMs) {
+        _state.value = _state.value.copy(loopAMs = ms.coerceAtLeast(0L), loopBMs = null)
+    }
+
+    fun setLoopB(ms: Long = _state.value.positionMs) {
+        val a = _state.value.loopAMs ?: 0L
+        if (ms > a + 500L) {
+            _state.value = _state.value.copy(loopBMs = ms)
+        }
+    }
+
+    fun clearAbLoop() {
+        _state.value = _state.value.copy(loopAMs = null, loopBMs = null)
     }
 
     fun addToQueueNext(item: AudioItem) {
@@ -288,30 +371,36 @@ class PlayerController(
         _state.value = _state.value.copy(positionMs = target)
     }
 
-    fun setSpeed(speed: Float) {
-        val clamped = speed.coerceIn(0.5f, 3.0f)
-        _state.value = _state.value.copy(speed = clamped)
-        withController { mc -> mc.playbackParameters = PlaybackParameters(clamped) }
+    fun setSpeedAndPitch(speed: Float = _state.value.speed, pitch: Float = _state.value.pitch) {
+        val clampedSpeed = speed.coerceIn(0.25f, 3.0f)
+        val clampedPitch = pitch.coerceIn(0.5f, 2.0f)
+        _state.value = _state.value.copy(speed = clampedSpeed, pitch = clampedPitch)
+        withController { mc -> mc.playbackParameters = PlaybackParameters(clampedSpeed, clampedPitch) }
         val activeType = _state.value.currentItem?.mediaType
         scope.launch {
+            settingsRepository.setPlaybackPitch(clampedPitch)
             when (activeType) {
-                MediaType.PODCAST -> settingsRepository.setPodcastSpeed(clamped)
-                MediaType.AUDIOBOOK -> settingsRepository.setAudiobookSpeed(clamped)
-                else -> settingsRepository.setMusicSpeed(clamped)
+                MediaType.PODCAST -> settingsRepository.setPodcastSpeed(clampedSpeed)
+                MediaType.AUDIOBOOK -> settingsRepository.setAudiobookSpeed(clampedSpeed)
+                else -> settingsRepository.setMusicSpeed(clampedSpeed)
             }
         }
     }
 
     fun toggleShuffle() = withController { mc ->
-        mc.shuffleModeEnabled = !mc.shuffleModeEnabled
+        val next = !mc.shuffleModeEnabled
+        mc.shuffleModeEnabled = next
+        scope.launch { settingsRepository.setSavedShuffleEnabled(next) }
     }
 
     fun cycleRepeatMode() = withController { mc ->
-        mc.repeatMode = when (mc.repeatMode) {
+        val next = when (mc.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
+        mc.repeatMode = next
+        scope.launch { settingsRepository.setSavedRepeatMode(next) }
     }
 
     fun toggleRadioRecording() {
@@ -339,13 +428,18 @@ class PlayerController(
         val id = mediaId ?: return
         val item = itemRegistry[id] ?: return
         val idx = _state.value.queue.indexOfFirst { it.id == id }
+        scrobbledTrackId = null
         _state.value = _state.value.copy(
             currentItem = item,
             currentIndex = idx,
             icyTitle = "",
             icyBitrateKbps = item.bitrateKbps,
+            loopAMs = null,
+            loopBMs = null,
+            sponsorSegments = persistentListOf(),
+            voteCounts = null,
         )
-        lastTrackedStartMs = System.currentTimeMillis()
+        loadTrackEnhancements(item)
     }
 
     internal fun updateIcyMetadata(title: String?, bitrateKbps: Int?) {
@@ -360,7 +454,7 @@ class PlayerController(
         if (current.mediaType != MediaType.MUSIC || !current.id.startsWith("yt_")) return
         scope.launch {
             val settings = settingsRepository.settingsFlow.first()
-            if (!settings.autoplayEnabled) return@launch
+            if (!settings.autoplayEnabled || settings.noAutomaticMix) return@launch
             val radioTracks = repository.innerTube.getRadioQueue(current.id)
                 .filter { t -> _state.value.queue.none { it.id == t.id } }
             if (radioTracks.isNotEmpty()) {
@@ -384,12 +478,46 @@ class PlayerController(
             while (true) {
                 val mc = controller
                 if (mc != null) {
-                    _state.value = _state.value.copy(
-                        positionMs = mc.currentPosition.coerceAtLeast(0L),
-                        durationMs = mc.duration.coerceAtLeast(_state.value.currentItem?.durationMs ?: 0L),
-                    )
+                    val pos = mc.currentPosition.coerceAtLeast(0L)
+                    val dur = mc.duration.coerceAtLeast(_state.value.currentItem?.durationMs ?: 0L)
+                    _state.value = _state.value.copy(positionMs = pos, durationMs = dur)
+
+                    // A-B Loop check
+                    if (AbLoopLogic.shouldLoopBack(pos, _state.value.loopAMs, _state.value.loopBMs)) {
+                        mc.seekTo(_state.value.loopAMs!!)
+                    }
+
+                    // SponsorBlock auto-skip
+                    val segs = _state.value.sponsorSegments
+                    if (segs.isNotEmpty()) {
+                        val hit = SponsorBlockParser.findActiveSegment(segs, pos)
+                        if (hit != null) {
+                            mc.seekTo(hit.endMs)
+                        }
+                    }
+
+                    // Crossfade volume ramp & ListenBrainz scrobble
+                    val settings = settingsRepository.settingsFlow.first()
+                    val cur = _state.value.currentItem
+                    if (cur != null && cur.mediaType == MediaType.MUSIC && settings.crossfadeSeconds > 0 && dur > 15_000L && mc.hasNextMediaItem()) {
+                        val fadeMs = settings.crossfadeSeconds * 1000L
+                        val remaining = dur - pos
+                        if (remaining in 1L..fadeMs) {
+                            mc.volume = (remaining.toFloat() / fadeMs.toFloat()).coerceIn(0.05f, 1f)
+                        } else if (pos < fadeMs / 2) {
+                            mc.volume = ((pos.toFloat() / (fadeMs / 2f)).coerceIn(0.2f, 1f))
+                        } else if (!sleepTimerController.state.value.isActive) {
+                            mc.volume = 1f
+                        }
+                    }
+                    if (cur != null && cur.mediaType == MediaType.MUSIC && settings.listenBrainzToken.isNotBlank() && scrobbledTrackId != cur.id && pos > 30_000L) {
+                        scrobbledTrackId = cur.id
+                        launch(Dispatchers.IO) {
+                            repository.scrobbler.submitListen(settings.listenBrainzToken, cur.title, cur.artistOrAuthor, cur.collectionTitle.ifBlank { null })
+                        }
+                    }
                 }
-                delay(400L)
+                delay(350L)
             }
         }
     }
@@ -410,13 +538,9 @@ class PlayerController(
     }
 
     private fun AudioItem.toMediaItem(): MediaItem {
-        val uri = when {
-            isLive -> Uri.parse("onecast://live?url=${Uri.encode(streamUrl)}")
-            else -> Uri.parse(streamUrl)
-        }
-        return MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setMediaId(id)
-            .setUri(uri)
+            .setUri(Uri.parse(streamUrl))
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
@@ -425,6 +549,12 @@ class PlayerController(
                     .setArtworkUri(artworkUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
                     .build(),
             )
-            .build()
+        if (isLive) {
+            builder.setCustomCacheKey(SmartRoutingDataSourceFactory.LIVE_NOCACHE_KEY)
+        }
+        if (streamUrl.contains(".m3u8", ignoreCase = true)) {
+            builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        return builder.build()
     }
 }

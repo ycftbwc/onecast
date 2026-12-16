@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         LyricsCacheEntity::class,
         ChapterCacheEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class OneCastDatabase : RoomDatabase() {

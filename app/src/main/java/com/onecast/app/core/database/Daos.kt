@@ -18,11 +18,11 @@ interface AudioItemDao {
     @Query("SELECT * FROM audio_items WHERE id = :id")
     suspend fun getById(id: String): AudioItemEntity?
 
-    @Query("SELECT * FROM audio_items WHERE id = :id")
-    fun observeById(id: String): Flow<AudioItemEntity?>
-
     @Query("SELECT * FROM audio_items WHERE isLiked = 1 ORDER BY updatedAtMs DESC")
     fun observeLiked(): Flow<List<AudioItemEntity>>
+
+    @Query("SELECT * FROM audio_items WHERE isPinned = 1 ORDER BY updatedAtMs DESC")
+    fun observePinned(): Flow<List<AudioItemEntity>>
 
     @Query("SELECT * FROM audio_items WHERE mediaType = :mediaType ORDER BY updatedAtMs DESC")
     fun observeByType(mediaType: String): Flow<List<AudioItemEntity>>
@@ -47,6 +47,9 @@ interface AudioItemDao {
 
     @Query("UPDATE audio_items SET isLiked = :liked, updatedAtMs = :now WHERE id = :id")
     suspend fun setLiked(id: String, liked: Boolean, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE audio_items SET isPinned = :pinned, updatedAtMs = :now WHERE id = :id")
+    suspend fun setPinned(id: String, pinned: Boolean, now: Long = System.currentTimeMillis())
 
     @Query("UPDATE audio_items SET positionMs = :positionMs, durationMs = CASE WHEN :durationMs > 0 THEN :durationMs ELSE durationMs END, updatedAtMs = :now WHERE id = :id")
     suspend fun updatePosition(id: String, positionMs: Long, durationMs: Long = 0L, now: Long = System.currentTimeMillis())
@@ -78,14 +81,14 @@ interface CollectionDao {
     @Query("SELECT * FROM collections WHERE isSubscribed = 1 ORDER BY isPinned DESC, updatedAtMs DESC")
     fun observeSubscribed(): Flow<List<CollectionEntity>>
 
-    @Query("SELECT * FROM collections WHERE isSubscribed = 1 AND mediaType = :mediaType ORDER BY updatedAtMs DESC")
-    fun observeSubscribedByType(mediaType: String): Flow<List<CollectionEntity>>
-
     @Query("SELECT * FROM collections WHERE isSubscribed = 1 AND mediaType = 'PODCAST'")
     suspend fun getSubscribedPodcasts(): List<CollectionEntity>
 
     @Query("UPDATE collections SET isSubscribed = :subscribed, updatedAtMs = :now WHERE id = :id")
     suspend fun setSubscribed(id: String, subscribed: Boolean, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE collections SET tags = :tags, updatedAtMs = :now WHERE id = :id")
+    suspend fun setTags(id: String, tags: String, now: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM collections WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -135,11 +138,11 @@ interface HistoryDao {
     @Query("SELECT * FROM listening_history ORDER BY playedAtMs DESC LIMIT 200")
     fun observeRecent(): Flow<List<HistoryEntity>>
 
-    @Query("SELECT * FROM listening_history WHERE playedAtMs >= :sinceMs ORDER BY playedAtMs DESC")
-    fun observeSince(sinceMs: Long): Flow<List<HistoryEntity>>
+    @Query("SELECT a.* FROM audio_items a INNER JOIN (SELECT itemId, MAX(playedAtMs) as maxT FROM listening_history GROUP BY itemId) h ON a.id = h.itemId ORDER BY h.maxT DESC LIMIT 24")
+    fun observeRecentDistinctItems(): Flow<List<AudioItemEntity>>
 
-    @Query("SELECT COUNT(*) FROM listening_history")
-    fun observeTotalCount(): Flow<Int>
+    @Query("SELECT a.* FROM audio_items a INNER JOIN (SELECT itemId, COUNT(*) as cnt FROM listening_history GROUP BY itemId HAVING cnt >= 3) h ON a.id = h.itemId WHERE a.isLive = 0 ORDER BY h.cnt DESC LIMIT :limit")
+    suspend fun getFrequentlyPlayed(limit: Int): List<AudioItemEntity>
 
     @Query("DELETE FROM listening_history")
     suspend fun clear()
@@ -152,9 +155,6 @@ interface BookmarkDao {
 
     @Query("SELECT * FROM bookmarks WHERE itemId = :itemId ORDER BY positionMs ASC")
     fun observeForItem(itemId: String): Flow<List<BookmarkEntity>>
-
-    @Query("SELECT * FROM bookmarks ORDER BY createdAtMs DESC")
-    fun observeAll(): Flow<List<BookmarkEntity>>
 
     @Query("DELETE FROM bookmarks WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -182,9 +182,6 @@ interface CacheDao {
 
     @Query("SELECT * FROM api_cache WHERE cacheKey = :key")
     suspend fun getApiCache(key: String): CacheEntryEntity?
-
-    @Query("DELETE FROM api_cache WHERE fetchedAtMs + ttlMs < :nowMs")
-    suspend fun pruneExpired(nowMs: Long = System.currentTimeMillis())
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putLyrics(entry: LyricsCacheEntity)

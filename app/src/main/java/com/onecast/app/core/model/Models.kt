@@ -19,7 +19,7 @@ enum class MediaType {
 
 @Serializable
 enum class AudioQuality(val label: String, val shortLabel: String, val maxBitrateKbps: Int) {
-    LOSSLESS_HIGH("Lossless / Highest", "High", 1000),
+    LOSSLESS_HIGH("Highest Available", "High", 1000),
     HIGH_192("High (192 kbps)", "192k", 192),
     MEDIUM_128("Balanced (128 kbps)", "128k", 128),
     DATA_SAVER_64("Data Saver (64 kbps)", "64k", 64),
@@ -27,9 +27,24 @@ enum class AudioQuality(val label: String, val shortLabel: String, val maxBitrat
 
 @Serializable
 enum class AppThemeMode(val label: String) {
-    DARK("Obsidian Dark"),
+    DARK("Studio Dark"),
     AMOLED("AMOLED Black"),
     LIGHT("Daylight"),
+}
+
+@Serializable
+enum class StartTabOption(val label: String) {
+    HOME("Home"),
+    DISCOVER("Directory"),
+    LIBRARY("Library"),
+    QUEUE("Queue"),
+}
+
+@Serializable
+enum class PlaylistTapAction(val label: String) {
+    PLAY_COLLECTION("Play from here (queue collection)"),
+    PLAY_SINGLE("Play tapped track only"),
+    ADD_TO_QUEUE("Add tapped track to queue"),
 }
 
 @Serializable
@@ -60,6 +75,7 @@ data class AudioItem(
     val codec: String = "",
     val isLive: Boolean = false,
     val isLiked: Boolean = false,
+    val isPinned: Boolean = false,
     val isDownloaded: Boolean = false,
     val isPlayed: Boolean = false,
     val localFilePath: String? = null,
@@ -91,6 +107,7 @@ data class CollectionItem(
     val isSubscribed: Boolean = false,
     val isPinned: Boolean = false,
     val totalDurationMs: Long = 0L,
+    val tags: String = "",
 )
 
 @Immutable
@@ -148,6 +165,21 @@ data class Bookmark(
 )
 
 @Immutable
+@Serializable
+data class SponsorSegment(
+    val startMs: Long,
+    val endMs: Long,
+    val category: String,
+)
+
+@Immutable
+data class TrackVoteCounts(
+    val likes: Long = 0L,
+    val dislikes: Long = 0L,
+    val viewCount: Long = 0L,
+)
+
+@Immutable
 data class DownloadRecord(
     val itemId: String,
     val title: String,
@@ -188,27 +220,55 @@ data class ListeningStats(
 data class AudioSettings(
     val wifiQuality: AudioQuality = AudioQuality.LOSSLESS_HIGH,
     val cellularQuality: AudioQuality = AudioQuality.HIGH_192,
-    val cacheLimitBytes: Long = 4L * 1024L * 1024L * 1024L,
+    val cacheLimitBytes: Long = CACHE_UNLIMITED,
     val downloadWifiOnly: Boolean = true,
-    val loudnessNormalization: Boolean = true,
+    val loudnessNormalization: Boolean = false,
+    val disableDrcAudio: Boolean = false,
     val skipSilence: Boolean = false,
     val defaultMusicSpeed: Float = 1.0f,
     val defaultPodcastSpeed: Float = 1.25f,
     val defaultAudiobookSpeed: Float = 1.15f,
+    val playbackPitch: Float = 1.0f,
     val skipBackSeconds: Int = 10,
     val skipForwardSeconds: Int = 30,
     val autoRewindOnResumeSeconds: Int = 5,
     val autoplayEnabled: Boolean = true,
+    val noAutomaticMix: Boolean = false,
     val eqEnabled: Boolean = false,
     val eqPresetIndex: Int = 0,
     val eqBandLevels: ImmutableList<Int> = persistentListOf(0, 0, 0, 0, 0),
     val bassBoostStrength: Int = 0,
+    val virtualizerStrength: Int = 0,
     val loudnessGainMb: Int = 0,
+    val crossfadeSeconds: Int = 0,
+    val rememberRepeatMode: Boolean = true,
+    val rememberShuffleState: Boolean = true,
+    val savedRepeatMode: Int = 0,
+    val savedShuffleEnabled: Boolean = false,
+    val pauseWhenMuted: Boolean = false,
+    val disableAudioDucking: Boolean = false,
+    val showMiniPlayerPrevNext: Boolean = false,
+    val swipeDownToDismissMiniPlayer: Boolean = true,
+    val disableSwipeToChangeTrack: Boolean = false,
+    val sponsorBlockEnabled: Boolean = true,
+    val returnDislikeEnabled: Boolean = true,
+    val sanitizeSharedLinks: Boolean = true,
+    val smartDownloadsEnabled: Boolean = false,
+    val smartDownloadsLimit: Int = 25,
+    val forcePortrait: Boolean = false,
+    val keepScreenOnLyrics: Boolean = true,
+    val startTab: StartTabOption = StartTabOption.HOME,
+    val playlistTapAction: PlaylistTapAction = PlaylistTapAction.PLAY_COLLECTION,
+    val listenBrainzToken: String = "",
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val shakeToExtendSleep: Boolean = true,
     val localFolderUris: ImmutableList<String> = persistentListOf(),
     val podcastAutoDownload: Boolean = false,
-)
+) {
+    companion object {
+        const val CACHE_UNLIMITED = -1L
+    }
+}
 
 @Immutable
 data class SearchResults(

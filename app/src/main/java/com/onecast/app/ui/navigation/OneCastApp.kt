@@ -1,6 +1,9 @@
 package com.onecast.app.ui.navigation
 
+import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -10,7 +13,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -23,6 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,10 +46,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
+import com.onecast.app.core.model.StartTabOption
 import com.onecast.app.ui.OneCastViewModel
 import com.onecast.app.ui.components.AddUrlDialog
 import com.onecast.app.ui.components.AudioEffectsSheet
@@ -63,9 +74,16 @@ import kotlinx.coroutines.launch
 
 enum class AppTab(val label: String) {
     HOME("Home"),
-    DISCOVER("Discover"),
+    DISCOVER("Directory"),
     LIBRARY("Library"),
     QUEUE("Queue"),
+}
+
+private fun StartTabOption.toAppTab(): AppTab = when (this) {
+    StartTabOption.HOME -> AppTab.HOME
+    StartTabOption.DISCOVER -> AppTab.DISCOVER
+    StartTabOption.LIBRARY -> AppTab.LIBRARY
+    StartTabOption.QUEUE -> AppTab.QUEUE
 }
 
 @Composable
@@ -77,9 +95,9 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
     val sleepTimer by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val homeState by viewModel.homeState.collectAsStateWithLifecycle()
-    val discoverFeeds by viewModel.discoverFeeds.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val directoryState by viewModel.directoryState.collectAsStateWithLifecycle()
     val likedItems by viewModel.likedItems.collectAsStateWithLifecycle()
     val savedStations by viewModel.savedStations.collectAsStateWithLifecycle()
     val subscribedCollections by viewModel.subscribedCollections.collectAsStateWithLifecycle()
@@ -99,7 +117,24 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val downloadCacheBytes by viewModel.downloadCacheUsedBytes.collectAsStateWithLifecycle()
     val snackbarMsg by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
-    var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+    val startTab = settings.startTab.toAppTab()
+    var currentTab by rememberSaveable { mutableStateOf(startTab) }
+    var appliedInitialTab by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startTab) {
+        if (!appliedInitialTab) {
+            currentTab = startTab
+            appliedInitialTab = true
+        }
+    }
+
+    LaunchedEffect(settings.forcePortrait) {
+        (context as? Activity)?.requestedOrientation = if (settings.forcePortrait) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
     var showCollectionDetail by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
@@ -112,6 +147,15 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     var showBookmarkDialog by remember { mutableStateOf(false) }
     var menuItem by remember { mutableStateOf<AudioItem?>(null) }
 
+    // Proper BackHandler stack so system Back navigates cleanly inside the app!
+    BackHandler(enabled = showLyricsNotes) { showLyricsNotes = false }
+    BackHandler(enabled = !showLyricsNotes && showNowPlaying) { showNowPlaying = false }
+    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && showSettings) { showSettings = false }
+    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && showCollectionDetail) { showCollectionDetail = false }
+    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && !showCollectionDetail && currentTab != startTab) {
+        currentTab = startTab
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(snackbarMsg) {
@@ -120,7 +164,6 @@ fun OneCastApp(viewModel: OneCastViewModel) {
         viewModel.consumeSnackbar()
     }
 
-    // SAF Launchers for Local Folder, OPML Import, OPML Export
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -159,202 +202,266 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     }
 
     val shareItem: (AudioItem) -> Unit = { item ->
-        val shareText = if (item.streamUrl.startsWith("onecast://yt/")) {
+        val rawUrl = if (item.streamUrl.startsWith("onecast://yt/")) {
             "https://music.youtube.com/watch?v=${item.streamUrl.removePrefix("onecast://yt/")}"
         } else {
             item.streamUrl
         }
+        val cleanUrl = viewModel.sanitizeShareUrl(rawUrl)
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, item.title)
-            putExtra(Intent.EXTRA_TEXT, "${item.title} — $shareText")
+            putExtra(Intent.EXTRA_TEXT, "${item.title} — $cleanUrl")
         }
         context.startActivity(Intent.createChooser(sendIntent, "Share audio"))
     }
 
     OneCastTheme(themeMode = settings.themeMode) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                bottomBar = {
-                    if (!showSettings) {
-                        Column {
-                            val activeItem = playback.currentItem
-                            if (activeItem != null) {
-                                MiniPlayerBar(
-                                    item = activeItem,
-                                    isPlaying = playback.isPlaying,
-                                    positionMs = playback.positionMs,
-                                    durationMs = playback.durationMs,
-                                    icyTitle = playback.icyTitle,
-                                    onTogglePlay = { viewModel.player.togglePlayPause() },
-                                    onSkipNext = { viewModel.player.skipNext() },
-                                    onSkipPrevious = { viewModel.player.skipPrevious() },
-                                    onOpenNowPlaying = {
-                                        viewModel.loadCompanionMetadata(activeItem)
-                                        showNowPlaying = true
-                                    },
-                                )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 600.dp
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (useRail && !showSettings) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxHeight(),
+                    ) {
+                        AppTab.entries.forEach { tab ->
+                            val selected = !showCollectionDetail && currentTab == tab
+                            val icon = when (tab) {
+                                AppTab.HOME -> Icons.Rounded.Home
+                                AppTab.DISCOVER -> Icons.Rounded.Explore
+                                AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
+                                AppTab.QUEUE -> Icons.Rounded.QueueMusic
                             }
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                tonalElevation = 0.dp,
-                            ) {
-                                AppTab.entries.forEach { tab ->
-                                    val selected = !showCollectionDetail && currentTab == tab
-                                    val icon = when (tab) {
-                                        AppTab.HOME -> Icons.Rounded.Home
-                                        AppTab.DISCOVER -> Icons.Rounded.Explore
-                                        AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
-                                        AppTab.QUEUE -> Icons.Rounded.QueueMusic
-                                    }
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = {
-                                            showCollectionDetail = false
-                                            currentTab = tab
-                                            if (tab == AppTab.QUEUE) viewModel.refreshCacheSizes()
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    showCollectionDetail = false
+                                    currentTab = tab
+                                    if (tab == AppTab.QUEUE) viewModel.refreshCacheSizes()
+                                },
+                                icon = { Icon(icon, tab.label) },
+                                label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = CrimsonPrimary,
+                                    selectedTextColor = CrimsonPrimary,
+                                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    bottomBar = {
+                        if (!showSettings) {
+                            Column {
+                                val activeItem = playback.currentItem
+                                if (activeItem != null) {
+                                    MiniPlayerBar(
+                                        item = activeItem,
+                                        isPlaying = playback.isPlaying,
+                                        positionMs = playback.positionMs,
+                                        durationMs = playback.durationMs,
+                                        icyTitle = playback.icyTitle,
+                                        showPrevNext = settings.showMiniPlayerPrevNext,
+                                        swipeDownToDismiss = settings.swipeDownToDismissMiniPlayer,
+                                        disableSwipeToSkip = settings.disableSwipeToChangeTrack,
+                                        onTogglePlay = { viewModel.player.togglePlayPause() },
+                                        onSkipNext = { viewModel.player.skipNext() },
+                                        onSkipPrevious = { viewModel.player.skipPrevious() },
+                                        onDismissMiniPlayer = { viewModel.player.dismissMiniPlayer() },
+                                        onOpenNowPlaying = {
+                                            viewModel.loadCompanionMetadata(activeItem)
+                                            showNowPlaying = true
                                         },
-                                        icon = { Icon(icon, tab.label) },
-                                        label = { Text(tab.label) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = CrimsonPrimary,
-                                            selectedTextColor = CrimsonPrimary,
-                                            indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        ),
                                     )
+                                }
+                                if (!useRail) {
+                                    NavigationBar(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        AppTab.entries.forEach { tab ->
+                                            val selected = !showCollectionDetail && currentTab == tab
+                                            val icon = when (tab) {
+                                                AppTab.HOME -> Icons.Rounded.Home
+                                                AppTab.DISCOVER -> Icons.Rounded.Explore
+                                                AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
+                                                AppTab.QUEUE -> Icons.Rounded.QueueMusic
+                                            }
+                                            NavigationBarItem(
+                                                selected = selected,
+                                                onClick = {
+                                                    showCollectionDetail = false
+                                                    currentTab = tab
+                                                    if (tab == AppTab.QUEUE) viewModel.refreshCacheSizes()
+                                                },
+                                                icon = { Icon(icon, tab.label) },
+                                                label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                colors = NavigationBarItemDefaults.colors(
+                                                    selectedIconColor = CrimsonPrimary,
+                                                    selectedTextColor = CrimsonPrimary,
+                                                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                ),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                },
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    when {
-                        showSettings -> {
-                            SettingsScreen(
-                                settings = settings,
-                                streamCacheBytes = streamCacheBytes,
-                                downloadCacheBytes = downloadCacheBytes,
-                                onBack = { showSettings = false },
-                                onOpenEqualizer = { showEffectsSheet = true },
-                                onOpenSleepTimer = { showSleepSheet = true },
-                                onToggleLoudness = viewModel::setLoudnessNorm,
-                                onToggleSkipSilence = viewModel::setSkipSilence,
-                                onToggleWifiOnlyDownloads = viewModel::setDownloadWifiOnly,
-                                onTogglePodcastAutoDownload = viewModel::setPodcastAutoDownload,
-                                onSelectWifiQuality = viewModel::setWifiQuality,
-                                onSelectCellularQuality = viewModel::setCellularQuality,
-                                onSelectCacheLimit = viewModel::setCacheLimitBytes,
-                                onClearStreamCache = viewModel::clearStreamingCache,
-                                onPickLocalFolder = { folderPicker.launch(null) },
-                                onImportOpml = { opmlImporter.launch(arrayOf("*/*")) },
-                                onExportOpml = { opmlExporter.launch("onecast_subscriptions.opml") },
-                                onSelectTheme = viewModel::setThemeMode,
-                            )
-                        }
+                    },
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    ) {
+                        when {
+                            showSettings -> {
+                                SettingsScreen(
+                                    settings = settings,
+                                    streamCacheBytes = streamCacheBytes,
+                                    downloadCacheBytes = downloadCacheBytes,
+                                    onBack = { showSettings = false },
+                                    onOpenEqualizer = { showEffectsSheet = true },
+                                    onOpenSleepTimer = { showSleepSheet = true },
+                                    onToggleLoudness = viewModel::setLoudnessNorm,
+                                    onToggleDisableDrc = viewModel::setDisableDrc,
+                                    onToggleSkipSilence = viewModel::setSkipSilence,
+                                    onToggleWifiOnlyDownloads = viewModel::setDownloadWifiOnly,
+                                    onTogglePodcastAutoDownload = viewModel::setPodcastAutoDownload,
+                                    onSelectWifiQuality = viewModel::setWifiQuality,
+                                    onSelectCellularQuality = viewModel::setCellularQuality,
+                                    onSelectCacheLimit = viewModel::setCacheLimitBytes,
+                                    onClearStreamCache = viewModel::clearStreamingCache,
+                                    onPickLocalFolder = { folderPicker.launch(null) },
+                                    onImportOpml = { opmlImporter.launch(arrayOf("*/*")) },
+                                    onExportOpml = { opmlExporter.launch("onecast_subscriptions.opml") },
+                                    onSelectTheme = viewModel::setThemeMode,
+                                    onSelectCrossfade = viewModel::setCrossfadeSeconds,
+                                    onToggleSponsorBlock = viewModel::setSponsorBlock,
+                                    onToggleReturnDislike = viewModel::setReturnDislike,
+                                    onToggleNoAutoMix = viewModel::setNoAutomaticMix,
+                                    onToggleRememberRepeat = viewModel::setRememberRepeat,
+                                    onToggleRememberShuffle = viewModel::setRememberShuffle,
+                                    onTogglePauseWhenMuted = viewModel::setPauseWhenMuted,
+                                    onToggleDisableDucking = viewModel::setDisableDucking,
+                                    onToggleMiniPrevNext = viewModel::setShowMiniPrevNext,
+                                    onToggleSwipeDismissMini = viewModel::setSwipeDismissMini,
+                                    onToggleDisableSwipeTrack = viewModel::setDisableSwipeTrack,
+                                    onToggleSanitizeLinks = viewModel::setSanitizeLinks,
+                                    onToggleSmartDownloads = viewModel::setSmartDownloads,
+                                    onToggleForcePortrait = viewModel::setForcePortrait,
+                                    onToggleKeepScreenLyrics = viewModel::setKeepScreenLyrics,
+                                    onSelectStartTab = viewModel::setStartTab,
+                                    onSelectPlaylistTapAction = viewModel::setPlaylistTapAction,
+                                    onSaveListenBrainzToken = viewModel::setListenBrainzToken,
+                                    onGetDiagnosticDump = viewModel::getDiagnosticDump,
+                                )
+                            }
 
-                        showCollectionDetail -> {
-                            CollectionDetailScreen(
-                                detail = activeCollection,
-                                isLoading = isCollectionLoading,
-                                activeItemId = playback.currentItem?.id,
-                                isPlaying = playback.isPlaying,
-                                onBack = { showCollectionDetail = false },
-                                onPlayAll = { items -> viewModel.playItem(items.first(), items) },
-                                onPlayItem = { item, queue -> viewModel.playItem(item, queue) },
-                                onDownloadAll = viewModel::downloadCollectionAll,
-                                onDownloadItem = viewModel::downloadItem,
-                                onToggleSubscribe = viewModel::toggleSubscribe,
-                            )
-                        }
+                            showCollectionDetail -> {
+                                CollectionDetailScreen(
+                                    detail = activeCollection,
+                                    isLoading = isCollectionLoading,
+                                    activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying,
+                                    onBack = { showCollectionDetail = false },
+                                    onPlayAll = { items -> viewModel.playItem(items.first(), items) },
+                                    onTrackTap = viewModel::handleCollectionTrackTap,
+                                    onDownloadAll = viewModel::downloadCollectionAll,
+                                    onDownloadItem = viewModel::downloadItem,
+                                    onToggleSubscribe = viewModel::toggleSubscribe,
+                                )
+                            }
 
-                        else -> when (currentTab) {
-                            AppTab.HOME -> HomeScreen(
-                                state = homeState,
-                                activeItemId = playback.currentItem?.id,
-                                isPlaying = playback.isPlaying,
-                                onSearchClick = { currentTab = AppTab.DISCOVER },
-                                onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                onPlayItem = viewModel::playItem,
-                                onOpenCollection = openCol,
-                                onOpenMenu = { menuItem = it },
-                                onDownloadItem = viewModel::downloadItem,
-                                onNavigateDiscover = { currentTab = AppTab.DISCOVER },
-                            )
+                            else -> when (currentTab) {
+                                AppTab.HOME -> HomeScreen(
+                                    state = homeState,
+                                    activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying,
+                                    onSearchClick = { currentTab = AppTab.DISCOVER },
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onOpenAddUrl = { showAddUrlDialog = true },
+                                    onOpenLocalFolders = { folderPicker.launch(null) },
+                                    onPlayItem = viewModel::playItem,
+                                    onOpenMenu = { menuItem = it },
+                                    onDownloadItem = viewModel::downloadItem,
+                                    onNavigateDirectory = { currentTab = AppTab.DISCOVER },
+                                )
 
-                            AppTab.DISCOVER -> DiscoverScreen(
-                                query = searchQuery,
-                                searchResults = searchResults,
-                                feeds = discoverFeeds,
-                                activeItemId = playback.currentItem?.id,
-                                isPlaying = playback.isPlaying,
-                                onQueryChange = viewModel::onSearchQueryChanged,
-                                onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                onOpenAddUrl = { showAddUrlDialog = true },
-                                onPlayItem = viewModel::playItem,
-                                onOpenCollection = openCol,
-                                onToggleSubscribe = viewModel::toggleSubscribe,
-                                onToggleLike = viewModel::toggleLike,
-                                onOpenMenu = { menuItem = it },
-                                onDownloadItem = viewModel::downloadItem,
-                            )
+                                AppTab.DISCOVER -> DiscoverScreen(
+                                    query = searchQuery,
+                                    searchResults = searchResults,
+                                    directoryState = directoryState,
+                                    activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying,
+                                    onQueryChange = viewModel::onSearchQueryChanged,
+                                    onBrowseDirectory = viewModel::browseDirectory,
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onOpenAddUrl = { showAddUrlDialog = true },
+                                    onPlayItem = viewModel::playItem,
+                                    onOpenCollection = openCol,
+                                    onToggleSubscribe = viewModel::toggleSubscribe,
+                                    onOpenMenu = { menuItem = it },
+                                    onDownloadItem = viewModel::downloadItem,
+                                )
 
-                            AppTab.LIBRARY -> LibraryScreen(
-                                likedItems = likedItems,
-                                savedStations = savedStations,
-                                subscribedCollections = subscribedCollections,
-                                recordings = recordings,
-                                localAudio = localAudio,
-                                activeItemId = playback.currentItem?.id,
-                                isPlaying = playback.isPlaying,
-                                onSearchClick = { currentTab = AppTab.DISCOVER },
-                                onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                onOpenAddUrl = { showAddUrlDialog = true },
-                                onOpenLocalFolderPicker = { folderPicker.launch(null) },
-                                onOpenCreatePlaylist = { showCreatePlaylistDialog = true },
-                                onPlayItem = viewModel::playItem,
-                                onOpenCollection = openCol,
-                                onOpenMenu = { menuItem = it },
-                                onDownloadItem = viewModel::downloadItem,
-                            )
+                                AppTab.LIBRARY -> LibraryScreen(
+                                    likedItems = likedItems,
+                                    savedStations = savedStations,
+                                    subscribedCollections = subscribedCollections,
+                                    recordings = recordings,
+                                    localAudio = localAudio,
+                                    activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying,
+                                    onSearchClick = { currentTab = AppTab.DISCOVER },
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onOpenAddUrl = { showAddUrlDialog = true },
+                                    onOpenLocalFolderPicker = { folderPicker.launch(null) },
+                                    onOpenCreatePlaylist = { showCreatePlaylistDialog = true },
+                                    onPlayItem = viewModel::playItem,
+                                    onOpenCollection = openCol,
+                                    onOpenMenu = { menuItem = it },
+                                    onDownloadItem = viewModel::downloadItem,
+                                )
 
-                            AppTab.QUEUE -> QueueDownloadsScreen(
-                                queue = playback.queue,
-                                currentIndex = playback.currentIndex,
-                                isPlaying = playback.isPlaying,
-                                autoplayEnabled = settings.autoplayEnabled,
-                                downloads = downloadRecords,
-                                downloadedItems = downloadedItems,
-                                history = history,
-                                stats = stats,
-                                settings = settings,
-                                streamCacheBytes = streamCacheBytes,
-                                downloadCacheBytes = downloadCacheBytes,
-                                onSearchClick = { currentTab = AppTab.DISCOVER },
-                                onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                onToggleAutoplay = viewModel::setAutoplay,
-                                onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) },
-                                onMoveQueueItem = viewModel.player::moveQueueItem,
-                                onRemoveQueueItem = viewModel.player::removeFromQueue,
-                                onPauseDownload = viewModel.downloads::pauseDownload,
-                                onResumeDownload = viewModel.downloads::resumeDownload,
-                                onRemoveDownload = viewModel.downloads::removeDownload,
-                                onClearStreamCache = viewModel::clearStreamingCache,
-                            )
+                                AppTab.QUEUE -> QueueDownloadsScreen(
+                                    queue = playback.queue,
+                                    currentIndex = playback.currentIndex,
+                                    isPlaying = playback.isPlaying,
+                                    autoplayEnabled = settings.autoplayEnabled,
+                                    downloads = downloadRecords,
+                                    downloadedItems = downloadedItems,
+                                    history = history,
+                                    stats = stats,
+                                    settings = settings,
+                                    streamCacheBytes = streamCacheBytes,
+                                    downloadCacheBytes = downloadCacheBytes,
+                                    onSearchClick = { currentTab = AppTab.DISCOVER },
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onToggleAutoplay = viewModel::setAutoplay,
+                                    onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) },
+                                    onMoveQueueItem = viewModel.player::moveQueueItem,
+                                    onRemoveQueueItem = viewModel.player::removeFromQueue,
+                                    onPauseDownload = viewModel.downloads::pauseDownload,
+                                    onResumeDownload = viewModel.downloads::resumeDownload,
+                                    onRemoveDownload = viewModel.downloads::removeDownload,
+                                    onClearStreamCache = viewModel::clearStreamingCache,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Full-screen Now Playing modal
             AnimatedVisibility(
                 visible = showNowPlaying && playback.currentItem != null,
                 enter = slideInVertically(tween(240)) { it } + fadeIn(tween(180)),
@@ -371,7 +478,11 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     onToggleShuffle = { viewModel.player.toggleShuffle() },
                     onCycleRepeat = { viewModel.player.cycleRepeatMode() },
                     onToggleLike = viewModel::toggleLike,
+                    onTogglePin = viewModel::togglePin,
                     onToggleRecordRadio = { viewModel.player.toggleRadioRecording() },
+                    onSetLoopA = { viewModel.player.setLoopA() },
+                    onSetLoopB = { viewModel.player.setLoopB() },
+                    onClearAbLoop = { viewModel.player.clearAbLoop() },
                     onOpenQueue = {
                         showNowPlaying = false
                         currentTab = AppTab.QUEUE
@@ -384,7 +495,6 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 )
             }
 
-            // Full-screen Lyrics / Notes / Chapters / Bookmarks modal
             AnimatedVisibility(
                 visible = showLyricsNotes && playback.currentItem != null,
                 enter = slideInVertically(tween(220)) { it / 2 } + fadeIn(tween(180)),
@@ -396,6 +506,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     chapters = chapters,
                     transcript = transcript,
                     bookmarks = bookmarks,
+                    keepScreenOn = settings.keepScreenOnLyrics,
                     onSeekTo = { viewModel.player.seekTo(it) },
                     onTogglePlay = { viewModel.player.togglePlayPause() },
                     onDeleteBookmark = viewModel::deleteBookmark,
@@ -404,7 +515,6 @@ fun OneCastApp(viewModel: OneCastViewModel) {
             }
         }
 
-        // Dialogs & Bottom Sheets
         if (showAddUrlDialog) {
             AddUrlDialog(
                 onDismiss = { showAddUrlDialog = false },
@@ -418,8 +528,8 @@ fun OneCastApp(viewModel: OneCastViewModel) {
         if (showCreatePlaylistDialog) {
             CreatePlaylistDialog(
                 onDismiss = { showCreatePlaylistDialog = false },
-                onCreate = { title ->
-                    viewModel.createPlaylist(title)
+                onCreate = { title, tags ->
+                    viewModel.createPlaylist(title, tags)
                     showCreatePlaylistDialog = false
                 },
             )
@@ -452,13 +562,16 @@ fun OneCastApp(viewModel: OneCastViewModel) {
             AudioEffectsSheet(
                 settings = settings,
                 currentSpeed = playback.speed,
-                onSpeedChange = { viewModel.player.setSpeed(it) },
+                currentPitch = playback.pitch,
+                onSpeedAndPitchChange = { sp, pi -> viewModel.player.setSpeedAndPitch(sp, pi) },
                 onToggleEq = viewModel::setEqEnabled,
                 onSelectPreset = viewModel::setEqPreset,
                 onBandChange = viewModel::setEqBand,
                 onBassBoostChange = viewModel::setBassBoost,
+                onVirtualizerChange = viewModel::setVirtualizer,
+                onLoudnessGainChange = viewModel::setLoudnessGain,
                 onToggleLoudness = viewModel::setLoudnessNorm,
-                onOpenSystemEq = viewModel::openSystemEqualizer,
+                onToggleDisableDrc = viewModel::setDisableDrc,
                 onDismiss = { showEffectsSheet = false },
             )
         }
@@ -471,6 +584,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 onPlayNext = { viewModel.player.addToQueueNext(activeMenu) },
                 onAddToQueue = { viewModel.player.addToQueueEnd(activeMenu) },
                 onToggleLike = { viewModel.toggleLike(activeMenu) },
+                onTogglePin = { viewModel.togglePin(activeMenu) },
                 onDownload = { viewModel.downloadItem(activeMenu) },
                 onAddToPlaylist = { pid -> viewModel.addToPlaylist(pid, activeMenu) },
                 onShare = { shareItem(activeMenu) },

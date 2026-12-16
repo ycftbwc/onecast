@@ -58,7 +58,7 @@ object LrcParser {
 }
 
 @Serializable
-private data class LrclibDto(
+internal data class LrclibDto(
     val id: Long = 0,
     val trackName: String? = null,
     val artistName: String? = null,

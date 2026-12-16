@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -35,11 +38,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +56,7 @@ import com.onecast.app.ui.components.ArtworkImage
 import com.onecast.app.ui.components.AudioItemRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import kotlinx.collections.immutable.persistentListOf
 
@@ -75,8 +82,16 @@ fun LibraryScreen(
     onDownloadItem: (AudioItem) -> Unit,
 ) {
     var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
+    var activePlaylistTag by remember { mutableStateOf("") }
 
-    val playlists = subscribedCollections.filter { it.mediaType == MediaType.MUSIC }
+    val allPlaylists = subscribedCollections.filter { it.mediaType == MediaType.MUSIC }
+    val playlistTags = remember(allPlaylists) {
+        allPlaylists.flatMap { it.tags.split(",") }.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    val playlists = if (activePlaylistTag.isBlank()) allPlaylists else allPlaylists.filter {
+        it.tags.split(",").any { t -> t.trim().equals(activePlaylistTag, ignoreCase = true) }
+    }
+
     val shows = subscribedCollections.filter { it.mediaType == MediaType.PODCAST }
     val books = subscribedCollections.filter { it.mediaType == MediaType.AUDIOBOOK }
 
@@ -84,7 +99,7 @@ fun LibraryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
             OneCastTopBar(
@@ -149,37 +164,12 @@ fun LibraryScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SummaryBucketCard(
-                        icon = Icons.Rounded.Favorite,
-                        title = "Saved & Liked",
-                        subtitle = "${likedItems.size} items · Offline ready",
-                        onClick = { selectedFilter = 1 },
-                    )
-                    SummaryBucketCard(
-                        icon = Icons.Rounded.Radio,
-                        title = "Saved Stations",
-                        subtitle = "${savedStations.size} live streams",
-                        onClick = { selectedFilter = 2 },
-                    )
-                    SummaryBucketCard(
-                        icon = Icons.Rounded.Podcasts,
-                        title = "Subscribed Shows",
-                        subtitle = "${shows.size} shows",
-                        onClick = { selectedFilter = 3 },
-                    )
-                    SummaryBucketCard(
-                        icon = Icons.Rounded.MenuBook,
-                        title = "Bookshelf",
-                        subtitle = "${books.size} books",
-                        onClick = { selectedFilter = 4 },
-                    )
+                    SummaryBucketCard(Icons.Rounded.Favorite, "Saved & Liked", "${likedItems.size} items") { selectedFilter = 1 }
+                    SummaryBucketCard(Icons.Rounded.Radio, "Saved Stations", "${savedStations.size} live streams") { selectedFilter = 2 }
+                    SummaryBucketCard(Icons.Rounded.Podcasts, "Subscribed Shows", "${shows.size} shows") { selectedFilter = 3 }
+                    SummaryBucketCard(Icons.Rounded.MenuBook, "Bookshelf", "${books.size} books") { selectedFilter = 4 }
                     if (recordings.isNotEmpty()) {
-                        SummaryBucketCard(
-                            icon = Icons.Rounded.Mic,
-                            title = "Radio Recordings",
-                            subtitle = "${recordings.size} saved recordings",
-                            onClick = { selectedFilter = 2 },
-                        )
+                        SummaryBucketCard(Icons.Rounded.Mic, "Radio Recordings", "${recordings.size} saved recordings") { selectedFilter = 2 }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -187,6 +177,45 @@ fun LibraryScreen(
         }
 
         if (selectedFilter in listOf(0, 1)) {
+            if (playlistTags.isNotEmpty()) {
+                item(key = "pl_tags") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (activePlaylistTag.isBlank()) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.clickable { activePlaylistTag = "" },
+                            ) {
+                                Text(
+                                    "All tags",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (activePlaylistTag.isBlank()) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                        items(playlistTags) { tag ->
+                            val sel = activePlaylistTag.equals(tag, ignoreCase = true)
+                            Surface(
+                                shape = CircleShape,
+                                color = if (sel) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.clickable { activePlaylistTag = if (sel) "" else tag },
+                            ) {
+                                Text(
+                                    tag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
             if (playlists.isNotEmpty()) {
                 item(key = "pl_h") { SubSectionTitle("Playlists & Albums") }
                 items(playlists, key = { "lib_pl_${it.id}" }) { col ->
@@ -276,6 +305,7 @@ private fun LibraryActionPill(
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
@@ -285,7 +315,7 @@ private fun LibraryActionPill(
         ) {
             Icon(icon, null, tint = CrimsonPrimary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -303,6 +333,7 @@ private fun SummaryBucketCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 68.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
@@ -335,6 +366,7 @@ private fun CollectionListRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -343,7 +375,12 @@ private fun CollectionListRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(collection.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(
+                if (collection.tags.isNotBlank()) "${collection.subtitle} · ${collection.tags}" else collection.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

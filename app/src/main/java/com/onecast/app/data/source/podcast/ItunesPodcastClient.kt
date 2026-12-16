@@ -11,10 +11,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 @Serializable
-private data class ItunesSearchResponse(val results: List<ItunesPodcastDto> = emptyList())
+internal data class ItunesSearchResponse(val results: List<ItunesPodcastDto> = emptyList())
 
 @Serializable
-private data class ItunesPodcastDto(
+internal data class ItunesPodcastDto(
     val collectionId: Long = 0L,
     val collectionName: String = "",
     val artistName: String = "",

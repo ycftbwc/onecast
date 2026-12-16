@@ -4,12 +4,16 @@ import android.app.Application
 import com.onecast.app.core.cache.MediaCacheManager
 import com.onecast.app.core.database.OneCastDatabase
 import com.onecast.app.core.datastore.SettingsRepository
+import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.core.network.NetworkModule
 import com.onecast.app.data.repository.UnifiedRepository
 import com.onecast.app.data.source.audiobook.LibriVoxClient
 import com.onecast.app.data.source.music.InnerTubeClient
+import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
 import com.onecast.app.data.source.music.LrclibClient
+import com.onecast.app.data.source.music.ReturnYouTubeDislikeClient
+import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.TranscriptChapterClient
 import com.onecast.app.data.source.radio.RadioBrowserClient
@@ -30,7 +34,7 @@ class AppContainer(application: Application) {
 
     private val initialLimit = runCatching {
         runBlocking { settingsRepository.settingsFlow.first().cacheLimitBytes }
-    }.getOrDefault(4L * 1024L * 1024L * 1024L)
+    }.getOrDefault(AudioSettings.CACHE_UNLIMITED)
 
     val cacheManager = MediaCacheManager(application, initialLimit)
     val innerTubeClient = InnerTubeClient(httpClient)
@@ -40,6 +44,9 @@ class AppContainer(application: Application) {
     val itunesPodcastClient = ItunesPodcastClient(httpClient)
     val transcriptChapterClient = TranscriptChapterClient(httpClient)
     val libriVoxClient = LibriVoxClient(httpClient)
+    val sponsorBlockClient = SponsorBlockClient(httpClient)
+    val rydClient = ReturnYouTubeDislikeClient(httpClient)
+    val listenBrainzScrobbler = ListenBrainzScrobbler(httpClient)
     val radioRecorder = RadioRecorder(application, httpClient)
 
     val dataSourceFactory = SmartRoutingDataSourceFactory(
@@ -62,6 +69,9 @@ class AppContainer(application: Application) {
         podcastClient = itunesPodcastClient,
         transcriptClient = transcriptChapterClient,
         libraVox = libriVoxClient,
+        sponsorBlock = sponsorBlockClient,
+        rydClient = rydClient,
+        scrobbler = listenBrainzScrobbler,
     )
 
     val downloadRepository = DownloadRepository(
