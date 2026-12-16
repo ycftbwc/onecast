@@ -12,7 +12,6 @@ import com.onecast.app.data.source.music.InnerTubeClient
 import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
 import com.onecast.app.data.source.music.LrclibClient
-import com.onecast.app.data.source.music.ReturnYouTubeDislikeClient
 import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.TranscriptChapterClient
@@ -46,7 +45,6 @@ class AppContainer(application: Application) {
     val transcriptChapterClient = TranscriptChapterClient(httpClient)
     val libriVoxClient = LibriVoxClient(httpClient)
     val sponsorBlockClient = SponsorBlockClient(httpClient)
-    val rydClient = ReturnYouTubeDislikeClient(httpClient)
     val listenBrainzScrobbler = ListenBrainzScrobbler(httpClient)
     val radioRecorder = RadioRecorder(application, streamingHttpClient)
 
@@ -71,7 +69,6 @@ class AppContainer(application: Application) {
         transcriptClient = transcriptChapterClient,
         libraVox = libriVoxClient,
         sponsorBlock = sponsorBlockClient,
-        rydClient = rydClient,
         scrobbler = listenBrainzScrobbler,
     )
 

@@ -137,7 +137,7 @@ fun QueueDownloadsScreen(
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "100% cached tracks and episodes are automatically available offline.",
+                                "100% cached audio is auto-saved offline. Recordings: Music/OneCast/Recordings/ · Downloads: App offline storage.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

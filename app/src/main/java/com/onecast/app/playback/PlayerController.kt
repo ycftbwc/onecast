@@ -20,7 +20,6 @@ import com.onecast.app.core.datastore.SettingsRepository
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.core.model.SponsorSegment
-import com.onecast.app.core.model.TrackVoteCounts
 import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.data.repository.UnifiedRepository
 import com.onecast.app.data.source.music.SponsorBlockParser
@@ -58,7 +57,7 @@ data class PlaybackUiState(
     val isRecordingRadio: Boolean = false,
     val recordingElapsedMs: Long = 0L,
     val sponsorSegments: ImmutableList<SponsorSegment> = persistentListOf(),
-    val voteCounts: TrackVoteCounts? = null,
+    val likeCountText: String = "",
     val errorMessage: String? = null,
 )
 
@@ -195,7 +194,8 @@ class PlayerController(
                 }
                 if (cur != null && cur.id.startsWith("yt_") && retriedTrackId != cur.id) {
                     retriedTrackId = cur.id
-                    repository.innerTube.invalidateStream(cur.id)
+                    repository.innerTube.invalidateAllStreams()
+                    repository.innerTube.invalidateVisitorData()
                     playItem(cur, _state.value.queue)
                 } else {
                     _state.value = _state.value.copy(
@@ -274,6 +274,7 @@ class PlayerController(
         radioReconnectJob?.cancel()
         radioStableJob?.cancel()
         radioReconnectAttempts = 0
+        retriedTrackId = null
         scrobbledTrackId = null
 
         scope.launch {
@@ -335,7 +336,7 @@ class PlayerController(
                 speed = targetSpeed,
                 pitch = targetPitch,
                 sponsorSegments = persistentListOf(),
-                voteCounts = null,
+                likeCountText = "",
                 errorMessage = null,
             )
 
@@ -394,11 +395,9 @@ class PlayerController(
                     _state.value = _state.value.copy(sponsorSegments = segs.toImmutableList())
                 }
             }
-            if (settings.returnDislikeEnabled) {
-                val votes = repository.rydClient.getVotes(item.id)
-                if (_state.value.currentItem?.id == item.id) {
-                    _state.value = _state.value.copy(voteCounts = votes)
-                }
+            val likes = repository.innerTube.fetchLikeCountText(item.id)
+            if (likes.isNotBlank() && _state.value.currentItem?.id == item.id) {
+                _state.value = _state.value.copy(likeCountText = likes)
             }
         }
     }
@@ -566,7 +565,7 @@ class PlayerController(
             icyTitle = "",
             icyBitrateKbps = item.bitrateKbps,
             sponsorSegments = persistentListOf(),
-            voteCounts = null,
+            likeCountText = "",
         )
         loadTrackEnhancements(item)
         checkAndSyncFullyCached(item)

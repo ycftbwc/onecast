@@ -292,7 +292,93 @@ class MorpheFeaturesTest {
         """.trimIndent()
         val albumRes = InnerTubeParser.parseBrowseDetailResponse(albumJson, "ytcol_MPREb_saw")
         assertEquals(1, albumRes.tracks.size)
+        assertEquals("Aphex Twin", albumRes.author)
         assertEquals("Aphex Twin", albumRes.tracks[0].artistOrAuthor)
         assertEquals("UC_aphex", albumRes.tracks[0].artistId)
+    }
+
+    @Test
+    fun `InnerTubeParser extracts playlist owner from facepile, native like count, and HLS fallback`() {
+        val playlistJson = """
+        {
+          "contents": {
+            "twoColumnBrowseResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicResponsiveHeaderRenderer": {
+                          "title": {"runs": [{"text": "Late Night Mix"}]},
+                          "subtitle": {"runs": [{"text": "Playlist • 2024"}]},
+                          "facepile": {"avatarStackViewModel": {"text": {"content": "lyndsay smith"}}}
+                        }
+                      }]
+                    }
+                  }
+                }
+              }]
+            }
+          }
+        }
+        """.trimIndent()
+        val plRes = InnerTubeParser.parseBrowseDetailResponse(playlistJson, "ytcol_VL123")
+        assertEquals("lyndsay smith", plRes.author)
+
+        val nextJson = """
+        {
+          "contents": {
+            "twoColumnWatchNextResults": {
+              "results": {
+                "results": {
+                  "contents": [{
+                    "videoPrimaryInfoRenderer": {
+                      "videoActions": {
+                        "menuRenderer": {
+                          "topLevelButtons": [{
+                            "segmentedLikeDislikeButtonViewModel": {
+                              "likeButtonViewModel": {
+                                "likeButtonViewModel": {
+                                  "toggleButtonViewModel": {
+                                    "toggleButtonViewModel": {
+                                      "defaultButtonViewModel": {
+                                        "buttonViewModel": {
+                                          "iconName": "LIKE",
+                                          "title": "19M"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }]
+                        }
+                      }
+                    }
+                  }]
+                }
+              }
+            }
+          }
+        }
+        """.trimIndent()
+        assertEquals("19M", InnerTubeParser.parseNativeLikeCount(nextJson))
+
+        val hlsPlayerJson = """
+        {
+          "playabilityStatus": {"status": "OK"},
+          "videoDetails": {"lengthSeconds": "180", "author": "Artist", "channelId": "UC123"},
+          "streamingData": {
+            "expiresInSeconds": "21540",
+            "adaptiveFormats": [],
+            "hlsManifestUrl": "https://manifest.googlevideo.com/api/manifest/hls_playlist/index.m3u8"
+          }
+        }
+        """.trimIndent()
+        val hlsStream = InnerTubeParser.selectBestAudioFormat(hlsPlayerJson, AudioQuality.LOSSLESS_HIGH, "UA")
+        assertNotNull(hlsStream)
+        assertTrue(hlsStream!!.isHls)
+        assertEquals("application/x-mpegURL", hlsStream.mimeType)
     }
 }

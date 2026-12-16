@@ -1,7 +1,6 @@
 package com.onecast.app.data.source.music
 
 import com.onecast.app.core.model.SponsorSegment
-import com.onecast.app.core.model.TrackVoteCounts
 import com.onecast.app.core.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,13 +20,6 @@ import java.util.concurrent.ConcurrentHashMap
 internal data class SponsorSegmentDto(
     val category: String = "",
     val segment: List<Double> = emptyList(),
-)
-
-@Serializable
-internal data class RydResponseDto(
-    val likes: Long = 0L,
-    val dislikes: Long = 0L,
-    val viewCount: Long = 0L,
 )
 
 object SponsorBlockParser {
@@ -65,30 +57,6 @@ class SponsorBlockClient(private val httpClient: OkHttpClient) {
             }.getOrDefault(emptyList())
             cache[cleanId] = parsed
             parsed
-        }
-    }
-}
-
-class ReturnYouTubeDislikeClient(private val httpClient: OkHttpClient) {
-    private val cache = ConcurrentHashMap<String, TrackVoteCounts>()
-
-    suspend fun getVotes(videoId: String): TrackVoteCounts? {
-        val cleanId = videoId.removePrefix("yt_")
-        cache[cleanId]?.let { return it }
-        return withContext(Dispatchers.IO) {
-            val req = Request.Builder()
-                .url("https://returnyoutubedislikeapi.com/Votes?videoId=$cleanId")
-                .build()
-            val res = runCatching {
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = resp.body?.string() ?: return@use null
-                    val dto = NetworkModule.json.decodeFromString<RydResponseDto>(body)
-                    TrackVoteCounts(likes = dto.likes, dislikes = dto.dislikes, viewCount = dto.viewCount)
-                }
-            }.getOrNull()
-            if (res != null) cache[cleanId] = res
-            res
         }
     }
 }

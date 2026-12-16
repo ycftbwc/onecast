@@ -391,11 +391,23 @@ private fun CollectionListRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val metaLine = buildString {
+                if (collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true)) {
+                    append(collection.author)
+                    if (collection.subtitle.isNotBlank()) append(" · ")
+                }
+                append(collection.subtitle)
+                if (collection.tags.isNotBlank()) {
+                    if (isNotEmpty()) append(" · ")
+                    append(collection.tags)
+                }
+            }
             Text(
-                if (collection.tags.isNotBlank()) "${collection.subtitle} · ${collection.tags}" else collection.subtitle,
+                metaLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

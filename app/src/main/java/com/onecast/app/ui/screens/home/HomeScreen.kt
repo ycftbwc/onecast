@@ -418,8 +418,13 @@ fun CollectionSquareCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val cardMeta = when {
+            collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
+                if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
+            else -> collection.subtitle.ifBlank { collection.author }
+        }
         Text(
-            text = collection.subtitle.ifBlank { collection.author },
+            text = cardMeta,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

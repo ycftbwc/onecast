@@ -1,6 +1,10 @@
 package com.onecast.app.data.source.radio
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.MediaType
 import kotlinx.coroutines.CoroutineScope
@@ -91,18 +95,35 @@ class RadioRecorder(
             val elapsed = System.currentTimeMillis() - startedAt
             _status.value = RecordingStatus(isRecording = false)
             if (outFile.exists() && totalWritten > 4096L) {
+                val mimeType = when (ext) {
+                    "aac" -> "audio/aac"
+                    "ogg" -> "audio/ogg"
+                    else -> "audio/mpeg"
+                }
+                val exportedUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    exportToPublicRecordings(outFile, station.title, mimeType)
+                } else {
+                    null
+                }
+                val finalStreamUrl = exportedUri ?: outFile.toURI().toString()
+                val finalPathLabel = if (exportedUri != null) {
+                    outFile.delete()
+                    "Music/OneCast/Recordings/${outFile.name}"
+                } else {
+                    outFile.absolutePath
+                }
                 val recordedItem = AudioItem(
                     id = "rec_${outFile.name.hashCode()}",
                     mediaType = MediaType.RECORDING,
                     title = "${station.title} ($stamp)",
-                    subtitle = "Recorded radio · ${totalWritten / 1024} KB",
+                    subtitle = "Saved in ${if (exportedUri != null) "Music/OneCast/Recordings" else "App storage"} · ${totalWritten / 1024} KB",
                     artistOrAuthor = station.title,
                     artworkUrl = station.artworkUrl,
-                    streamUrl = outFile.toURI().toString(),
+                    streamUrl = finalStreamUrl,
                     durationMs = elapsed,
                     codec = ext.uppercase(),
                     isDownloaded = true,
-                    localFilePath = outFile.absolutePath,
+                    localFilePath = finalPathLabel,
                     publishedAtMs = startedAt,
                 )
                 onCompleted(recordedItem)
@@ -117,6 +138,32 @@ class RadioRecorder(
         recordingJob = null
         _status.value = RecordingStatus(isRecording = false)
     }
+
+    private fun exportToPublicRecordings(
+        sourceFile: File,
+        stationTitle: String,
+        mimeType: String,
+    ): String? = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@runCatching null
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, sourceFile.name)
+            put(MediaStore.Audio.Media.TITLE, "$stationTitle recording")
+            put(MediaStore.Audio.Media.ARTIST, stationTitle)
+            put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/OneCast/Recordings")
+            put(MediaStore.Audio.Media.IS_MUSIC, 1)
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+        resolver.openOutputStream(uri)?.use { out ->
+            sourceFile.inputStream().use { input -> input.copyTo(out) }
+        } ?: return@runCatching null
+        values.clear()
+        values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        uri.toString()
+    }.getOrNull()
 
     private fun copyStrippingIcyMetadata(
         input: InputStream,

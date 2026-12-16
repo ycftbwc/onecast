@@ -475,7 +475,6 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     fun setSwipeDismissMini(v: Boolean) = viewModelScope.launch { settingsRepo.setSwipeDownToDismissMiniPlayer(v) }
     fun setDisableSwipeTrack(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableSwipeToChangeTrack(v) }
     fun setSponsorBlock(v: Boolean) = viewModelScope.launch { settingsRepo.setSponsorBlockEnabled(v) }
-    fun setReturnDislike(v: Boolean) = viewModelScope.launch { settingsRepo.setReturnDislikeEnabled(v) }
     fun setSmartDownloads(v: Boolean) = viewModelScope.launch { settingsRepo.setSmartDownloadsEnabled(v) }
     fun setForcePortrait(v: Boolean) = viewModelScope.launch { settingsRepo.setForcePortrait(v) }
     fun setAlwaysFullscreen(v: Boolean) = viewModelScope.launch { settingsRepo.setAlwaysFullscreen(v) }

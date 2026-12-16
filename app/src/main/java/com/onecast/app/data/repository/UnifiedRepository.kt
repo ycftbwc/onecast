@@ -31,7 +31,6 @@ import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
 import com.onecast.app.data.source.music.LrcParser
 import com.onecast.app.data.source.music.LrclibClient
-import com.onecast.app.data.source.music.ReturnYouTubeDislikeClient
 import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.OpmlManager
@@ -100,7 +99,6 @@ class UnifiedRepository(
     val transcriptClient: TranscriptChapterClient,
     val libraVox: LibriVoxClient,
     val sponsorBlock: SponsorBlockClient,
-    val rydClient: ReturnYouTubeDislikeClient,
     val scrobbler: ListenBrainzScrobbler,
 ) {
     private val audioDao = db.audioItemDao()
@@ -446,6 +444,7 @@ class UnifiedRepository(
                 val updatedCol = collection.copy(
                     title = res.title.ifBlank { collection.title },
                     subtitle = res.subtitle.ifBlank { collection.subtitle },
+                    author = res.author.ifBlank { collection.author },
                     artworkUrl = res.artworkUrl.ifBlank { collection.artworkUrl },
                     itemCount = res.tracks.size,
                     totalDurationMs = res.tracks.sumOf { it.durationMs },

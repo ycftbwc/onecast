@@ -61,6 +61,7 @@ fun CollectionDetailScreen(
     onPlayAll: (List<AudioItem>) -> Unit,
     onTrackTap: (AudioItem, List<AudioItem>) -> Unit,
     onOpenMenu: (AudioItem) -> Unit,
+    onOpenArtist: ((String) -> Unit)? = null,
     onDownloadAll: (CollectionDetail) -> Unit,
     onDownloadItem: (AudioItem) -> Unit,
     onToggleSubscribe: (CollectionItem) -> Unit,
@@ -128,11 +129,31 @@ fun CollectionDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = col.subtitle.ifBlank { col.author },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (col.author.isNotBlank()) {
+                            val canOpenOwner = col.mediaType == com.onecast.app.core.model.MediaType.MUSIC && onOpenArtist != null
+                            Text(
+                                text = col.author,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (canOpenOwner) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = if (canOpenOwner) {
+                                    Modifier.clickable { onOpenArtist?.invoke(col.author) }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                        if (col.subtitle.isNotBlank() && !col.subtitle.equals(col.author, ignoreCase = true)) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = col.subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (col.description.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
                             Text(

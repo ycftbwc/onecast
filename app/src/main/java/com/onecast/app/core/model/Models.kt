@@ -196,13 +196,6 @@ data class SponsorSegment(
 )
 
 @Immutable
-data class TrackVoteCounts(
-    val likes: Long = 0L,
-    val dislikes: Long = 0L,
-    val viewCount: Long = 0L,
-)
-
-@Immutable
 data class DownloadRecord(
     val itemId: String,
     val title: String,
@@ -274,7 +267,6 @@ data class AudioSettings(
     val swipeDownToDismissMiniPlayer: Boolean = true,
     val disableSwipeToChangeTrack: Boolean = false,
     val sponsorBlockEnabled: Boolean = true,
-    val returnDislikeEnabled: Boolean = true,
     val sanitizeSharedLinks: Boolean = true,
     val smartDownloadsEnabled: Boolean = false,
     val smartDownloadsLimit: Int = 25,

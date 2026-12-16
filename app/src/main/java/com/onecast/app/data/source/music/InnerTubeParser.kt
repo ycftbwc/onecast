@@ -28,6 +28,7 @@ data class ResolvedStream(
     val durationMs: Long = 0L,
     val author: String = "",
     val channelId: String = "",
+    val isHls: Boolean = false,
     val expiresAtMs: Long = System.currentTimeMillis() + 4L * 3600L * 1000L,
 )
 
@@ -37,13 +38,15 @@ data class MusicBrowseResult(
     val artists: List<ArtistSummary> = emptyList(),
     val title: String = "",
     val subtitle: String = "",
+    val author: String = "",
+    val authorId: String = "",
     val artworkUrl: String = "",
 )
 
 object InnerTubeParser {
     private val MEDIA_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = true }
     private val YEAR_REGEX = Regex("^\\d{4}$")
-    private val VIEWS_REGEX = Regex("^\\d[\\d.,]*\\s*[KMBkmb]?\\s*(plays|views|listeners)$", RegexOption.IGNORE_CASE)
+    private val VIEWS_REGEX = Regex("^\\d[\\d.,]*\\s*[KMBkmb]?\\s*(plays|views|listeners|songs|tracks)$", RegexOption.IGNORE_CASE)
     private val NON_ARTIST_LABELS = setOf(
         "song", "video", "album", "single", "ep", "playlist", "podcast", "episode",
     )
@@ -91,7 +94,23 @@ object InnerTubeParser {
             val durMs = obj["approxDurationMs"]?.jsonPrimitive?.longOrNull ?: videoDurationMs
             Triple(url, mime, bitrate to durMs)
         }
-        if (candidates.isEmpty()) return null
+
+        if (candidates.isEmpty()) {
+            val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return null
+            return ResolvedStream(
+                url = hlsUrl,
+                mimeType = "application/x-mpegURL",
+                bitrateKbps = 128,
+                userAgent = userAgent,
+                loudnessDb = loudnessDb,
+                durationMs = videoDurationMs,
+                author = author,
+                channelId = channelId,
+                isHls = true,
+                expiresAtMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L,
+            )
+        }
 
         val maxBitsPerSec = quality.maxBitrateKbps * 1000
         val withinCap = candidates.filter { (_, _, pair) -> pair.first <= maxBitsPerSec + 16_000 }
@@ -111,8 +130,31 @@ object InnerTubeParser {
             durationMs = chosen.third.second,
             author = author,
             channelId = channelId,
+            isHls = false,
             expiresAtMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L,
         )
+    }
+
+    fun parseNativeLikeCount(rawJson: String): String {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(rawJson).jsonObject }.getOrNull() ?: return ""
+        var result = ""
+        walkElements(root) { obj ->
+            if (result.isNotBlank()) return@walkElements
+            val likeVm = obj["segmentedLikeDislikeButtonViewModel"]?.jsonObject
+                ?.get("likeButtonViewModel")?.jsonObject
+                ?.get("likeButtonViewModel")?.jsonObject
+                ?: obj["likeButtonViewModel"]?.jsonObject
+            val title = likeVm
+                ?.get("toggleButtonViewModel")?.jsonObject
+                ?.get("toggleButtonViewModel")?.jsonObject
+                ?.get("defaultButtonViewModel")?.jsonObject
+                ?.get("buttonViewModel")?.jsonObject
+                ?.get("title")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (title.isNotBlank() && !title.equals("Like", ignoreCase = true) && title.any { it.isDigit() }) {
+                result = title
+            }
+        }
+        return result
     }
 
     fun parseSearchResponse(rawJson: String): MusicBrowseResult {
@@ -176,12 +218,20 @@ object InnerTubeParser {
                 val strap = extractArtistFromRuns(h["straplineTextOne"]).let {
                     if (it.first.isNotBlank()) it else extractArtistFromRuns(h["subtitle"])
                 }
+                val facepileOwner = h["facepile"]?.jsonObject
+                    ?.get("avatarStackViewModel")?.jsonObject
+                    ?.get("text")?.jsonObject
+                    ?.get("content")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 if (strap.first.isNotBlank()) {
                     headerArtist = strap.first
                     if (strap.second.isNotBlank()) headerArtistId = strap.second
                 } else {
                     val plainStrap = extractRunsText(h["straplineTextOne"]).trim()
-                    if (plainStrap.isNotBlank()) headerArtist = plainStrap
+                    if (plainStrap.isNotBlank()) {
+                        headerArtist = plainStrap
+                    } else if (facepileOwner.isNotBlank()) {
+                        headerArtist = facepileOwner
+                    }
                 }
             }
             obj["musicDetailHeaderRenderer"]?.jsonObject?.let { h ->
@@ -227,6 +277,8 @@ object InnerTubeParser {
             artists = artists,
             title = headerTitle,
             subtitle = headerSubtitle,
+            author = headerArtist,
+            authorId = headerArtistId,
             artworkUrl = headerArt,
         )
     }
@@ -303,7 +355,9 @@ object InnerTubeParser {
                     val card = el.jsonObject["musicTwoRowItemRenderer"]?.jsonObject ?: return@forEach
                     when (val parsed = parseTwoRowItem(card)) {
                         is ParsedItem.Col -> {
-                            val col = parsed.item
+                            val col = parsed.item.let {
+                                if (it.author.isBlank()) it.copy(author = artistName) else it
+                            }
                             if ("single" in shelfTitle || "ep" in shelfTitle) {
                                 if (seenSingles.add(col.id)) singles.add(col)
                             } else if ("album" in shelfTitle) {
@@ -461,7 +515,6 @@ object InnerTubeParser {
         val durationPart = subParts.lastOrNull { it.matches(Regex("\\d{1,2}:\\d{2}(:\\d{2})?")) }
             ?: extractRunsText(fixedTextObj).trim().takeIf { it.matches(Regex("\\d{1,2}:\\d{2}(:\\d{2})?")) }
 
-        // Check navigationEndpoint-tagged artist runs first across flexColumns 1 & 2
         val artistFromRuns = extractArtistFromRuns(subTextObj1).let {
             if (it.first.isNotBlank()) it else extractArtistFromRuns(subTextObj2)
         }
@@ -519,13 +572,14 @@ object InnerTubeParser {
         }
 
         if (!browseId.isNullOrBlank() && (browseId.startsWith("MPREb_") || browseId.startsWith("VL") || browseId.startsWith("OLAK"))) {
+            val colOwner = artistFromRuns.first.ifBlank { parsedArtistFromText }
             return ParsedItem.Col(
                 CollectionItem(
                     id = "ytcol_$browseId",
                     mediaType = MediaType.MUSIC,
                     title = title,
-                    subtitle = subLine.ifBlank { artist },
-                    author = artist,
+                    subtitle = subLine.ifBlank { colOwner },
+                    author = colOwner,
                     artworkUrl = art,
                     sourceUrl = browseId,
                 ),
@@ -573,13 +627,18 @@ object InnerTubeParser {
             )
         }
         if (!browseId.isNullOrBlank()) {
+            val colParts = subtitle.split("•", "·").map { it.trim() }.filter { it.isNotBlank() }
+            val fallbackOwner = colParts.firstOrNull { token ->
+                val lower = token.lowercase()
+                lower !in NON_ARTIST_LABELS && !YEAR_REGEX.matches(token) && !VIEWS_REGEX.matches(token)
+            }.orEmpty()
             return ParsedItem.Col(
                 CollectionItem(
                     id = "ytcol_$browseId",
                     mediaType = MediaType.MUSIC,
                     title = title,
                     subtitle = subtitle.ifBlank { "Playlist / Album" },
-                    author = subArtist.first.ifBlank { subtitle.substringAfter("•", subtitle).trim() },
+                    author = subArtist.first.ifBlank { fallbackOwner },
                     artworkUrl = art,
                     sourceUrl = browseId,
                 ),

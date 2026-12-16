@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +115,7 @@ fun ArtworkImage(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(cornerRadius)
+    var imageLoaded by remember(url) { mutableStateOf(false) }
     BoxWithConstraints(
         modifier = modifier
             .clip(shape)
@@ -124,13 +126,15 @@ fun ArtworkImage(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val fallbackIconSize = (minOf(maxWidth, maxHeight) * 0.44f).coerceIn(20.dp, 148.dp)
-        Icon(
-            imageVector = mediaTypeIcon(mediaType),
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.72f),
-            modifier = Modifier.size(fallbackIconSize),
-        )
+        if (url.isBlank() || !imageLoaded) {
+            val fallbackIconSize = (minOf(maxWidth, maxHeight) * 0.44f).coerceIn(20.dp, 148.dp)
+            Icon(
+                imageVector = mediaTypeIcon(mediaType),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier.size(fallbackIconSize),
+            )
+        }
         if (url.isNotBlank()) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
@@ -138,6 +142,8 @@ fun ArtworkImage(
                     .build(),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
+                onSuccess = { imageLoaded = true },
+                onError = { imageLoaded = false },
                 modifier = Modifier.fillMaxSize(),
             )
         }

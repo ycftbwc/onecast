@@ -54,7 +54,7 @@ interface AudioItemDao {
     @Query("SELECT * FROM audio_items WHERE mediaType = 'LOCAL' ORDER BY title ASC")
     fun observeLocalAudio(): Flow<List<AudioItemEntity>>
 
-    @Query("SELECT * FROM audio_items WHERE title LIKE '%' || :query || '%' OR artistOrAuthor LIKE '%' || :query || '%' LIMIT 40")
+    @Query("SELECT * FROM audio_items WHERE mediaType = 'LOCAL' AND (title LIKE '%' || :query || '%' OR artistOrAuthor LIKE '%' || :query || '%' OR collectionTitle LIKE '%' || :query || '%') LIMIT 40")
     suspend fun searchLocal(query: String): List<AudioItemEntity>
 
     @Query("UPDATE audio_items SET isLiked = :liked, updatedAtMs = :now WHERE id = :id")

@@ -386,8 +386,13 @@ private fun CollectionDiscoverRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val rowMeta = when {
+                collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
+                    if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
+                else -> collection.subtitle.ifBlank { collection.author }
+            }
             Text(
-                collection.subtitle.ifBlank { collection.author },
+                rowMeta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

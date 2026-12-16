@@ -93,7 +93,6 @@ fun SettingsScreen(
     onSelectTheme: (AppThemeMode) -> Unit,
     onSelectCrossfade: (Int) -> Unit,
     onToggleSponsorBlock: (Boolean) -> Unit,
-    onToggleReturnDislike: (Boolean) -> Unit,
     onToggleNoAutoMix: (Boolean) -> Unit,
     onToggleRememberRepeat: (Boolean) -> Unit,
     onToggleRememberShuffle: (Boolean) -> Unit,
@@ -217,7 +216,7 @@ fun SettingsScreen(
                             CategoryRow(
                                 icon = Icons.Rounded.Tune,
                                 title = "Integrations & Logs",
-                                subtitle = "SponsorBlock, likes, autoplay, ListenBrainz, logs",
+                                subtitle = "SponsorBlock, autoplay, ListenBrainz, logs",
                                 onClick = { activePage = SettingsPage.INTEGRATIONS },
                             )
                         }
@@ -332,6 +331,12 @@ fun SettingsScreen(
                                 subtitle = "Free temporary cache without removing explicit downloads",
                                 onClick = onClearStreamCache,
                             )
+                            CardDivider()
+                            SettingRow(
+                                title = "Storage Locations",
+                                subtitle = "Recordings: Music/OneCast/Recordings/ · Offline cache: App offline storage (managed by OneCast)",
+                                onClick = {},
+                            )
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -443,13 +448,6 @@ fun SettingsScreen(
                                 subtitle = "Skip non-music intros, outros, and sponsor segments",
                                 checked = settings.sponsorBlockEnabled,
                                 onCheckedChange = onToggleSponsorBlock,
-                            )
-                            CardDivider()
-                            SettingSwitchRow(
-                                title = "Return YouTube Dislike",
-                                subtitle = "Fetch community like/dislike stats for tracks",
-                                checked = settings.returnDislikeEnabled,
-                                onCheckedChange = onToggleReturnDislike,
                             )
                             CardDivider()
                             SettingSwitchRow(
