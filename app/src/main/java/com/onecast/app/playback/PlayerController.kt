@@ -89,9 +89,50 @@ class PlayerController(
     private val itemRegistry = linkedMapOf<String, AudioItem>()
 
     init {
+        dataSourceFactory.onYtMetadataResolved = { videoId, author, channelId, durMs ->
+            scope.launch {
+                patchResolvedMetadata("yt_$videoId", author, channelId, durMs)
+            }
+        }
         connectService()
         observeSleepAndRecording()
         restoreSavedQueue()
+    }
+
+    private fun isGenericArtist(name: String): Boolean {
+        val lower = name.trim().lowercase()
+        return lower.isBlank() || lower == "unknown artist" || lower == "youtube music" || lower == "music"
+    }
+
+    private fun patchResolvedMetadata(itemId: String, author: String, channelId: String, durationMs: Long) {
+        fun AudioItem.withPatched(): AudioItem {
+            val nextArtist = if (isGenericArtist(artistOrAuthor) && author.isNotBlank()) author else artistOrAuthor
+            val nextArtistId = artistId.ifBlank { channelId }
+            val nextDur = if (this.durationMs <= 0L && durationMs > 0L) durationMs else this.durationMs
+            val nextSub = if (isGenericArtist(artistOrAuthor) && author.isNotBlank()) author else subtitle
+            return copy(
+                artistOrAuthor = nextArtist,
+                artistId = nextArtistId,
+                durationMs = nextDur,
+                subtitle = nextSub,
+            )
+        }
+
+        itemRegistry[itemId]?.let { existing ->
+            val updated = existing.withPatched()
+            if (updated != existing) {
+                itemRegistry[itemId] = updated
+                scope.launch(Dispatchers.IO) { repository.saveAudioItem(updated) }
+            }
+        }
+        val cur = _state.value.currentItem
+        val updatedCur = if (cur?.id == itemId) cur.withPatched() else cur
+        val updatedQueue = _state.value.queue.map {
+            if (it.id == itemId) it.withPatched() else it
+        }.toImmutableList()
+        if (updatedCur != cur || updatedQueue != _state.value.queue) {
+            _state.value = _state.value.copy(currentItem = updatedCur, queue = updatedQueue)
+        }
     }
 
     private fun connectService() {

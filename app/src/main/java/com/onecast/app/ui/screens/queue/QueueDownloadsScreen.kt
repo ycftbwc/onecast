@@ -1,7 +1,9 @@
 package com.onecast.app.ui.screens.queue
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +59,7 @@ import kotlinx.collections.immutable.persistentListOf
 
 private val OFFLINE_TABS = persistentListOf("Offline & Cache", "History")
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QueueDownloadsScreen(
     activeItemId: String?,
@@ -71,7 +74,10 @@ fun QueueDownloadsScreen(
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onPlayById: (String) -> Unit,
+    onPlayHistoryItem: (HistoryEntry) -> Unit,
     onOpenMenu: (AudioItem) -> Unit,
+    onLongPressById: (String) -> Unit,
     onPauseDownload: (String) -> Unit,
     onResumeDownload: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
@@ -155,6 +161,8 @@ fun QueueDownloadsScreen(
                 items(downloads, key = { "dl_${it.itemId}" }) { rec ->
                     DownloadRecordRow(
                         record = rec,
+                        onOpen = { onPlayById(rec.itemId) },
+                        onLongPress = { onLongPressById(rec.itemId) },
                         onPause = { onPauseDownload(rec.itemId) },
                         onResume = { onResumeDownload(rec.itemId) },
                         onRemove = { onRemoveDownload(rec.itemId) },
@@ -210,11 +218,15 @@ fun QueueDownloadsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
+                            .combinedClickable(
+                                onClick = { onPlayHistoryItem(h) },
+                                onLongClick = { onLongPressById(h.itemId) },
+                            )
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ArtworkImage(h.artworkUrl, h.mediaType, h.title, modifier = Modifier.size(44.dp))
-                        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                        Spacer(Modifier.size(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(h.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -231,9 +243,12 @@ fun QueueDownloadsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadRecordRow(
     record: DownloadRecord,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRemove: () -> Unit,
@@ -241,11 +256,15 @@ private fun DownloadRecordRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongPress,
+            )
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ArtworkImage(record.artworkUrl, record.mediaType, record.title, modifier = Modifier.size(44.dp))
-            androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(record.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val statusText = when (record.state) {

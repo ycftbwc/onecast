@@ -1,8 +1,10 @@
 package com.onecast.app.ui.screens.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -197,6 +199,7 @@ fun HomeScreen(
                                     item = item,
                                     isActive = item.id == activeItemId,
                                     onClick = { onPlayItem(item, pinned) },
+                                    onLongClick = { onOpenMenu(item) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -226,6 +229,7 @@ fun HomeScreen(
                         ContinueCard(
                             item = item,
                             onClick = { onPlayItem(item, inProgress) },
+                            onLongClick = { onOpenMenu(item) },
                         )
                     }
                 }
@@ -300,11 +304,13 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PinnedShelfTile(
     item: AudioItem,
     isActive: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -314,7 +320,7 @@ private fun PinnedShelfTile(
         modifier = modifier
             .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -342,10 +348,12 @@ private fun PinnedShelfTile(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueCard(
     item: AudioItem,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     Surface(
@@ -355,7 +363,7 @@ private fun ContinueCard(
         modifier = Modifier
             .width(248.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

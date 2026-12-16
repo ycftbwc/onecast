@@ -98,7 +98,7 @@ fun LyricsNotesChaptersSheet(
 
     LaunchedEffect(activeIdx, selectedTab) {
         if (selectedTab == 0 && activeIdx >= 0 && activeIdx < syncedLines.size) {
-            listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0))
+            listState.scrollToItem((activeIdx - 2).coerceAtLeast(0))
         }
     }
 

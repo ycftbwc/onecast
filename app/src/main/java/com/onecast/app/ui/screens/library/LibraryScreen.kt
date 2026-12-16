@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
@@ -60,13 +61,14 @@ import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import kotlinx.collections.immutable.persistentListOf
 
-private val LIBRARY_FILTERS = persistentListOf("All", "Playlists", "Stations", "Shows", "Books", "Local")
+private val LIBRARY_FILTERS = persistentListOf("All", "Playlists", "Stations", "Shows", "Books", "Offline", "Local")
 
 @Composable
 fun LibraryScreen(
     likedItems: List<AudioItem>,
     savedStations: List<AudioItem>,
     subscribedCollections: List<CollectionItem>,
+    downloadedItems: List<AudioItem>,
     recordings: List<AudioItem>,
     localAudio: List<AudioItem>,
     activeItemId: String?,
@@ -168,6 +170,7 @@ fun LibraryScreen(
                     SummaryBucketCard(Icons.Rounded.Radio, "Saved Stations", "${savedStations.size} live streams") { selectedFilter = 2 }
                     SummaryBucketCard(Icons.Rounded.Podcasts, "Subscribed Shows", "${shows.size} shows") { selectedFilter = 3 }
                     SummaryBucketCard(Icons.Rounded.MenuBook, "Bookshelf", "${books.size} books") { selectedFilter = 4 }
+                    SummaryBucketCard(Icons.Rounded.OfflinePin, "Downloaded & Offline", "${downloadedItems.size} offline items") { selectedFilter = 5 }
                     if (recordings.isNotEmpty()) {
                         SummaryBucketCard(Icons.Rounded.Mic, "Radio Recordings", "${recordings.size} saved recordings") { selectedFilter = 2 }
                     }
@@ -237,7 +240,7 @@ fun LibraryScreen(
             }
         }
 
-        if (selectedFilter == 2) {
+        if (selectedFilter in listOf(0, 2)) {
             if (savedStations.isNotEmpty()) {
                 item(key = "st_h") { SubSectionTitle("Saved Radio Stations") }
                 items(savedStations, key = { "lib_st_${it.id}" }) { st ->
@@ -264,21 +267,34 @@ fun LibraryScreen(
             }
         }
 
-        if (selectedFilter == 3 && shows.isNotEmpty()) {
+        if (selectedFilter in listOf(0, 3) && shows.isNotEmpty()) {
             item(key = "sh_h") { SubSectionTitle("Subscribed Podcasts") }
             items(shows, key = { "lib_sh_${it.id}" }) { show ->
                 CollectionListRow(show, onClick = { onOpenCollection(show) })
             }
         }
 
-        if (selectedFilter == 4 && books.isNotEmpty()) {
+        if (selectedFilter in listOf(0, 4) && books.isNotEmpty()) {
             item(key = "bk_h") { SubSectionTitle("Bookshelf") }
             items(books, key = { "lib_bk_${it.id}" }) { book ->
                 CollectionListRow(book, onClick = { onOpenCollection(book) })
             }
         }
 
-        if (selectedFilter == 5 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
+        if (selectedFilter in listOf(0, 5) && downloadedItems.isNotEmpty()) {
+            item(key = "dl_lib_h") { SubSectionTitle("Downloaded & Cached (${downloadedItems.size})") }
+            items(downloadedItems, key = { "lib_dl_${it.id}" }) { item ->
+                AudioItemRow(
+                    item = item,
+                    isPlayingNow = isPlaying,
+                    isActiveItem = item.id == activeItemId,
+                    onClick = { onPlayItem(item, downloadedItems) },
+                    onMenuClick = { onOpenMenu(item) },
+                )
+            }
+        }
+
+        if (selectedFilter == 6 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
             item(key = "loc_h") { SubSectionTitle("Local Device Audio (${localAudio.size})") }
             items(localAudio, key = { "lib_loc_${it.id}" }) { item ->
                 AudioItemRow(

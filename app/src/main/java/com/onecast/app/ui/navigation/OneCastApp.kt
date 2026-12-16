@@ -6,12 +6,6 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -406,6 +400,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onBack = { showCollectionDetail = false },
                                     onPlayAll = { items -> viewModel.playItem(items.first(), items) },
                                     onTrackTap = viewModel::handleCollectionTrackTap,
+                                    onOpenMenu = { menuItem = it },
                                     onDownloadAll = viewModel::downloadCollectionAll,
                                     onDownloadItem = viewModel::downloadItem,
                                     onToggleSubscribe = viewModel::toggleSubscribe,
@@ -468,6 +463,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     likedItems = likedItems,
                                     savedStations = savedStations,
                                     subscribedCollections = subscribedCollections,
+                                    downloadedItems = downloadedItems,
                                     recordings = recordings,
                                     localAudio = localAudio,
                                     activeItemId = playback.currentItem?.id,
@@ -496,7 +492,14 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onSearchClick = { currentTab = AppTab.DISCOVER },
                                     onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
                                     onPlayItem = viewModel::playItem,
+                                    onPlayById = viewModel::playItemById,
+                                    onPlayHistoryItem = viewModel::playHistoryEntry,
                                     onOpenMenu = { menuItem = it },
+                                    onLongPressById = { itemId ->
+                                        scope.launch {
+                                            viewModel.getItemById(itemId)?.let { menuItem = it }
+                                        }
+                                    },
                                     onPauseDownload = viewModel.downloads::pauseDownload,
                                     onResumeDownload = viewModel.downloads::resumeDownload,
                                     onRemoveDownload = viewModel.downloads::removeDownload,
@@ -508,14 +511,9 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 }
             }
 
-            AnimatedVisibility(
-                visible = showNowPlaying && playback.currentItem != null,
-                enter = slideInVertically(tween(240)) { it } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140)),
-            ) {
+            if (showNowPlaying && playback.currentItem != null) {
                 NowPlayingSheet(
                     state = playback,
-                    skipSilence = settings.skipSilence,
                     alwaysFullscreen = settings.alwaysFullscreen,
                     onDismiss = { showNowPlaying = false },
                     onTogglePlay = { viewModel.player.togglePlayPause() },
@@ -527,7 +525,6 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     onCycleRepeat = { viewModel.player.cycleRepeatMode() },
                     onToggleLike = viewModel::toggleLike,
                     onTogglePin = viewModel::togglePin,
-                    onToggleSkipSilence = viewModel::setSkipSilence,
                     onToggleRecordRadio = { viewModel.player.toggleRadioRecording() },
                     onOpenQueue = { showQueueSheet = true },
                     onOpenLyricsNotes = { showLyricsNotes = true },
@@ -539,11 +536,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 )
             }
 
-            AnimatedVisibility(
-                visible = showLyricsNotes && playback.currentItem != null,
-                enter = slideInVertically(tween(220)) { it / 2 } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(160)) { it / 2 } + fadeOut(tween(140)),
-            ) {
+            if (showLyricsNotes && playback.currentItem != null) {
                 LyricsNotesChaptersSheet(
                     playback = playback,
                     lyrics = lyrics,

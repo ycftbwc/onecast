@@ -1,6 +1,7 @@
 package com.onecast.app
 
 import com.onecast.app.core.cache.CacheCompleteness
+import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.data.source.music.ExternalMusicLinkResolver
 import com.onecast.app.data.source.music.InnerTubeParser
@@ -223,5 +224,75 @@ class MorpheFeaturesTest {
         assertEquals(1, artistDetail.topSongs.size)
         assertEquals(1, artistDetail.albums.size)
         assertEquals("Geogaddi", artistDetail.albums[0].title)
+    }
+
+    @Test
+    fun `InnerTubeParser extracts author from player response and straplineTextOne on albums`() {
+        val playerJson = """
+        {
+          "playabilityStatus": {"status": "OK"},
+          "videoDetails": {
+            "lengthSeconds": "240",
+            "author": "Aphex Twin - Topic",
+            "channelId": "UC_aphex_topic"
+          },
+          "streamingData": {
+            "expiresInSeconds": "21540",
+            "adaptiveFormats": [
+              {"url": "https://cdn.example/audio.webm", "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 160000}
+            ]
+          }
+        }
+        """.trimIndent()
+        val resolved = InnerTubeParser.selectBestAudioFormat(playerJson, AudioQuality.LOSSLESS_HIGH, "UA")
+        assertNotNull(resolved)
+        assertEquals("Aphex Twin", resolved!!.author)
+        assertEquals("UC_aphex_topic", resolved.channelId)
+
+        val albumJson = """
+        {
+          "contents": {
+            "twoColumnBrowseResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicResponsiveHeaderRenderer": {
+                          "title": {"runs": [{"text": "Selected Ambient Works 85-92"}]},
+                          "straplineTextOne": {
+                            "runs": [{"text": "Aphex Twin", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_aphex"}}}]
+                          }
+                        }
+                      }]
+                    }
+                  }
+                }
+              }],
+              "secondaryContents": {
+                "sectionListRenderer": {
+                  "contents": [{
+                    "musicShelfRenderer": {
+                      "contents": [{
+                        "musicResponsiveListItemRenderer": {
+                          "playlistItemData": {"videoId": "xtal01"},
+                          "flexColumns": [
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Xtal"}]}}},
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "4:54"}]}}}
+                          ]
+                        }
+                      }]
+                    }
+                  }]
+                }
+              }
+            }
+          }
+        }
+        """.trimIndent()
+        val albumRes = InnerTubeParser.parseBrowseDetailResponse(albumJson, "ytcol_MPREb_saw")
+        assertEquals(1, albumRes.tracks.size)
+        assertEquals("Aphex Twin", albumRes.tracks[0].artistOrAuthor)
+        assertEquals("UC_aphex", albumRes.tracks[0].artistId)
     }
 }

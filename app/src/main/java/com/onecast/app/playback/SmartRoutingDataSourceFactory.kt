@@ -49,6 +49,9 @@ class SmartRoutingDataSourceFactory(
     @Volatile
     var isCurrentPlaybackLive: Boolean = false
 
+    @Volatile
+    var onYtMetadataResolved: ((videoId: String, author: String, channelId: String, durationMs: Long) -> Unit)? = null
+
     init {
         scope.launch {
             settingsRepository.settingsFlow.collect { latestSettings = it }
@@ -67,26 +70,18 @@ class SmartRoutingDataSourceFactory(
             ),
         )
 
-    private val streamingCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
-        .setCache(cacheManager.streamingCache)
-        .setUpstreamDataSourceFactory(okHttpFactory)
-        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-
-    private val tieredCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
-        .setCache(cacheManager.downloadCache)
-        .setUpstreamDataSourceFactory(streamingCacheFactory)
-        .setCacheWriteDataSinkFactory(null)
-        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-
-    private val localFactory = DefaultDataSource.Factory(context, okHttpFactory)
-
-    private val resolvingCachedFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(tieredCacheFactory) { spec ->
+    // ResolvingDataSource wraps ONLY the upstream network leg so CacheDataSource hits local
+    // disk cache first (allowing 100% cached / downloaded YT tracks to play offline immediately).
+    private val resolvingUpstreamFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(okHttpFactory) { spec ->
         val uriStr = spec.uri.toString()
         if (uriStr.startsWith("onecast://yt/")) {
             val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
             val quality = currentPreferredQuality()
             val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, quality) }
                 ?: throw IOException("Unable to resolve YouTube Music audio stream for $videoId")
+            if (resolved.author.isNotBlank() || resolved.channelId.isNotBlank() || resolved.durationMs > 0L) {
+                onYtMetadataResolved?.invoke(videoId, resolved.author, resolved.channelId, resolved.durationMs)
+            }
             val headers = HashMap(spec.httpRequestHeaders)
             headers["User-Agent"] = resolved.userAgent
             spec.buildUpon()
@@ -99,8 +94,21 @@ class SmartRoutingDataSourceFactory(
         }
     }
 
+    private val streamingCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
+        .setCache(cacheManager.streamingCache)
+        .setUpstreamDataSourceFactory(resolvingUpstreamFactory)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    private val tieredCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
+        .setCache(cacheManager.downloadCache)
+        .setUpstreamDataSourceFactory(streamingCacheFactory)
+        .setCacheWriteDataSinkFactory(null)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    private val localFactory = DefaultDataSource.Factory(context, okHttpFactory)
+
     override fun createDataSource(): DataSource = RouterDataSource(
-        cachedResolver = resolvingCachedFactory.createDataSource(),
+        cachedDelegate = tieredCacheFactory.createDataSource(),
         liveDelegate = liveOkHttpFactory.createDataSource(),
         localDelegate = localFactory.createDataSource(),
         isLivePlayback = { isCurrentPlaybackLive },
@@ -136,15 +144,15 @@ class SmartRoutingDataSourceFactory(
     }
 
     private class RouterDataSource(
-        private val cachedResolver: DataSource,
+        private val cachedDelegate: DataSource,
         private val liveDelegate: DataSource,
         private val localDelegate: DataSource,
         private val isLivePlayback: () -> Boolean,
     ) : DataSource {
-        private var active: DataSource = cachedResolver
+        private var active: DataSource = cachedDelegate
 
         override fun addTransferListener(transferListener: TransferListener) {
-            cachedResolver.addTransferListener(transferListener)
+            cachedDelegate.addTransferListener(transferListener)
             liveDelegate.addTransferListener(transferListener)
             localDelegate.addTransferListener(transferListener)
         }
@@ -158,7 +166,7 @@ class SmartRoutingDataSourceFactory(
             active = when {
                 scheme == "content" || scheme == "file" -> localDelegate
                 isLiveSegment -> liveDelegate
-                else -> cachedResolver
+                else -> cachedDelegate
             }
             DiagnosticLog.log("DataSource", "Open [${active.javaClass.simpleName}] ${uriStr.take(80)}")
             return active.open(dataSpec)

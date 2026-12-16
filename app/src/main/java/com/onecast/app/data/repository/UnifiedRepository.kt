@@ -439,7 +439,7 @@ class UnifiedRepository(
         when (collection.mediaType) {
             MediaType.MUSIC -> {
                 if (collection.id.startsWith("pl_")) {
-                    val saved = audioDao.getByCollection(collection.id).map { it.toModel() }
+                    val saved = playlistDao.getPlaylistItems(collection.id).map { it.toModel() }
                     return@withContext CollectionDetail(collection = collection, items = saved.toImmutableList())
                 }
                 val res = innerTube.getCollectionDetail(collection.sourceUrl.ifBlank { collection.id })

@@ -38,7 +38,7 @@ class AppContainer(application: Application) {
     }.getOrDefault(AudioSettings.CACHE_UNLIMITED)
 
     val cacheManager = MediaCacheManager(application, initialLimit)
-    val innerTubeClient = InnerTubeClient(httpClient)
+    val innerTubeClient = InnerTubeClient(httpClient, streamingHttpClient)
     val lrclibClient = LrclibClient(httpClient)
     val localScanner = LocalAudioScanner(application)
     val radioBrowserClient = RadioBrowserClient(httpClient)

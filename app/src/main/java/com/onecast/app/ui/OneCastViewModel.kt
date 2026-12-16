@@ -281,6 +281,30 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         player.playItem(item, queue)
     }
 
+    suspend fun getItemById(itemId: String): AudioItem? = repo.getItemById(itemId)
+
+    fun playItemById(itemId: String) {
+        viewModelScope.launch {
+            val found = repo.getItemById(itemId)
+            if (found != null) {
+                playItem(found)
+            } else {
+                _snackbarMessage.value = "Item not available for playback"
+            }
+        }
+    }
+
+    fun playHistoryEntry(entry: HistoryEntry) {
+        viewModelScope.launch {
+            val found = repo.getItemById(entry.itemId)
+            if (found != null) {
+                playItem(found)
+            } else {
+                _snackbarMessage.value = "Playback link unavailable for '${entry.title}'"
+            }
+        }
+    }
+
     fun handleCollectionTrackTap(item: AudioItem, collectionTracks: List<AudioItem>) {
         when (settings.value.playlistTapAction) {
             PlaylistTapAction.PLAY_COLLECTION -> playItem(item, collectionTracks)

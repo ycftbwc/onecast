@@ -1,21 +1,14 @@
 package com.onecast.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -121,7 +114,7 @@ fun ArtworkImage(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(cornerRadius)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clip(shape)
             .background(
@@ -131,17 +124,17 @@ fun ArtworkImage(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val fallbackIconSize = (minOf(maxWidth, maxHeight) * 0.44f).coerceIn(20.dp, 148.dp)
         Icon(
             imageVector = mediaTypeIcon(mediaType),
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.65f),
-            modifier = Modifier.size(24.dp),
+            tint = Color.White.copy(alpha = 0.72f),
+            modifier = Modifier.size(fallbackIconSize),
         )
         if (url.isNotBlank()) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(url)
-                    .crossfade(140)
                     .build(),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
@@ -157,33 +150,13 @@ fun LiveEqualizerBars(
     modifier: Modifier = Modifier,
     color: Color = CrimsonPrimary,
 ) {
-    val transition = rememberInfiniteTransition(label = "eq_bars")
-    val bar1 by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
-        label = "b1",
-    )
-    val bar2 by transition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse),
-        label = "b2",
-    )
-    val bar3 by transition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse),
-        label = "b3",
-    )
-
     Box(
         modifier = modifier
             .size(18.dp)
             .drawBehind {
-                val h1 = if (isPlaying) size.height * bar1 else size.height * 0.3f
-                val h2 = if (isPlaying) size.height * bar2 else size.height * 0.5f
-                val h3 = if (isPlaying) size.height * bar3 else size.height * 0.35f
+                val h1 = if (isPlaying) size.height * 0.55f else size.height * 0.28f
+                val h2 = if (isPlaying) size.height * 0.95f else size.height * 0.48f
+                val h3 = if (isPlaying) size.height * 0.70f else size.height * 0.34f
                 val w = size.width / 4.5f
                 val gap = w * 0.65f
                 drawRoundRect(color, Offset(0f, size.height - h1), Size(w, h1), CornerRadius(2f))
@@ -263,16 +236,8 @@ fun FilterChipStrip(
     ) {
         items(options.size) { index ->
             val selected = index == selectedIndex
-            val bg by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainer,
-                animationSpec = tween(120),
-                label = "chip_bg",
-            )
-            val fg by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
-                animationSpec = tween(120),
-                label = "chip_fg",
-            )
+            val bg = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainer
+            val fg = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface
             Surface(
                 shape = CircleShape,
                 color = bg,
@@ -296,6 +261,7 @@ fun FilterChipStrip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AudioItemRow(
     item: AudioItem,
@@ -310,7 +276,10 @@ fun AudioItemRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onMenuClick,
+            )
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -322,20 +291,14 @@ fun AudioItemRow(
                 modifier = Modifier.fillMaxSize(),
             )
             if (item.isLive) {
-                Surface(
-                    color = CrimsonContainer,
-                    shape = RoundedCornerShape(4.dp),
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(3.dp),
-                ) {
-                    Text(
-                        text = "LIVE",
-                        style = MonoTabularStyle.copy(fontSize = TextUnit(8f, TextUnitType.Sp)),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                    )
-                }
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(CrimsonPrimary),
+                )
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -412,11 +375,6 @@ fun MiniPlayerBar(
     val progress = if (item.isLive) 1f else if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
-    val animatedY by animateFloatAsState(
-        targetValue = dragY,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "mini_y",
-    )
     val trackBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val barColor = CrimsonContainer
 
@@ -429,17 +387,19 @@ fun MiniPlayerBar(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .graphicsLayer {
-                translationY = animatedY.coerceAtLeast(0f)
-                alpha = (1f - (animatedY.coerceAtLeast(0f) / 220f)).coerceIn(0.2f, 1f)
+                translationY = dragY.coerceIn(-48f, 180f)
+                alpha = if (dragY > 0f) (1f - (dragY / 220f)).coerceIn(0.2f, 1f) else 1f
             }
             .clip(RoundedCornerShape(12.dp))
             .pointerInput(item.id, swipeDownToDismiss, disableSwipeToSkip) {
                 detectDragGestures(
                     onDragEnd = {
-                        if (swipeDownToDismiss && dragY > 90f) {
-                            onDismissMiniPlayer()
-                        } else if (!disableSwipeToSkip && abs(dragX) > 100f && abs(dragX) > abs(dragY)) {
-                            if (dragX < 0f) onSkipNext() else onSkipPrevious()
+                        when {
+                            dragY < -50f && abs(dragY) >= abs(dragX) -> onOpenNowPlaying()
+                            swipeDownToDismiss && dragY > 90f -> onDismissMiniPlayer()
+                            !disableSwipeToSkip && abs(dragX) > 100f && abs(dragX) > abs(dragY) -> {
+                                if (dragX < 0f) onSkipNext() else onSkipPrevious()
+                            }
                         }
                         dragX = 0f
                         dragY = 0f
@@ -449,8 +409,9 @@ fun MiniPlayerBar(
                         dragY = 0f
                     },
                     onDrag = { _, delta ->
-                        if (swipeDownToDismiss && (dragY > 8f || (delta.y > 0f && abs(delta.y) > abs(delta.x)))) {
-                            dragY = (dragY + delta.y).coerceAtLeast(0f)
+                        if (abs(dragY) > 6f || abs(delta.y) > abs(delta.x)) {
+                            val nextY = dragY + delta.y
+                            dragY = if (swipeDownToDismiss) nextY.coerceIn(-80f, 220f) else nextY.coerceAtMost(0f).coerceAtLeast(-80f)
                         } else if (!disableSwipeToSkip) {
                             dragX += delta.x
                         }
@@ -484,7 +445,7 @@ fun MiniPlayerBar(
                     )
                     val sub = when {
                         item.isLive && icyTitle.isNotBlank() -> icyTitle
-                        item.isLive -> "LIVE · ${item.artistOrAuthor}"
+                        item.isLive -> item.artistOrAuthor.ifBlank { item.subtitle }
                         durationMs > 0L -> "${item.artistOrAuthor.ifBlank { item.subtitle }} · ${formatDuration(positionMs)}"
                         else -> item.subtitle
                     }

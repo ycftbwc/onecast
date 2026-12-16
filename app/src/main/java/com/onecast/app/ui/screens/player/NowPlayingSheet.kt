@@ -1,17 +1,12 @@
 package com.onecast.app.ui.screens.player
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,11 +85,9 @@ import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NowPlayingSheet(
     state: PlaybackUiState,
-    skipSilence: Boolean,
     alwaysFullscreen: Boolean,
     onDismiss: () -> Unit,
     onTogglePlay: () -> Unit,
@@ -106,7 +99,6 @@ fun NowPlayingSheet(
     onCycleRepeat: () -> Unit,
     onToggleLike: (AudioItem) -> Unit,
     onTogglePin: (AudioItem) -> Unit,
-    onToggleSkipSilence: (Boolean) -> Unit,
     onToggleRecordRadio: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenLyricsNotes: () -> Unit,
@@ -120,20 +112,12 @@ fun NowPlayingSheet(
     val scrollState = rememberScrollState()
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
-    val artworkScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1.0f else 0.94f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
-        label = "art_scale",
-    )
-
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
 
     val duration = state.durationMs.coerceAtLeast(1L)
     val currentFrac = if (isScrubbing) scrubFraction else (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
 
-    // NestedScrollConnection intercepts downward drag/overscroll when scrolled to the top so
-    // swipe-down-to-dismiss works smoothly alongside the scrollable body.
     val dismissConnection = remember(scrollState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -197,7 +181,7 @@ fun NowPlayingSheet(
             .nestedScroll(dismissConnection),
     ) {
         BoxWithConstraints(modifier = safeModifier) {
-            val artworkSize = minOf(maxWidth * 0.78f, maxHeight * 0.36f).coerceIn(136.dp, 310.dp)
+            val artworkSize = minOf(maxWidth - 32.dp, maxHeight * 0.48f).coerceAtLeast(180.dp)
             val iconFg = MaterialTheme.colorScheme.onBackground
             val mutedFg = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -205,7 +189,7 @@ fun NowPlayingSheet(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Dedicated draggable header bar (always dismisses on swipe down regardless of body scroll)
+                // Minimal draggable top header (collapse arrow + drag handle + overflow menu only)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -219,39 +203,23 @@ fun NowPlayingSheet(
                                 onVerticalDrag = { _, dy -> dragOffsetY = (dragOffsetY + dy).coerceAtLeast(0f) },
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(4.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = CircleShape,
-                        modifier = Modifier.size(width = 36.dp, height = 4.dp),
-                    ) {}
-                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.KeyboardArrowDown, "Collapse", tint = iconFg, modifier = Modifier.size(28.dp))
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = item.mediaType.name,
-                                style = MonoTabularStyle,
-                                color = mutedFg,
-                            )
-                        }
-                        IconButton(onClick = { onTogglePin(item) }, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = if (item.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (item.isPinned) "Unpin from Home" else "Pin to Home",
-                                tint = if (item.isPinned) CrimsonPrimary else iconFg,
-                            )
                         }
                         IconButton(onClick = { onOpenMenu(item) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.MoreVert, "More", tint = iconFg)
@@ -264,51 +232,26 @@ fun NowPlayingSheet(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(8.dp))
-
-                    // Responsive Hero artwork
-                    Box(
-                        modifier = Modifier
-                            .size(artworkSize)
-                            .graphicsLayer {
-                                scaleX = artworkScale
-                                scaleY = artworkScale
-                            },
-                    ) {
-                        ArtworkImage(
-                            url = item.artworkUrl,
-                            mediaType = item.mediaType,
-                            contentDescription = item.title,
-                            modifier = Modifier.fillMaxSize(),
-                            cornerRadius = 16.dp,
-                        )
-                        if (item.isLive) {
-                            Surface(
-                                color = CrimsonContainer,
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(10.dp),
-                            ) {
-                                Text(
-                                    text = if (state.icyBitrateKbps > 0) "LIVE · ${state.icyBitrateKbps} kbps" else "LIVE STREAM",
-                                    style = MonoTabularStyle.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                    }
+                    // Maximized cover art
+                    ArtworkImage(
+                        url = item.artworkUrl,
+                        mediaType = item.mediaType,
+                        contentDescription = item.title,
+                        modifier = Modifier.size(artworkSize),
+                        cornerRadius = 18.dp,
+                    )
 
                     Spacer(Modifier.height(18.dp))
 
-                    // Title & Clickable Artist + Like
+                    // Title & Artist + Pin & Like buttons in easy reach
                     val canOpenArtist = !item.isLive && item.artistOrAuthor.isNotBlank()
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -336,6 +279,15 @@ fun NowPlayingSheet(
                                     Modifier
                                 },
                             ) {
+                                if (item.isLive) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(CrimsonPrimary),
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                }
                                 Text(
                                     text = subtitleLine,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -354,8 +306,23 @@ fun NowPlayingSheet(
                                     )
                                 }
                             }
+                            if (state.isRecordingRadio) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "REC · ${formatDuration(state.recordingElapsedMs)}",
+                                    style = MonoTabularStyle,
+                                    color = CrimsonPrimary,
+                                )
+                            }
                         }
-                        IconButton(onClick = { onToggleLike(item) }, modifier = Modifier.size(48.dp)) {
+                        IconButton(onClick = { onTogglePin(item) }, modifier = Modifier.size(44.dp)) {
+                            Icon(
+                                imageVector = if (item.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (item.isPinned) "Unpin from Home" else "Pin to Home",
+                                tint = if (item.isPinned) CrimsonPrimary else iconFg,
+                            )
+                        }
+                        IconButton(onClick = { onToggleLike(item) }, modifier = Modifier.size(44.dp)) {
                             Icon(
                                 imageVector = if (item.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 contentDescription = "Like",
@@ -364,87 +331,46 @@ fun NowPlayingSheet(
                         }
                     }
 
-                    // Quick-access chips: RYD likes/dislikes & Skip Silence toggle (REQ #12)
-                    if (state.voteCounts != null || !item.isLive) {
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            state.voteCounts?.let { votes ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = CircleShape,
-                                ) {
-                                    Text(
-                                        text = "${formatCompactCount(votes.likes)} likes · ${formatCompactCount(votes.dislikes)} dislikes",
-                                        style = MonoTabularStyle,
-                                        color = mutedFg,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
-                            if (!item.isLive) {
-                                Surface(
-                                    color = if (skipSilence) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = CircleShape,
-                                    border = if (skipSilence) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { onToggleSkipSilence(!skipSilence) },
-                                ) {
-                                    Text(
-                                        text = if (skipSilence) "Skip Silence: On" else "Skip Silence",
-                                        style = MonoTabularStyle,
-                                        color = if (skipSilence) Color.White else iconFg,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     Spacer(Modifier.height(12.dp))
 
-                    // Timeline scrubber with SponsorBlock overlay
+                    // Seekbar for non-live media
                     if (!item.isLive) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Slider(
-                                value = currentFrac,
-                                onValueChange = {
-                                    isScrubbing = true
-                                    scrubFraction = it
-                                },
-                                onValueChangeFinished = {
-                                    isScrubbing = false
-                                    onSeekTo((scrubFraction * duration).toLong())
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = iconFg,
-                                    activeTrackColor = CrimsonContainer,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .drawBehind {
-                                        val barY = size.height * 0.72f
-                                        state.sponsorSegments.forEach { seg ->
-                                            val sFrac = (seg.startMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                                            val eFrac = (seg.endMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                                            if (eFrac > sFrac) {
-                                                drawRect(
-                                                    color = Color(0xFF10B981),
-                                                    topLeft = Offset(size.width * sFrac, barY),
-                                                    size = Size(size.width * (eFrac - sFrac), 6f),
-                                                )
-                                            }
+                        Slider(
+                            value = currentFrac,
+                            onValueChange = {
+                                isScrubbing = true
+                                scrubFraction = it
+                            },
+                            onValueChangeFinished = {
+                                isScrubbing = false
+                                onSeekTo((scrubFraction * duration).toLong())
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = iconFg,
+                                activeTrackColor = CrimsonContainer,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawBehind {
+                                    val barY = size.height * 0.72f
+                                    state.sponsorSegments.forEach { seg ->
+                                        val sFrac = (seg.startMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                                        val eFrac = (seg.endMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                                        if (eFrac > sFrac) {
+                                            drawRect(
+                                                color = Color(0xFF10B981),
+                                                topLeft = Offset(size.width * sFrac, barY),
+                                                size = Size(size.width * (eFrac - sFrac), 6f),
+                                            )
                                         }
-                                    },
-                            )
-                        }
+                                    }
+                                },
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             val displayedPos = if (isScrubbing) (scrubFraction * duration).toLong() else state.positionMs
@@ -452,25 +378,12 @@ fun NowPlayingSheet(
                             Text(formatDuration(state.durationMs), style = MonoTabularStyle, color = mutedFg)
                         }
                     } else {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = if (state.isRecordingRadio) "Recording live stream · ${formatDuration(state.recordingElapsedMs)}"
-                                else "Streaming live internet radio",
-                                style = MonoTabularStyle,
-                                color = if (state.isRecordingRadio) CrimsonPrimary else mutedFg,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
-                        }
+                        Spacer(Modifier.height(8.dp))
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                    // Format-Adaptive Transport Controls
+                    // Format-adaptive transport row (zero duplicate buttons with the bottom bar!)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -478,19 +391,8 @@ fun NowPlayingSheet(
                     ) {
                         when (item.mediaType) {
                             MediaType.PODCAST, MediaType.AUDIOBOOK -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { onOpenEffects() },
-                                ) {
-                                    Text(
-                                        "%.2gx".format(state.speed),
-                                        style = MonoTabularStyle.copy(fontWeight = FontWeight.Bold),
-                                        color = iconFg,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    )
+                                IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Rounded.SkipPrevious, "Previous", tint = iconFg, modifier = Modifier.size(30.dp))
                                 }
                                 IconButton(onClick = { onSkipBy(-10_000L) }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Rounded.Replay10, "Back 10s", tint = iconFg, modifier = Modifier.size(32.dp))
@@ -520,9 +422,6 @@ fun NowPlayingSheet(
                                 IconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Rounded.SkipNext, "Next", tint = iconFg, modifier = Modifier.size(34.dp))
                                 }
-                                IconButton(onClick = onOpenEffects, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Tune, "Audio FX", tint = iconFg, modifier = Modifier.size(26.dp))
-                                }
                             }
 
                             else -> {
@@ -551,25 +450,46 @@ fun NowPlayingSheet(
                         }
                     }
 
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(18.dp))
 
-                    // Bottom Dock
-                    FlowRow(
+                    // Single-row compact bottom dock (never wraps into a 2x2 grid)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        DockAction(Icons.Rounded.QueueMusic, "Up next", onOpenQueue, tint = iconFg)
-                        DockAction(Icons.Rounded.Lyrics, "Lyrics & notes", onOpenLyricsNotes, tint = iconFg)
-                        DockAction(Icons.Rounded.Tune, "Speed & EQ", onOpenEffects, tint = iconFg)
                         DockAction(
-                            Icons.Rounded.Bedtime,
-                            if (state.sleepTimerRemainingMs > 0L) formatDuration(state.sleepTimerRemainingMs) else "Timer",
-                            onOpenSleepTimer,
+                            icon = Icons.Rounded.QueueMusic,
+                            label = "Queue",
+                            onClick = onOpenQueue,
+                            tint = iconFg,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!item.isLive) {
+                            DockAction(
+                                icon = Icons.Rounded.Lyrics,
+                                label = if (item.mediaType == MediaType.PODCAST || item.mediaType == MediaType.AUDIOBOOK) "Notes" else "Lyrics",
+                                onClick = onOpenLyricsNotes,
+                                tint = iconFg,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        DockAction(
+                            icon = Icons.Rounded.Tune,
+                            label = if (state.speed != 1.0f && !item.isLive) "%.2gx".format(state.speed) else "Audio",
+                            onClick = onOpenEffects,
+                            tint = iconFg,
+                            modifier = Modifier.weight(1f),
+                        )
+                        DockAction(
+                            icon = Icons.Rounded.Bedtime,
+                            label = if (state.sleepTimerRemainingMs > 0L) formatDuration(state.sleepTimerRemainingMs) else "Timer",
+                            onClick = onOpenSleepTimer,
                             tint = if (state.sleepTimerRemainingMs > 0L || state.sleepEndOfTrack) CrimsonPrimary else iconFg,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -604,22 +524,24 @@ private fun DockAction(
     label: String,
     onClick: () -> Unit,
     tint: Color,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
-}
-
-private fun formatCompactCount(n: Long): String = when {
-    n >= 1_000_000 -> "%.1fM".format(n / 1_000_000.0)
-    n >= 1_000 -> "%.1fK".format(n / 1_000.0)
-    else -> n.toString()
 }

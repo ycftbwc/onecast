@@ -117,6 +117,9 @@ interface PlaylistDao {
     @Query("SELECT a.* FROM audio_items a INNER JOIN playlist_items p ON a.id = p.itemId WHERE p.playlistId = :playlistId ORDER BY p.sortOrder ASC, p.addedAtMs ASC")
     fun observePlaylistItems(playlistId: String): Flow<List<AudioItemEntity>>
 
+    @Query("SELECT a.* FROM audio_items a INNER JOIN playlist_items p ON a.id = p.itemId WHERE p.playlistId = :playlistId ORDER BY p.sortOrder ASC, p.addedAtMs ASC")
+    suspend fun getPlaylistItems(playlistId: String): List<AudioItemEntity>
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM playlist_items WHERE playlistId = :playlistId")
     suspend fun nextOrder(playlistId: String): Int
 }

@@ -1,8 +1,9 @@
 package com.onecast.app.ui.screens.detail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CollectionDetailScreen(
     detail: CollectionDetail?,
@@ -58,6 +60,7 @@ fun CollectionDetailScreen(
     onBack: () -> Unit,
     onPlayAll: (List<AudioItem>) -> Unit,
     onTrackTap: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit,
     onDownloadAll: (CollectionDetail) -> Unit,
     onDownloadItem: (AudioItem) -> Unit,
     onToggleSubscribe: (CollectionItem) -> Unit,
@@ -213,7 +216,10 @@ fun CollectionDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
-                            .clickable { onTrackTap(item, items) }
+                            .combinedClickable(
+                                onClick = { onTrackTap(item, items) },
+                                onLongClick = { onOpenMenu(item) },
+                            )
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
