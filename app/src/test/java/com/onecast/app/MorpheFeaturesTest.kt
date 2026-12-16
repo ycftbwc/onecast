@@ -381,4 +381,86 @@ class MorpheFeaturesTest {
         assertTrue(hlsStream!!.isHls)
         assertEquals("application/x-mpegURL", hlsStream.mimeType)
     }
+
+    @Test
+    fun `InnerTubeParser returns ranked format candidates and multi-artist playlist creators without inheriting uploader`() {
+        val multiFmtJson = """
+        {
+          "playabilityStatus": {"status": "OK"},
+          "videoDetails": {"lengthSeconds": "248", "author": "Daft Punk", "channelId": "UC_dp"},
+          "streamingData": {
+            "expiresInSeconds": "21540",
+            "adaptiveFormats": [
+              {"url": "https://cdn.example/140.m4a", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 129000},
+              {"url": "https://cdn.example/251.webm", "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 160000}
+            ],
+            "hlsManifestUrl": "https://manifest.googlevideo.com/index.m3u8"
+          }
+        }
+        """.trimIndent()
+        val candidates = InnerTubeParser.selectAudioFormatCandidates(multiFmtJson, AudioQuality.LOSSLESS_HIGH, "VR-UA")
+        assertEquals(3, candidates.size)
+        assertEquals(160, candidates[0].bitrateKbps)
+        assertEquals(129, candidates[1].bitrateKbps)
+        assertTrue(candidates[2].isHls)
+
+        val multiArtistPlaylistJson = """
+        {
+          "contents": {
+            "twoColumnBrowseResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicResponsiveHeaderRenderer": {
+                          "title": {"runs": [{"text": "Summer Collab Mix"}]},
+                          "subtitle": {"runs": [{"text": "Playlist • 2025"}]},
+                          "facepile": {"avatarStackViewModel": {"text": {"content": "CuratorAlex"}}}
+                        }
+                      }]
+                    }
+                  }
+                }
+              }],
+              "secondaryContents": {
+                "sectionListRenderer": {
+                  "contents": [{
+                    "musicShelfRenderer": {
+                      "contents": [{
+                        "musicResponsiveListItemRenderer": {
+                          "playlistItemData": {"videoId": "gl01"},
+                          "flexColumns": [
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Get Lucky"}]}}},
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                              {"text": "Daft Punk", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_dp"}}},
+                              {"text": " & "},
+                              {"text": "Pharrell Williams", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_pw"}}},
+                              {"text": " • 4:08"}
+                            ]}}}
+                          ]
+                        }
+                      }, {
+                        "musicResponsiveListItemRenderer": {
+                          "playlistItemData": {"videoId": "unlabeled02"},
+                          "flexColumns": [
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Untitled Track"}]}}},
+                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "3:15"}]}}}
+                          ]
+                        }
+                      }]
+                    }
+                  }]
+                }
+              }
+            }
+          }
+        }
+        """.trimIndent()
+        val plRes = InnerTubeParser.parseBrowseDetailResponse(multiArtistPlaylistJson, "ytcol_VLmix")
+        assertEquals("CuratorAlex", plRes.author)
+        assertEquals(2, plRes.tracks.size)
+        assertEquals("Daft Punk, Pharrell Williams", plRes.tracks[0].artistOrAuthor)
+        assertFalse(plRes.tracks[1].artistOrAuthor == "CuratorAlex")
+    }
 }

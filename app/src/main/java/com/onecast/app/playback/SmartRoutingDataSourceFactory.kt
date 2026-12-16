@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.onecast.app.core.cache.MediaCacheManager
@@ -58,6 +59,10 @@ class SmartRoutingDataSourceFactory(
         }
     }
 
+    // Leave User-Agent unset on ytOkHttpFactory so per-request DataSpec headers from InnerTube
+    // (ANDROID_VR / VISIONOS / IOS) are preserved verbatim when streaming from GoogleVideo CDN.
+    private val ytOkHttpFactory = OkHttpDataSource.Factory(streamingHttpClient)
+
     private val okHttpFactory = OkHttpDataSource.Factory(streamingHttpClient)
         .setUserAgent(NetworkModule.STREAMING_USER_AGENT)
 
@@ -72,7 +77,7 @@ class SmartRoutingDataSourceFactory(
 
     // ResolvingDataSource wraps ONLY the upstream network leg so CacheDataSource hits local
     // disk cache first (allowing 100% cached / downloaded YT tracks to play offline immediately).
-    private val resolvingUpstreamFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(okHttpFactory) { spec ->
+    private val resolvingUpstreamFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(ytOkHttpFactory) { spec ->
         val uriStr = spec.uri.toString()
         if (uriStr.startsWith("onecast://yt/")) {
             val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
@@ -90,12 +95,22 @@ class SmartRoutingDataSourceFactory(
                 .setHttpRequestHeaders(headers)
                 .build()
         } else {
-            spec.buildUpon().setKey(spec.key ?: uriStr).build()
+            val headers = HashMap(spec.httpRequestHeaders)
+            headers.putIfAbsent("User-Agent", NetworkModule.STREAMING_USER_AGENT)
+            spec.buildUpon()
+                .setKey(spec.key ?: uriStr)
+                .setHttpRequestHeaders(headers)
+                .build()
         }
     }
 
+    private val streamingCacheSinkFactory = CacheDataSink.Factory()
+        .setCache(cacheManager.streamingCache)
+        .setFragmentSize(2L * 1024L * 1024L)
+
     private val streamingCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(cacheManager.streamingCache)
+        .setCacheWriteDataSinkFactory(streamingCacheSinkFactory)
         .setUpstreamDataSourceFactory(resolvingUpstreamFactory)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
@@ -125,7 +140,7 @@ class SmartRoutingDataSourceFactory(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    fun createDownloadUpstreamFactory(): DataSource.Factory = ResolvingDataSource.Factory(okHttpFactory) { spec ->
+    fun createDownloadUpstreamFactory(): DataSource.Factory = ResolvingDataSource.Factory(ytOkHttpFactory) { spec ->
         val uriStr = spec.uri.toString()
         if (uriStr.startsWith("onecast://yt/")) {
             val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
@@ -139,7 +154,12 @@ class SmartRoutingDataSourceFactory(
                 .setHttpRequestHeaders(headers)
                 .build()
         } else {
-            spec.buildUpon().setKey(spec.key ?: uriStr).build()
+            val headers = HashMap(spec.httpRequestHeaders)
+            headers.putIfAbsent("User-Agent", NetworkModule.STREAMING_USER_AGENT)
+            spec.buildUpon()
+                .setKey(spec.key ?: uriStr)
+                .setHttpRequestHeaders(headers)
+                .build()
         }
     }
 

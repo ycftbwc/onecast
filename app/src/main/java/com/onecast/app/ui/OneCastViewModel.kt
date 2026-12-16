@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -165,7 +166,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
             _searchQuery
                 .debounce(350L)
                 .distinctUntilChanged()
-                .collect { q ->
+                .collectLatest { q ->
                     if (q.isBlank()) {
                         _searchResults.value = SearchResults()
                     } else {

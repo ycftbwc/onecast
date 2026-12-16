@@ -65,14 +65,21 @@ object InnerTubeParser {
         playerJson: String,
         quality: AudioQuality,
         userAgent: String,
-    ): ResolvedStream? {
-        val root = runCatching { MEDIA_JSON.parseToJsonElement(playerJson).jsonObject }.getOrNull() ?: return null
+    ): ResolvedStream? = selectAudioFormatCandidates(playerJson, quality, userAgent).firstOrNull()
+
+    fun selectAudioFormatCandidates(
+        playerJson: String,
+        quality: AudioQuality,
+        userAgent: String,
+    ): List<ResolvedStream> {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(playerJson).jsonObject }.getOrNull() ?: return emptyList()
         val status = root["playabilityStatus"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
         if (status != null && status != "OK" && status != "LIVE_STREAM_OFFLINE") {
-            return null
+            return emptyList()
         }
-        val streamingData = root["streamingData"]?.jsonObject ?: return null
+        val streamingData = root["streamingData"]?.jsonObject ?: return emptyList()
         val expiresSec = streamingData["expiresInSeconds"]?.jsonPrimitive?.longOrNull ?: 14400L
+        val expMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L
         val loudnessDb = root["playerConfig"]?.jsonObject
             ?.get("audioConfig")?.jsonObject
             ?.get("loudnessDb")?.jsonPrimitive?.floatOrNull
@@ -95,44 +102,51 @@ object InnerTubeParser {
             Triple(url, mime, bitrate to durMs)
         }
 
-        if (candidates.isEmpty()) {
-            val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                ?: return null
-            return ResolvedStream(
-                url = hlsUrl,
-                mimeType = "application/x-mpegURL",
-                bitrateKbps = 128,
+        val maxBitsPerSec = quality.maxBitrateKbps * 1000
+        val withinCap = candidates.filter { (_, _, pair) -> pair.first <= maxBitsPerSec + 16_000 }
+        val overCap = candidates.filter { (_, _, pair) -> pair.first > maxBitsPerSec + 16_000 }
+
+        val rankedDirect = (
+            withinCap.sortedWith(
+                compareByDescending<Triple<String, String, Pair<Int, Long>>> { it.third.first }
+                    .thenByDescending { if (it.second.contains("webm", ignoreCase = true)) 1 else 0 },
+            ) + overCap.sortedByDescending { it.third.first }
+            ).map { chosen ->
+            ResolvedStream(
+                url = chosen.first,
+                mimeType = chosen.second.substringBefore(";").trim(),
+                bitrateKbps = (chosen.third.first / 1000).coerceAtLeast(32),
                 userAgent = userAgent,
                 loudnessDb = loudnessDb,
-                durationMs = videoDurationMs,
+                durationMs = chosen.third.second,
                 author = author,
                 channelId = channelId,
-                isHls = true,
-                expiresAtMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L,
+                isHls = false,
+                expiresAtMs = expMs,
             )
         }
 
-        val maxBitsPerSec = quality.maxBitrateKbps * 1000
-        val withinCap = candidates.filter { (_, _, pair) -> pair.first <= maxBitsPerSec + 16_000 }
-        val pool = if (withinCap.isNotEmpty()) withinCap else candidates
+        val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val hlsList = if (hlsUrl != null) {
+            listOf(
+                ResolvedStream(
+                    url = hlsUrl,
+                    mimeType = "application/x-mpegURL",
+                    bitrateKbps = 128,
+                    userAgent = userAgent,
+                    loudnessDb = loudnessDb,
+                    durationMs = videoDurationMs,
+                    author = author,
+                    channelId = channelId,
+                    isHls = true,
+                    expiresAtMs = expMs,
+                ),
+            )
+        } else {
+            emptyList()
+        }
 
-        val chosen = pool.sortedWith(
-            compareByDescending<Triple<String, String, Pair<Int, Long>>> { it.third.first }
-                .thenByDescending { if (it.second.contains("webm", ignoreCase = true)) 1 else 0 },
-        ).first()
-
-        return ResolvedStream(
-            url = chosen.first,
-            mimeType = chosen.second.substringBefore(";").trim(),
-            bitrateKbps = (chosen.third.first / 1000).coerceAtLeast(32),
-            userAgent = userAgent,
-            loudnessDb = loudnessDb,
-            durationMs = chosen.third.second,
-            author = author,
-            channelId = channelId,
-            isHls = false,
-            expiresAtMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L,
-        )
+        return rankedDirect + hlsList
     }
 
     fun parseNativeLikeCount(rawJson: String): String {
@@ -207,8 +221,9 @@ object InnerTubeParser {
         var headerTitle = ""
         var headerSubtitle = ""
         var headerArt = ""
-        var headerArtist = ""
+        var headerAlbumArtist = ""
         var headerArtistId = ""
+        var facepileOwner = ""
 
         walkElements(root) { obj ->
             obj["musicResponsiveHeaderRenderer"]?.jsonObject?.let { h ->
@@ -218,19 +233,18 @@ object InnerTubeParser {
                 val strap = extractArtistFromRuns(h["straplineTextOne"]).let {
                     if (it.first.isNotBlank()) it else extractArtistFromRuns(h["subtitle"])
                 }
-                val facepileOwner = h["facepile"]?.jsonObject
+                val owner = h["facepile"]?.jsonObject
                     ?.get("avatarStackViewModel")?.jsonObject
                     ?.get("text")?.jsonObject
                     ?.get("content")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                if (owner.isNotBlank()) facepileOwner = owner
                 if (strap.first.isNotBlank()) {
-                    headerArtist = strap.first
+                    headerAlbumArtist = strap.first
                     if (strap.second.isNotBlank()) headerArtistId = strap.second
                 } else {
                     val plainStrap = extractRunsText(h["straplineTextOne"]).trim()
                     if (plainStrap.isNotBlank()) {
-                        headerArtist = plainStrap
-                    } else if (facepileOwner.isNotBlank()) {
-                        headerArtist = facepileOwner
+                        headerAlbumArtist = plainStrap
                     }
                 }
             }
@@ -240,12 +254,13 @@ object InnerTubeParser {
                 headerArt = extractBestThumb(h["thumbnail"]).ifBlank { headerArt }
                 val subArtist = extractArtistFromRuns(h["subtitle"])
                 if (subArtist.first.isNotBlank()) {
-                    headerArtist = subArtist.first
+                    headerAlbumArtist = subArtist.first
                     if (subArtist.second.isNotBlank()) headerArtistId = subArtist.second
                 }
             }
         }
 
+        // Only album artists become default track artists; playlist uploaders remain header-only.
         walkElements(root) { obj ->
             obj["musicResponsiveListItemRenderer"]?.jsonObject?.let { item ->
                 val parsed = parseResponsiveListItem(
@@ -253,7 +268,7 @@ object InnerTubeParser {
                     defaultCollectionId = collectionId,
                     defaultCollectionTitle = headerTitle,
                     defaultArtistId = headerArtistId,
-                    defaultArtistName = headerArtist,
+                    defaultArtistName = headerAlbumArtist,
                     fallbackArt = headerArt,
                 )
                 if (parsed is ParsedItem.Track && seen.add(parsed.item.id)) {
@@ -277,7 +292,7 @@ object InnerTubeParser {
             artists = artists,
             title = headerTitle,
             subtitle = headerSubtitle,
-            author = headerArtist,
+            author = headerAlbumArtist.ifBlank { facepileOwner },
             authorId = headerArtistId,
             artworkUrl = headerArt,
         )
@@ -650,6 +665,8 @@ object InnerTubeParser {
     private fun extractArtistFromRuns(el: JsonElement?): Pair<String, String> {
         val obj = el as? JsonObject ?: return "" to ""
         val runs = obj["runs"] as? JsonArray ?: return "" to ""
+        val names = mutableListOf<String>()
+        var firstId = ""
         for (runEl in runs) {
             val runObj = runEl as? JsonObject ?: continue
             val browse = runObj["navigationEndpoint"]?.jsonObject?.get("browseEndpoint")?.jsonObject ?: continue
@@ -659,10 +676,13 @@ object InnerTubeParser {
                 ?.get("pageType")?.jsonPrimitive?.contentOrNull
             if (browseId.startsWith("UC") || pageType == "MUSIC_PAGE_TYPE_ARTIST") {
                 val text = runObj["text"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                if (text.isNotBlank()) return text to browseId
+                if (text.isNotBlank() && text !in names) {
+                    names.add(text)
+                    if (firstId.isBlank()) firstId = browseId
+                }
             }
         }
-        return "" to ""
+        return if (names.isEmpty()) "" to "" else names.joinToString(", ") to firstId
     }
 
     private fun extractArtistBrowseId(el: JsonElement?): String {

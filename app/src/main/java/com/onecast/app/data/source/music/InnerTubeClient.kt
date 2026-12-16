@@ -10,17 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -43,6 +41,11 @@ class InnerTubeClient(
 ) {
     private val streamCache = ConcurrentHashMap<String, ResolvedStream>()
     private val likeCountCache = ConcurrentHashMap<String, String>()
+    private val apiClient = probeHttpClient.newBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .build()
 
     @Volatile
     private var cachedVisitorData: String? = null
@@ -57,12 +60,8 @@ class InnerTubeClient(
         private const val ORIGIN = "https://music.youtube.com"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         private val VISITOR_REGEX = Regex("\"(Cg[a-zA-Z0-9_%-]{10,})\"")
-
-        private val PIPED_INSTANCES = listOf(
-            "https://pipedapi.kavin.rocks",
-            "https://api.piped.private.coffee",
-            "https://pipedapi.adminforge.de",
-        )
+        private const val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        private val SECURE_RANDOM = SecureRandom()
 
         val WEB_REMIX = InnerTubeProfile(
             clientName = "WEB_REMIX",
@@ -80,6 +79,7 @@ class InnerTubeClient(
             isWebClient = true,
         )
 
+        // Direct YouTube InnerTube player clients only (zero third-party proxies).
         val STREAM_FALLBACK_CLIENTS = listOf(
             InnerTubeProfile(
                 clientName = "ANDROID_VR",
@@ -112,17 +112,13 @@ class InnerTubeClient(
                 deviceMake = "Apple",
                 deviceModel = "iPhone16,2",
             ),
-            InnerTubeProfile(
-                clientName = "ANDROID_VR",
-                clientVersion = "1.43.32",
-                clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1)",
-                osName = "Android",
-                osVersion = "12",
-                deviceMake = "Oculus",
-                deviceModel = "Quest 3",
-            ),
         )
+    }
+
+    private fun generateCpn(): String = buildString(16) {
+        repeat(16) {
+            append(CPN_CHARS[SECURE_RANDOM.nextInt(CPN_CHARS.length)])
+        }
     }
 
     fun invalidateVisitorData() {
@@ -164,7 +160,7 @@ class InnerTubeClient(
                 .header("User-Agent", WEB_REMIX.userAgent)
                 .header("Accept-Language", "en-US,en;q=0.9")
                 .build()
-            probeHttpClient.newCall(req).execute().use { resp ->
+            apiClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 val txt = resp.body?.string() ?: return@use null
                 VISITOR_REGEX.find(txt)?.groupValues?.get(1)
@@ -188,16 +184,23 @@ class InnerTubeClient(
     }
 
     suspend fun searchMusic(query: String, songsOnly: Boolean = false): MusicBrowseResult = withContext(Dispatchers.IO) {
-        val json = postMusicWithRetry("search?prettyPrint=false") { visitor ->
-            buildJsonObject {
-                putContext(WEB_REMIX, visitor)
-                put("query", query)
-                if (songsOnly) {
-                    put("params", "EgWKAQIIAWoMEAMQBBAJEAoQBRAV")
-                }
-            }.toString()
-        } ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
-        InnerTubeParser.parseSearchResponse(json)
+        fun buildSearchBody(visitor: String?) = buildJsonObject {
+            putContext(WEB_REMIX, visitor)
+            put("query", query)
+            if (songsOnly) {
+                put("params", "EgWKAQIIAWoMEAMQBBAJEAoQBRAV")
+            }
+        }.toString()
+
+        val json1 = postMusicWithRetry("search?prettyPrint=false", ::buildSearchBody)
+        val parsed1 = json1?.let { InnerTubeParser.parseSearchResponse(it) }
+        if (parsed1 != null && (parsed1.tracks.isNotEmpty() || parsed1.collections.isNotEmpty() || parsed1.artists.isNotEmpty())) {
+            return@withContext parsed1
+        }
+        invalidateVisitorData()
+        val freshVisitor = getOrFetchVisitorData(forceRefresh = true)
+        val json2 = postJson("$MUSIC_API_BASE/search?prettyPrint=false", WEB_REMIX, buildSearchBody(freshVisitor), freshVisitor)
+        json2?.let { InnerTubeParser.parseSearchResponse(it) } ?: parsed1 ?: MusicBrowseResult(emptyList(), emptyList())
     }
 
     suspend fun getHomeOrCharts(browseId: String = "FEmusic_charts"): MusicBrowseResult = withContext(Dispatchers.IO) {
@@ -299,7 +302,6 @@ class InnerTubeClient(
                     invalidateVisitorData()
                     resolveWithClients(cleanId, cacheKey, quality, forceFreshVisitor = true)
                 }
-                ?: resolveViaPipedFallback(cleanId, cacheKey, quality)
         }
     }
 
@@ -314,73 +316,30 @@ class InnerTubeClient(
             val body = buildJsonObject {
                 putContext(profile, visitor)
                 put("videoId", cleanId)
+                put("cpn", generateCpn())
                 put("contentCheckOk", true)
                 put("racyCheckOk", true)
             }.toString()
             val raw = postJson("$PLAYER_API_BASE/player?prettyPrint=false", profile, body, visitor) ?: continue
-            val resolved = InnerTubeParser.selectBestAudioFormat(raw, quality, profile.userAgent)
-            if (resolved != null && (resolved.isHls || verifyStreamReachable(resolved.url, profile.userAgent))) {
-                streamCache[cacheKey] = resolved
-                DiagnosticLog.log("InnerTube", "Resolved $cleanId via ${profile.clientName} (${resolved.bitrateKbps} kbps, hls=${resolved.isHls})")
-                return resolved
-            } else {
-                DiagnosticLog.log("InnerTube", "Client ${profile.clientName} unusable for $cleanId")
+            val candidates = InnerTubeParser.selectAudioFormatCandidates(raw, quality, profile.userAgent).take(3)
+            for (candidate in candidates) {
+                if (candidate.isHls || verifyStreamReachable(candidate.url, profile.userAgent)) {
+                    streamCache[cacheKey] = candidate
+                    DiagnosticLog.log(
+                        "InnerTube",
+                        "Resolved $cleanId via ${profile.clientName} (${candidate.bitrateKbps} kbps, ${candidate.mimeType}, hls=${candidate.isHls})",
+                    )
+                    return candidate
+                }
             }
+            DiagnosticLog.log("InnerTube", "Client ${profile.clientName} had no reachable audio for $cleanId")
         }
         DiagnosticLog.log("InnerTube", "All player clients failed for $cleanId (fresh=$forceFreshVisitor)")
         return null
     }
 
-    private fun resolveViaPipedFallback(
-        cleanId: String,
-        cacheKey: String,
-        quality: AudioQuality,
-    ): ResolvedStream? {
-        val client = probeHttpClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
-        for (base in PIPED_INSTANCES) {
-            val parsed = runCatching {
-                val req = Request.Builder()
-                    .url("$base/streams/$cleanId")
-                    .header("User-Agent", NetworkModule.STREAMING_USER_AGENT)
-                    .build()
-                val raw = client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) resp.body?.string() else null
-                } ?: return@runCatching null
-                val obj = NetworkModule.json.parseToJsonElement(raw).jsonObject
-                val author = obj["uploader"]?.jsonPrimitive?.contentOrNull?.removeSuffix(" - Topic")?.trim().orEmpty()
-                val durMs = (obj["duration"]?.jsonPrimitive?.longOrNull ?: 0L) * 1000L
-                val streams = obj["audioStreams"]?.jsonArray.orEmpty().mapNotNull { el ->
-                    val s = el.jsonObject
-                    val url = s["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val mime = s["mimeType"]?.jsonPrimitive?.contentOrNull ?: "audio/webm"
-                    val bitrate = s["bitrate"]?.jsonPrimitive?.intOrNull ?: 128_000
-                    Triple(url, mime, bitrate)
-                }
-                if (streams.isEmpty()) return@runCatching null
-                val maxBits = quality.maxBitrateKbps * 1000
-                val pool = streams.filter { it.third <= maxBits + 16_000 }.ifEmpty { streams }
-                val best = pool.maxByOrNull { it.third } ?: return@runCatching null
-                ResolvedStream(
-                    url = best.first,
-                    mimeType = best.second.substringBefore(";").trim(),
-                    bitrateKbps = (best.third / 1000).coerceAtLeast(32),
-                    userAgent = NetworkModule.STREAMING_USER_AGENT,
-                    durationMs = durMs,
-                    author = author,
-                    expiresAtMs = System.currentTimeMillis() + 2L * 3600L * 1000L,
-                )
-            }.getOrNull()
-            if (parsed != null && verifyStreamReachable(parsed.url, parsed.userAgent)) {
-                streamCache[cacheKey] = parsed
-                DiagnosticLog.log("InnerTube", "Resolved $cleanId via Piped fallback $base")
-                return parsed
-            }
-        }
-        return null
-    }
-
     private fun verifyStreamReachable(url: String, userAgent: String): Boolean = runCatching {
-        val probeClient = probeHttpClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
+        val probeClient = apiClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent)
@@ -424,7 +383,7 @@ class InnerTubeClient(
             builder.header("Referer", "$ORIGIN/")
         }
         return runCatching {
-            probeHttpClient.newCall(builder.build()).execute().use { resp ->
+            apiClient.newCall(builder.build()).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.string() else {
                     DiagnosticLog.log("InnerTube", "HTTP ${resp.code} on ${profile.clientName}")
                     null

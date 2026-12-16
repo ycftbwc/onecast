@@ -45,6 +45,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -365,10 +366,10 @@ class UnifiedRepository(
         val q = query.trim()
         if (q.isBlank()) return@coroutineScope SearchResults()
 
-        val musicDef = async { runCatching { innerTube.searchMusic(q) }.getOrNull() }
-        val radioDef = async { runCatching { radioClient.searchStations(q, 20) }.getOrDefault(emptyList()) }
-        val podDef = async { runCatching { podcastClient.searchPodcasts(q, 20) }.getOrDefault(emptyList()) }
-        val bookDef = async { runCatching { libraVox.searchByTitleOrAuthor(q, 20).map { it.collection } }.getOrDefault(emptyList()) }
+        val musicDef = async { runCatching { withTimeoutOrNull(10_000L) { innerTube.searchMusic(q) } }.getOrNull() }
+        val radioDef = async { runCatching { withTimeoutOrNull(10_000L) { radioClient.searchStations(q, 20) } }.getOrNull().orEmpty() }
+        val podDef = async { runCatching { withTimeoutOrNull(10_000L) { podcastClient.searchPodcasts(q, 20) } }.getOrNull().orEmpty() }
+        val bookDef = async { runCatching { withTimeoutOrNull(10_000L) { libraVox.searchByTitleOrAuthor(q, 20).map { it.collection } } }.getOrNull().orEmpty() }
         val localDef = async { runCatching { audioDao.searchLocal(q).map { it.toModel() } }.getOrDefault(emptyList()) }
 
         val musicRes = musicDef.await()

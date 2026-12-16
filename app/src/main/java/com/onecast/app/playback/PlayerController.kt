@@ -79,7 +79,8 @@ class PlayerController(
     private var radioReconnectJob: Job? = null
     private var radioStableJob: Job? = null
     private var radioReconnectAttempts: Int = 0
-    private var retriedTrackId: String? = null
+    private var ytRetryCount: Int = 0
+    private var lastKnownPositionMs: Long = 0L
     private var scrobbledTrackId: String? = null
 
     private val _state = MutableStateFlow(PlaybackUiState())
@@ -164,11 +165,16 @@ class PlayerController(
                     durationMs = mc.duration.coerceAtLeast(0L),
                 )
                 val cur = _state.value.currentItem
-                if (playbackState == Player.STATE_READY && cur?.isLive == true) {
-                    radioStableJob?.cancel()
-                    radioStableJob = scope.launch {
-                        delay(10_000L)
-                        radioReconnectAttempts = 0
+                if (playbackState == Player.STATE_READY) {
+                    if (cur?.id?.startsWith("yt_") == true) {
+                        ytRetryCount = 0
+                    }
+                    if (cur?.isLive == true) {
+                        radioStableJob?.cancel()
+                        radioStableJob = scope.launch {
+                            delay(10_000L)
+                            radioReconnectAttempts = 0
+                        }
                     }
                 } else if (playbackState == Player.STATE_ENDED && cur?.isLive == true && mc.playWhenReady) {
                     scheduleLiveRadioReconnect(cur)
@@ -192,11 +198,23 @@ class PlayerController(
                         return
                     }
                 }
-                if (cur != null && cur.id.startsWith("yt_") && retriedTrackId != cur.id) {
-                    retriedTrackId = cur.id
-                    repository.innerTube.invalidateAllStreams()
-                    repository.innerTube.invalidateVisitorData()
-                    playItem(cur, _state.value.queue)
+                if (cur != null && cur.id.startsWith("yt_") && ytRetryCount < 2) {
+                    ytRetryCount++
+                    val attempt = ytRetryCount
+                    val resumeFromMs = lastKnownPositionMs.coerceAtLeast(0L)
+                    DiagnosticLog.log("Player", "Retrying YT track ${cur.id} (attempt #$attempt at ${resumeFromMs}ms)")
+                    cacheManager.removeFromStreamingCache(MediaCacheManager.cacheKeyFor(cur))
+                    if (attempt == 1) {
+                        repository.innerTube.invalidateStream(cur.id)
+                    } else {
+                        repository.innerTube.invalidateAllStreams()
+                        repository.innerTube.invalidateVisitorData()
+                    }
+                    val queueSnapshot = _state.value.queue.ifEmpty { listOf(cur) }
+                    val idx = queueSnapshot.indexOfFirst { it.id == cur.id }.coerceAtLeast(0)
+                    mc.setMediaItems(queueSnapshot.map { it.toMediaItem() }, idx, resumeFromMs)
+                    mc.prepare()
+                    mc.play()
                 } else {
                     _state.value = _state.value.copy(
                         isBuffering = false,
@@ -274,7 +292,8 @@ class PlayerController(
         radioReconnectJob?.cancel()
         radioStableJob?.cancel()
         radioReconnectAttempts = 0
-        retriedTrackId = null
+        ytRetryCount = 0
+        lastKnownPositionMs = 0L
         scrobbledTrackId = null
 
         scope.launch {
@@ -624,6 +643,7 @@ class PlayerController(
                 if (mc != null) {
                     val pos = mc.currentPosition.coerceAtLeast(0L)
                     val dur = mc.duration.coerceAtLeast(_state.value.currentItem?.durationMs ?: 0L)
+                    lastKnownPositionMs = pos
                     _state.value = _state.value.copy(positionMs = pos, durationMs = dur)
 
                     // SponsorBlock auto-skip

@@ -260,7 +260,13 @@ fun CollectionDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val meta = buildString {
-                                if (item.durationMs > 0L) append(formatDuration(item.durationMs))
+                                if (item.artistOrAuthor.isNotBlank() && !item.artistOrAuthor.equals(item.title, ignoreCase = true)) {
+                                    append(item.artistOrAuthor)
+                                }
+                                if (item.durationMs > 0L) {
+                                    if (isNotEmpty()) append(" · ")
+                                    append(formatDuration(item.durationMs))
+                                }
                                 if (item.isDownloaded) {
                                     if (isNotEmpty()) append(" · ")
                                     append("Offline")
@@ -270,7 +276,13 @@ fun CollectionDetailScreen(
                                 }
                             }
                             if (meta.isNotBlank()) {
-                                Text(meta, style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = meta,
+                                    style = MonoTabularStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         if (isActive) {

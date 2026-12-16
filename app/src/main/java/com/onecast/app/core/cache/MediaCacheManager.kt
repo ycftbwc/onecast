@@ -65,6 +65,11 @@ class MediaCacheManager(
         }
     }
 
+    fun removeFromStreamingCache(cacheKey: String) {
+        if (cacheKey.isBlank()) return
+        runCatching { streamingCache.removeResource(cacheKey) }
+    }
+
     companion object {
         fun cacheKeyFor(item: AudioItem): String {
             return if (item.streamUrl.startsWith("onecast://yt/")) {

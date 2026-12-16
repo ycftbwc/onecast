@@ -1,5 +1,6 @@
 package com.onecast.app.core.util
 
+import android.util.Log
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -11,6 +12,7 @@ object DiagnosticLog {
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     fun log(tag: String, message: String) {
+        runCatching { Log.d("OneCast/$tag", message) }
         val stamp = synchronized(fmt) { fmt.format(Date()) }
         entries.addLast("[$stamp][$tag] $message")
         while (entries.size > MAX_LINES) {
