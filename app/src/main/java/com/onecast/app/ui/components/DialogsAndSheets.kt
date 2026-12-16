@@ -10,21 +10,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -283,6 +293,7 @@ fun AudioEffectsSheet(
     currentSpeed: Float,
     currentPitch: Float,
     onSpeedAndPitchChange: (Float, Float) -> Unit,
+    onToggleSkipSilence: (Boolean) -> Unit,
     onToggleEq: (Boolean) -> Unit,
     onSelectPreset: (Int, List<Int>) -> Unit,
     onBandChange: (Int, Int) -> Unit,
@@ -327,6 +338,11 @@ fun AudioEffectsSheet(
                 valueRange = 0.5f..2.0f,
                 colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
             )
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Skip Silence", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Switch(checked = settings.skipSilence, onCheckedChange = onToggleSkipSilence)
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("Smart Loudness Gain", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -430,6 +446,7 @@ fun AudioItemActionSheet(
     onTogglePin: () -> Unit,
     onDownload: () -> Unit,
     onAddToPlaylist: (String) -> Unit,
+    onOpenArtist: (() -> Unit)? = null,
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -452,6 +469,14 @@ fun AudioItemActionSheet(
                 }
             }
             val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            if (onOpenArtist != null && !item.isLive && item.artistOrAuthor.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text("Go to artist (${item.artistOrAuthor})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = { Icon(Icons.Rounded.Person, null) },
+                    colors = itemColors,
+                    modifier = Modifier.clickable { onOpenArtist(); onDismiss() },
+                )
+            }
             ListItem(
                 headlineContent = { Text("Play next") },
                 leadingContent = { Icon(Icons.Rounded.QueuePlayNext, null) },
@@ -466,7 +491,13 @@ fun AudioItemActionSheet(
             )
             ListItem(
                 headlineContent = { Text(if (item.isPinned) "Unpin from Home" else "Pin to Home") },
-                leadingContent = { Icon(Icons.Rounded.PushPin, null, tint = if (item.isPinned) CrimsonPrimary else MaterialTheme.colorScheme.onSurface) },
+                leadingContent = {
+                    Icon(
+                        imageVector = if (item.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = null,
+                        tint = if (item.isPinned) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                },
                 colors = itemColors,
                 modifier = Modifier.clickable { onTogglePin(); onDismiss() },
             )
@@ -500,6 +531,106 @@ fun AudioItemActionSheet(
                 colors = itemColors,
                 modifier = Modifier.clickable { onShare(); onDismiss() },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QueueBottomSheet(
+    queue: List<AudioItem>,
+    currentIndex: Int,
+    autoplayEnabled: Boolean,
+    onToggleAutoplay: (Boolean) -> Unit,
+    onPlayQueueItem: (AudioItem) -> Unit,
+    onMoveQueueItem: (Int, Int) -> Unit,
+    onRemoveQueueItem: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .padding(bottom = 18.dp),
+        ) {
+            val totalDur = queue.sumOf { it.durationMs }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Up Next", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "${queue.size} items · ${formatDuration(totalDur)}",
+                        style = MonoTabularStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text("Autoplay", style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = autoplayEnabled, onCheckedChange = onToggleAutoplay)
+            }
+            Spacer(Modifier.height(6.dp))
+            if (queue.isEmpty()) {
+                Text(
+                    "Queue is empty.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    itemsIndexed(queue, key = { idx, it -> "qb_${idx}_${it.id}" }) { index, item ->
+                        val isCurrent = index == currentIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 58.dp)
+                                .clickable { onPlayQueueItem(item) }
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(44.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    item.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (isCurrent) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    item.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (index > 0) {
+                                IconButton(onClick = { onMoveQueueItem(index, index - 1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.ArrowUpward, "Move up", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (index < queue.lastIndex) {
+                                IconButton(onClick = { onMoveQueueItem(index, index + 1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.ArrowDownward, "Move down", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            IconButton(onClick = { onRemoveQueueItem(index) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Rounded.Close, "Remove", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

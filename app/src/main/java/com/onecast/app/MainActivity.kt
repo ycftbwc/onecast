@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -12,8 +13,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.onecast.app.ui.OneCastViewModel
 import com.onecast.app.ui.navigation.OneCastApp
+
+fun applySystemBarsFullscreen(window: Window, fullscreen: Boolean) {
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    if (fullscreen) {
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private val viewModel: OneCastViewModel by viewModels()
@@ -40,6 +54,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             OneCastApp(viewModel = viewModel)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && viewModel.settings.value.alwaysFullscreen) {
+            applySystemBarsFullscreen(window, true)
         }
     }
 

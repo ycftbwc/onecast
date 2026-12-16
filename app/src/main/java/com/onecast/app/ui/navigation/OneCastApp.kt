@@ -16,23 +16,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -49,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.onecast.app.applySystemBarsFullscreen
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.StartTabOption
@@ -59,7 +64,9 @@ import com.onecast.app.ui.components.AudioItemActionSheet
 import com.onecast.app.ui.components.BookmarkDialog
 import com.onecast.app.ui.components.CreatePlaylistDialog
 import com.onecast.app.ui.components.MiniPlayerBar
+import com.onecast.app.ui.components.QueueBottomSheet
 import com.onecast.app.ui.components.SleepTimerSheet
+import com.onecast.app.ui.screens.detail.ArtistDetailScreen
 import com.onecast.app.ui.screens.detail.CollectionDetailScreen
 import com.onecast.app.ui.screens.discover.DiscoverScreen
 import com.onecast.app.ui.screens.home.HomeScreen
@@ -76,14 +83,14 @@ enum class AppTab(val label: String) {
     HOME("Home"),
     DISCOVER("Directory"),
     LIBRARY("Library"),
-    QUEUE("Queue"),
+    OFFLINE("Offline"),
 }
 
 private fun StartTabOption.toAppTab(): AppTab = when (this) {
     StartTabOption.HOME -> AppTab.HOME
     StartTabOption.DISCOVER -> AppTab.DISCOVER
     StartTabOption.LIBRARY -> AppTab.LIBRARY
-    StartTabOption.QUEUE -> AppTab.QUEUE
+    StartTabOption.OFFLINE -> AppTab.OFFLINE
 }
 
 @Composable
@@ -109,6 +116,8 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val activeCollection by viewModel.activeCollection.collectAsStateWithLifecycle()
     val isCollectionLoading by viewModel.isCollectionLoading.collectAsStateWithLifecycle()
+    val activeArtist by viewModel.activeArtist.collectAsStateWithLifecycle()
+    val isArtistLoading by viewModel.isArtistLoading.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val chapters by viewModel.chapters.collectAsStateWithLifecycle()
     val transcript by viewModel.transcript.collectAsStateWithLifecycle()
@@ -135,11 +144,18 @@ fun OneCastApp(viewModel: OneCastViewModel) {
         }
     }
 
+    LaunchedEffect(settings.alwaysFullscreen) {
+        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+        applySystemBarsFullscreen(window, settings.alwaysFullscreen)
+    }
+
     var showCollectionDetail by rememberSaveable { mutableStateOf(false) }
+    var showArtistDetail by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showLyricsNotes by rememberSaveable { mutableStateOf(false) }
 
+    var showQueueSheet by remember { mutableStateOf(false) }
     var showAddUrlDialog by remember { mutableStateOf(false) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var showEffectsSheet by remember { mutableStateOf(false) }
@@ -147,12 +163,13 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     var showBookmarkDialog by remember { mutableStateOf(false) }
     var menuItem by remember { mutableStateOf<AudioItem?>(null) }
 
-    // Proper BackHandler stack so system Back navigates cleanly inside the app!
+    // Proper BackHandler stack so system Back navigates cleanly inside the app
     BackHandler(enabled = showLyricsNotes) { showLyricsNotes = false }
     BackHandler(enabled = !showLyricsNotes && showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = !showLyricsNotes && !showNowPlaying && showSettings) { showSettings = false }
     BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && showCollectionDetail) { showCollectionDetail = false }
-    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && !showCollectionDetail && currentTab != startTab) {
+    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && !showCollectionDetail && showArtistDetail) { showArtistDetail = false }
+    BackHandler(enabled = !showLyricsNotes && !showNowPlaying && !showSettings && !showCollectionDetail && !showArtistDetail && currentTab != startTab) {
         currentTab = startTab
     }
 
@@ -201,6 +218,14 @@ fun OneCastApp(viewModel: OneCastViewModel) {
         showSettings = false
     }
 
+    val openArtist: (String, String) -> Unit = { name, id ->
+        viewModel.openArtist(name, id)
+        showNowPlaying = false
+        showCollectionDetail = false
+        showSettings = false
+        showArtistDetail = true
+    }
+
     val shareItem: (AudioItem) -> Unit = { item ->
         val rawUrl = if (item.streamUrl.startsWith("onecast://yt/")) {
             "https://music.youtube.com/watch?v=${item.streamUrl.removePrefix("onecast://yt/")}"
@@ -224,22 +249,24 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 if (useRail && !showSettings) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        windowInsets = if (settings.alwaysFullscreen) WindowInsets(0, 0, 0, 0) else NavigationRailDefaults.windowInsets,
                         modifier = Modifier.fillMaxHeight(),
                     ) {
                         AppTab.entries.forEach { tab ->
-                            val selected = !showCollectionDetail && currentTab == tab
+                            val selected = !showCollectionDetail && !showArtistDetail && currentTab == tab
                             val icon = when (tab) {
                                 AppTab.HOME -> Icons.Rounded.Home
                                 AppTab.DISCOVER -> Icons.Rounded.Explore
                                 AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
-                                AppTab.QUEUE -> Icons.Rounded.QueueMusic
+                                AppTab.OFFLINE -> Icons.Rounded.DownloadForOffline
                             }
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
                                     showCollectionDetail = false
+                                    showArtistDetail = false
                                     currentTab = tab
-                                    if (tab == AppTab.QUEUE) viewModel.refreshCacheSizes()
+                                    if (tab == AppTab.OFFLINE) viewModel.refreshCacheSizes()
                                 },
                                 icon = { Icon(icon, tab.label) },
                                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -256,6 +283,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 Scaffold(
                     modifier = Modifier.weight(1f),
                     containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = if (settings.alwaysFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         if (!showSettings) {
@@ -284,22 +312,24 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                 if (!useRail) {
                                     NavigationBar(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        windowInsets = if (settings.alwaysFullscreen) WindowInsets(0, 0, 0, 0) else NavigationBarDefaults.windowInsets,
                                         tonalElevation = 0.dp,
                                     ) {
                                         AppTab.entries.forEach { tab ->
-                                            val selected = !showCollectionDetail && currentTab == tab
+                                            val selected = !showCollectionDetail && !showArtistDetail && currentTab == tab
                                             val icon = when (tab) {
                                                 AppTab.HOME -> Icons.Rounded.Home
                                                 AppTab.DISCOVER -> Icons.Rounded.Explore
                                                 AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
-                                                AppTab.QUEUE -> Icons.Rounded.QueueMusic
+                                                AppTab.OFFLINE -> Icons.Rounded.DownloadForOffline
                                             }
                                             NavigationBarItem(
                                                 selected = selected,
                                                 onClick = {
                                                     showCollectionDetail = false
+                                                    showArtistDetail = false
                                                     currentTab = tab
-                                                    if (tab == AppTab.QUEUE) viewModel.refreshCacheSizes()
+                                                    if (tab == AppTab.OFFLINE) viewModel.refreshCacheSizes()
                                                 },
                                                 icon = { Icon(icon, tab.label) },
                                                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -356,9 +386,9 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onToggleMiniPrevNext = viewModel::setShowMiniPrevNext,
                                     onToggleSwipeDismissMini = viewModel::setSwipeDismissMini,
                                     onToggleDisableSwipeTrack = viewModel::setDisableSwipeTrack,
-                                    onToggleSanitizeLinks = viewModel::setSanitizeLinks,
                                     onToggleSmartDownloads = viewModel::setSmartDownloads,
                                     onToggleForcePortrait = viewModel::setForcePortrait,
+                                    onToggleAlwaysFullscreen = viewModel::setAlwaysFullscreen,
                                     onToggleKeepScreenLyrics = viewModel::setKeepScreenLyrics,
                                     onSelectStartTab = viewModel::setStartTab,
                                     onSelectPlaylistTapAction = viewModel::setPlaylistTapAction,
@@ -379,6 +409,25 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onDownloadAll = viewModel::downloadCollectionAll,
                                     onDownloadItem = viewModel::downloadItem,
                                     onToggleSubscribe = viewModel::toggleSubscribe,
+                                )
+                            }
+
+                            showArtistDetail -> {
+                                ArtistDetailScreen(
+                                    detail = activeArtist,
+                                    isLoading = isArtistLoading,
+                                    activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying,
+                                    onBack = { showArtistDetail = false },
+                                    onPlaySong = viewModel::playItem,
+                                    onShufflePlay = { songs ->
+                                        val shuffled = songs.shuffled()
+                                        if (shuffled.isNotEmpty()) viewModel.playItem(shuffled.first(), shuffled)
+                                    },
+                                    onOpenCollection = openCol,
+                                    onOpenArtist = { summary -> openArtist(summary.name, summary.id) },
+                                    onOpenMenu = { menuItem = it },
+                                    onDownloadItem = viewModel::downloadItem,
                                 )
                             }
 
@@ -408,6 +457,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
                                     onOpenAddUrl = { showAddUrlDialog = true },
                                     onPlayItem = viewModel::playItem,
+                                    onOpenArtist = { artist -> openArtist(artist.name, artist.id) },
                                     onOpenCollection = openCol,
                                     onToggleSubscribe = viewModel::toggleSubscribe,
                                     onOpenMenu = { menuItem = it },
@@ -433,11 +483,9 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onDownloadItem = viewModel::downloadItem,
                                 )
 
-                                AppTab.QUEUE -> QueueDownloadsScreen(
-                                    queue = playback.queue,
-                                    currentIndex = playback.currentIndex,
+                                AppTab.OFFLINE -> QueueDownloadsScreen(
+                                    activeItemId = playback.currentItem?.id,
                                     isPlaying = playback.isPlaying,
-                                    autoplayEnabled = settings.autoplayEnabled,
                                     downloads = downloadRecords,
                                     downloadedItems = downloadedItems,
                                     history = history,
@@ -447,10 +495,8 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     downloadCacheBytes = downloadCacheBytes,
                                     onSearchClick = { currentTab = AppTab.DISCOVER },
                                     onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                    onToggleAutoplay = viewModel::setAutoplay,
-                                    onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) },
-                                    onMoveQueueItem = viewModel.player::moveQueueItem,
-                                    onRemoveQueueItem = viewModel.player::removeFromQueue,
+                                    onPlayItem = viewModel::playItem,
+                                    onOpenMenu = { menuItem = it },
                                     onPauseDownload = viewModel.downloads::pauseDownload,
                                     onResumeDownload = viewModel.downloads::resumeDownload,
                                     onRemoveDownload = viewModel.downloads::removeDownload,
@@ -469,6 +515,8 @@ fun OneCastApp(viewModel: OneCastViewModel) {
             ) {
                 NowPlayingSheet(
                     state = playback,
+                    skipSilence = settings.skipSilence,
+                    alwaysFullscreen = settings.alwaysFullscreen,
                     onDismiss = { showNowPlaying = false },
                     onTogglePlay = { viewModel.player.togglePlayPause() },
                     onSkipNext = { viewModel.player.skipNext() },
@@ -479,18 +527,14 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     onCycleRepeat = { viewModel.player.cycleRepeatMode() },
                     onToggleLike = viewModel::toggleLike,
                     onTogglePin = viewModel::togglePin,
+                    onToggleSkipSilence = viewModel::setSkipSilence,
                     onToggleRecordRadio = { viewModel.player.toggleRadioRecording() },
-                    onSetLoopA = { viewModel.player.setLoopA() },
-                    onSetLoopB = { viewModel.player.setLoopB() },
-                    onClearAbLoop = { viewModel.player.clearAbLoop() },
-                    onOpenQueue = {
-                        showNowPlaying = false
-                        currentTab = AppTab.QUEUE
-                    },
+                    onOpenQueue = { showQueueSheet = true },
                     onOpenLyricsNotes = { showLyricsNotes = true },
                     onOpenSleepTimer = { showSleepSheet = true },
                     onOpenEffects = { showEffectsSheet = true },
                     onOpenBookmark = { showBookmarkDialog = true },
+                    onOpenArtist = openArtist,
                     onOpenMenu = { menuItem = it },
                 )
             }
@@ -513,6 +557,19 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     onDismiss = { showLyricsNotes = false },
                 )
             }
+        }
+
+        if (showQueueSheet) {
+            QueueBottomSheet(
+                queue = playback.queue,
+                currentIndex = playback.currentIndex,
+                autoplayEnabled = settings.autoplayEnabled,
+                onToggleAutoplay = viewModel::setAutoplay,
+                onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) },
+                onMoveQueueItem = viewModel.player::moveQueueItem,
+                onRemoveQueueItem = viewModel.player::removeFromQueue,
+                onDismiss = { showQueueSheet = false },
+            )
         }
 
         if (showAddUrlDialog) {
@@ -564,6 +621,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 currentSpeed = playback.speed,
                 currentPitch = playback.pitch,
                 onSpeedAndPitchChange = { sp, pi -> viewModel.player.setSpeedAndPitch(sp, pi) },
+                onToggleSkipSilence = viewModel::setSkipSilence,
                 onToggleEq = viewModel::setEqEnabled,
                 onSelectPreset = viewModel::setEqPreset,
                 onBandChange = viewModel::setEqBand,
@@ -587,6 +645,11 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 onTogglePin = { viewModel.togglePin(activeMenu) },
                 onDownload = { viewModel.downloadItem(activeMenu) },
                 onAddToPlaylist = { pid -> viewModel.addToPlaylist(pid, activeMenu) },
+                onOpenArtist = if (!activeMenu.isLive && activeMenu.artistOrAuthor.isNotBlank()) {
+                    { openArtist(activeMenu.artistOrAuthor, activeMenu.artistId) }
+                } else {
+                    null
+                },
                 onShare = { shareItem(activeMenu) },
                 onDismiss = { menuItem = null },
             )

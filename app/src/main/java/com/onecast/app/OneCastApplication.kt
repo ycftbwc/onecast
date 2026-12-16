@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 
 class AppContainer(application: Application) {
     val httpClient = NetworkModule.createOkHttpClient(application.cacheDir)
+    val streamingHttpClient = NetworkModule.createStreamingOkHttpClient()
     val settingsRepository = SettingsRepository(application)
     val database = OneCastDatabase.create(application)
 
@@ -47,11 +48,11 @@ class AppContainer(application: Application) {
     val sponsorBlockClient = SponsorBlockClient(httpClient)
     val rydClient = ReturnYouTubeDislikeClient(httpClient)
     val listenBrainzScrobbler = ListenBrainzScrobbler(httpClient)
-    val radioRecorder = RadioRecorder(application, httpClient)
+    val radioRecorder = RadioRecorder(application, streamingHttpClient)
 
     val dataSourceFactory = SmartRoutingDataSourceFactory(
         context = application,
-        httpClient = httpClient,
+        streamingHttpClient = streamingHttpClient,
         cacheManager = cacheManager,
         innerTubeClient = innerTubeClient,
         settingsRepository = settingsRepository,
@@ -100,6 +101,8 @@ class AppContainer(application: Application) {
             sleepTimerController = sleepTimerController,
             effectsController = effectsController,
             radioRecorder = radioRecorder,
+            cacheManager = cacheManager,
+            dataSourceFactory = dataSourceFactory,
         )
     }
 }

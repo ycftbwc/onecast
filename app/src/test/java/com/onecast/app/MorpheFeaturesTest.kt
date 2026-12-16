@@ -1,11 +1,13 @@
 package com.onecast.app
 
+import com.onecast.app.core.cache.CacheCompleteness
 import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.data.source.music.ExternalMusicLinkResolver
+import com.onecast.app.data.source.music.InnerTubeParser
 import com.onecast.app.data.source.music.LinkSanitizer
+import com.onecast.app.data.source.music.LocalAudioMetadataFilter
 import com.onecast.app.data.source.music.SponsorBlockParser
 import com.onecast.app.data.source.podcast.RssPodcastParser
-import com.onecast.app.playback.AbLoopLogic
 import com.onecast.app.playback.AudioEffectsController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,13 +52,6 @@ class MorpheFeaturesTest {
     }
 
     @Test
-    fun `AbLoopLogic triggers only inside valid A-B bounds`() {
-        assertFalse(AbLoopLogic.shouldLoopBack(10_000L, null, 20_000L))
-        assertFalse(AbLoopLogic.shouldLoopBack(15_000L, 10_000L, 20_000L))
-        assertTrue(AbLoopLogic.shouldLoopBack(20_500L, 10_000L, 20_000L))
-    }
-
-    @Test
     fun `ExternalMusicLinkResolver identifies Spotify Apple TIDAL Deezer`() {
         assertTrue(ExternalMusicLinkResolver.isExternalMusicServiceUrl("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"))
         assertTrue(ExternalMusicLinkResolver.isExternalMusicServiceUrl("https://music.apple.com/us/album/green/12345"))
@@ -76,5 +71,157 @@ class MorpheFeaturesTest {
         assertNotNull(parsed)
         assertEquals("Safe Cast", parsed!!.show.title)
         assertEquals(1, parsed.episodes.size)
+    }
+
+    @Test
+    fun `LocalAudioMetadataFilter accepts tagged music and rejects recordings and unknown tags`() {
+        assertTrue(
+            LocalAudioMetadataFilter.isValidMetadata(
+                title = "Teardrop",
+                artist = "Massive Attack",
+                album = "Mezzanine",
+                path = "/storage/emulated/0/Music/Teardrop.flac",
+            ),
+        )
+        assertFalse(
+            LocalAudioMetadataFilter.isValidMetadata(
+                title = "Call@0091234",
+                artist = "<unknown>",
+                album = "Recordings",
+                path = "/storage/emulated/0/Recordings/Call/audio.m4a",
+            ),
+        )
+        assertFalse(
+            LocalAudioMetadataFilter.isValidMetadata(
+                title = "PTT-2026-WA0001",
+                artist = "WhatsApp Audio",
+                album = "",
+                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/msg.opus",
+            ),
+        )
+        assertFalse(
+            LocalAudioMetadataFilter.isValidMetadata(
+                title = "Track 01",
+                artist = "",
+                album = "Unknown Album",
+                path = "/storage/emulated/0/Download/Track01.mp3",
+            ),
+        )
+    }
+
+    @Test
+    fun `CacheCompleteness requires positive length and full byte count`() {
+        assertFalse(CacheCompleteness.isComplete(0L, 0L))
+        assertFalse(CacheCompleteness.isComplete(1024L, -1L))
+        assertFalse(CacheCompleteness.isComplete(999L, 1000L))
+        assertTrue(CacheCompleteness.isComplete(1000L, 1000L))
+        assertTrue(CacheCompleteness.isComplete(2048L, 1000L))
+    }
+
+    @Test
+    fun `InnerTubeParser extracts artists and artist detail shelves`() {
+        val searchJson = """
+        {
+          "contents": {
+            "tabbedSearchResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicCardShelfRenderer": {
+                          "title": {
+                            "runs": [{
+                              "text": "Boards of Canada",
+                              "navigationEndpoint": {"browseEndpoint": {"browseId": "UC12345artist"}}
+                            }]
+                          },
+                          "subtitle": {"runs": [{"text": "Artist · 1.2M listeners"}]},
+                          "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://img.example/boc.jpg"}]}}}
+                        }
+                      }, {
+                        "musicShelfRenderer": {
+                          "contents": [{
+                            "musicResponsiveListItemRenderer": {
+                              "playlistItemData": {"videoId": "vid001"},
+                              "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Roygbiv"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Boards of Canada", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC12345artist"}}}, {"text": " • 2:31"}]}}}
+                              ]
+                            }
+                          }]
+                        }
+                      }]
+                    }
+                  }
+                }
+              }]
+            }
+          }
+        }
+        """.trimIndent()
+
+        val searchRes = InnerTubeParser.parseSearchResponse(searchJson)
+        assertEquals(1, searchRes.artists.size)
+        assertEquals("UC12345artist", searchRes.artists[0].id)
+        assertEquals("Boards of Canada", searchRes.artists[0].name)
+        assertEquals(1, searchRes.tracks.size)
+        assertEquals("UC12345artist", searchRes.tracks[0].artistId)
+
+        val artistJson = """
+        {
+          "header": {
+            "musicImmersiveHeaderRenderer": {
+              "title": {"runs": [{"text": "Boards of Canada"}]},
+              "description": {"runs": [{"text": "Scottish electronic music duo."}]},
+              "subscriptionButton": {"subscribeButtonRenderer": {"subscriberCountText": {"runs": [{"text": "500K subscribers"}]}}}
+            }
+          },
+          "contents": {
+            "singleColumnBrowseResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicShelfRenderer": {
+                          "contents": [{
+                            "musicResponsiveListItemRenderer": {
+                              "playlistItemData": {"videoId": "vid001"},
+                              "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Roygbiv"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "2:31"}]}}}
+                              ]
+                            }
+                          }]
+                        }
+                      }, {
+                        "musicCarouselShelfRenderer": {
+                          "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Albums"}]}}},
+                          "contents": [{
+                            "musicTwoRowItemRenderer": {
+                              "title": {"runs": [{"text": "Geogaddi"}]},
+                              "subtitle": {"runs": [{"text": "Album • 2002"}]},
+                              "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_geo"}}
+                            }
+                          }]
+                        }
+                      }]
+                    }
+                  }
+                }
+              }]
+            }
+          }
+        }
+        """.trimIndent()
+
+        val artistDetail = InnerTubeParser.parseArtistDetailResponse(artistJson, "UC12345artist")
+        assertEquals("Boards of Canada", artistDetail.name)
+        assertEquals("Scottish electronic music duo.", artistDetail.description)
+        assertEquals("500K subscribers", artistDetail.subtitle)
+        assertEquals(1, artistDetail.topSongs.size)
+        assertEquals(1, artistDetail.albums.size)
+        assertEquals("Geogaddi", artistDetail.albums[0].title)
     }
 }

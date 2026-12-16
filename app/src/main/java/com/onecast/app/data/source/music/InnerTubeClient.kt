@@ -1,8 +1,10 @@
 package com.onecast.app.data.source.music
 
+import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.util.DiagnosticLog
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
@@ -157,6 +159,45 @@ class InnerTubeClient(private val httpClient: OkHttpClient) {
         val json = postJson("$MUSIC_API_BASE/browse?prettyPrint=false", WEB_REMIX, body, visitor)
             ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
         InnerTubeParser.parseBrowseDetailResponse(json, "ytcol_$cleanId")
+    }
+
+    suspend fun getArtistDetail(artistId: String, artistName: String): ArtistDetail = withContext(Dispatchers.IO) {
+        var resolvedBrowseId = artistId.takeIf { it.startsWith("UC") }
+        var fallbackSearchResult: MusicBrowseResult? = null
+        if (resolvedBrowseId == null && artistName.isNotBlank()) {
+            val res = searchMusic(artistName)
+            fallbackSearchResult = res
+            resolvedBrowseId = res.artists.firstOrNull { it.name.equals(artistName, ignoreCase = true) }?.id
+                ?: res.artists.firstOrNull()?.id
+                ?: res.tracks.firstOrNull { it.artistId.startsWith("UC") }?.artistId
+        }
+        if (!resolvedBrowseId.isNullOrBlank()) {
+            val visitor = getOrFetchVisitorData()
+            val body = buildJsonObject {
+                putContext(WEB_REMIX, visitor)
+                put("browseId", resolvedBrowseId)
+            }.toString()
+            val json = postJson("$MUSIC_API_BASE/browse?prettyPrint=false", WEB_REMIX, body, visitor)
+            if (json != null) {
+                val parsed = InnerTubeParser.parseArtistDetailResponse(json, resolvedBrowseId, artistName)
+                if (parsed.topSongs.isNotEmpty() || parsed.albums.isNotEmpty() || parsed.singles.isNotEmpty()) {
+                    return@withContext parsed
+                }
+            }
+        }
+        val searchRes = fallbackSearchResult ?: if (artistName.isNotBlank()) {
+            searchMusic(artistName)
+        } else {
+            MusicBrowseResult(emptyList(), emptyList())
+        }
+        ArtistDetail(
+            id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
+            name = artistName.ifBlank { "Artist" },
+            subtitle = if (searchRes.tracks.isNotEmpty()) "${searchRes.tracks.size} tracks found" else "",
+            artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(),
+            topSongs = searchRes.tracks.toImmutableList(),
+            albums = searchRes.collections.toImmutableList(),
+        )
     }
 
     suspend fun getRadioQueue(videoId: String): List<AudioItem> = withContext(Dispatchers.IO) {

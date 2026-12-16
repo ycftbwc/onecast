@@ -5,11 +5,18 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioSettings
 import java.io.File
+
+object CacheCompleteness {
+    fun isComplete(cachedBytes: Long, contentLength: Long): Boolean =
+        contentLength > 0L && cachedBytes >= contentLength
+}
 
 @OptIn(UnstableApi::class)
 class MediaCacheManager(
@@ -38,10 +45,32 @@ class MediaCacheManager(
     fun getStreamingCacheUsedBytes(): Long = runCatching { streamingCache.cacheSpace }.getOrDefault(0L)
     fun getDownloadCacheUsedBytes(): Long = runCatching { downloadCache.cacheSpace }.getOrDefault(0L)
 
+    fun isFullyCached(cacheKey: String): Boolean {
+        if (cacheKey.isBlank()) return false
+        return isCompleteInCache(downloadCache, cacheKey) || isCompleteInCache(streamingCache, cacheKey)
+    }
+
+    private fun isCompleteInCache(cache: SimpleCache, cacheKey: String): Boolean = runCatching {
+        val len = ContentMetadata.getContentLength(cache.getContentMetadata(cacheKey))
+        if (len <= 0L) return@runCatching false
+        val cached = cache.getCachedBytes(cacheKey, 0L, len)
+        CacheCompleteness.isComplete(cached, len)
+    }.getOrDefault(false)
+
     fun clearStreamingCache() {
         runCatching {
             streamingCache.keys.toList().forEach { key ->
                 streamingCache.removeResource(key)
+            }
+        }
+    }
+
+    companion object {
+        fun cacheKeyFor(item: AudioItem): String {
+            return if (item.streamUrl.startsWith("onecast://yt/")) {
+                "yt_${item.streamUrl.removePrefix("onecast://yt/").substringBefore("?")}"
+            } else {
+                item.streamUrl
             }
         }
     }

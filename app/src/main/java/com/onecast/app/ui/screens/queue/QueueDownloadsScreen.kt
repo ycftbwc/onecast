@@ -2,7 +2,6 @@ package com.onecast.app.ui.screens.queue
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,15 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Pause
@@ -32,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,14 +55,12 @@ import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
 import kotlinx.collections.immutable.persistentListOf
 
-private val QUEUE_TABS = persistentListOf("Up Next", "Downloads", "History")
+private val OFFLINE_TABS = persistentListOf("Offline & Cache", "History")
 
 @Composable
 fun QueueDownloadsScreen(
-    queue: List<AudioItem>,
-    currentIndex: Int,
+    activeItemId: String?,
     isPlaying: Boolean,
-    autoplayEnabled: Boolean,
     downloads: List<DownloadRecord>,
     downloadedItems: List<AudioItem>,
     history: List<HistoryEntry>,
@@ -79,10 +70,8 @@ fun QueueDownloadsScreen(
     downloadCacheBytes: Long,
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onToggleAutoplay: (Boolean) -> Unit,
-    onPlayQueueItem: (AudioItem) -> Unit,
-    onMoveQueueItem: (Int, Int) -> Unit,
-    onRemoveQueueItem: (Int) -> Unit,
+    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit,
     onPauseDownload: (String) -> Unit,
     onResumeDownload: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
@@ -98,7 +87,7 @@ fun QueueDownloadsScreen(
     ) {
         item(key = "topbar") {
             OneCastTopBar(
-                title = "Queue",
+                title = "Offline",
                 onSearchClick = onSearchClick,
                 onSettingsClick = onSettingsClick,
             )
@@ -106,7 +95,7 @@ fun QueueDownloadsScreen(
 
         item(key = "tabs") {
             FilterChipStrip(
-                options = QUEUE_TABS,
+                options = OFFLINE_TABS,
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
             )
@@ -115,81 +104,6 @@ fun QueueDownloadsScreen(
 
         when (selectedTab) {
             0 -> {
-                item(key = "queue_header") {
-                    val totalDur = queue.sumOf { it.durationMs }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${queue.size} items · ${formatDuration(totalDur)}",
-                            style = MonoTabularStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("Autoplay", style = MaterialTheme.typography.labelSmall)
-                        Spacer(Modifier.width(8.dp))
-                        Switch(checked = autoplayEnabled, onCheckedChange = onToggleAutoplay)
-                    }
-                }
-                if (queue.isEmpty()) {
-                    item(key = "empty_queue") {
-                        Text(
-                            "Queue is empty. Play any track, podcast, station, or chapter to populate Up Next.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                } else {
-                    itemsIndexed(queue, key = { idx, it -> "${idx}_${it.id}" }) { index, item ->
-                        val isCurrent = index == currentIndex
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 60.dp)
-                                .clickable { onPlayQueueItem(item) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(46.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    item.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (isCurrent) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    item.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
-                            }
-                            if (index > 0) {
-                                IconButton(onClick = { onMoveQueueItem(index, index - 1) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Rounded.ArrowUpward, "Move up", modifier = Modifier.size(18.dp))
-                                }
-                            }
-                            if (index < queue.lastIndex) {
-                                IconButton(onClick = { onMoveQueueItem(index, index + 1) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Rounded.ArrowDownward, "Move down", modifier = Modifier.size(18.dp))
-                                }
-                            }
-                            IconButton(onClick = { onRemoveQueueItem(index) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Rounded.Close, "Remove", modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-            }
-
-            1 -> {
                 item(key = "cache_summary") {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -215,6 +129,12 @@ fun QueueDownloadsScreen(
                                     color = CrimsonPrimary,
                                 )
                             }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "100% cached tracks and episodes are automatically available offline.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -253,14 +173,24 @@ fun QueueDownloadsScreen(
                         AudioItemRow(
                             item = item,
                             isPlayingNow = isPlaying,
-                            isActiveItem = false,
-                            onClick = { onPlayQueueItem(item) },
+                            isActiveItem = item.id == activeItemId,
+                            onClick = { onPlayItem(item, downloadedItems) },
+                            onMenuClick = { onOpenMenu(item) },
+                        )
+                    }
+                } else if (downloads.isEmpty()) {
+                    item(key = "empty_offline") {
+                        Text(
+                            "Downloaded and 100% cached audio will appear here for offline playback.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
                 }
             }
 
-            2 -> {
+            1 -> {
                 item(key = "stats_cards") {
                     Row(
                         modifier = Modifier
@@ -284,7 +214,7 @@ fun QueueDownloadsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ArtworkImage(h.artworkUrl, h.mediaType, h.title, modifier = Modifier.size(44.dp))
-                        Spacer(Modifier.width(12.dp))
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(h.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -315,7 +245,7 @@ private fun DownloadRecordRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ArtworkImage(record.artworkUrl, record.mediaType, record.title, modifier = Modifier.size(44.dp))
-            Spacer(Modifier.width(12.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(record.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val statusText = when (record.state) {

@@ -27,6 +27,18 @@ interface AudioItemDao {
     @Query("SELECT * FROM audio_items WHERE mediaType = :mediaType ORDER BY updatedAtMs DESC")
     fun observeByType(mediaType: String): Flow<List<AudioItemEntity>>
 
+    @Query("SELECT * FROM audio_items WHERE mediaType = 'RADIO' AND isLiked = 1 ORDER BY updatedAtMs DESC")
+    fun observeSavedStations(): Flow<List<AudioItemEntity>>
+
+    @Query("SELECT * FROM audio_items WHERE isLive = 0 AND isDownloaded = 0")
+    suspend fun getNotDownloadedNonLive(): List<AudioItemEntity>
+
+    @Query("UPDATE audio_items SET isDownloaded = 0, localFilePath = NULL, updatedAtMs = :now WHERE localFilePath LIKE 'cache://%'")
+    suspend fun clearStreamCachedDownloads(now: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM audio_items WHERE LOWER(artistOrAuthor) = LOWER(:artistName) ORDER BY updatedAtMs DESC LIMIT 40")
+    suspend fun getByArtistName(artistName: String): List<AudioItemEntity>
+
     @Query("SELECT * FROM audio_items WHERE collectionId = :collectionId ORDER BY chapterIndex ASC, publishedAtMs DESC, title ASC")
     fun observeByCollection(collectionId: String): Flow<List<AudioItemEntity>>
 

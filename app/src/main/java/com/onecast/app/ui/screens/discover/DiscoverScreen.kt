@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.onecast.app.core.model.ArtistSummary
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.SearchResults
@@ -53,6 +54,7 @@ import com.onecast.app.ui.components.ArtworkImage
 import com.onecast.app.ui.components.AudioItemRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.screens.detail.ArtistChipCard
 import com.onecast.app.ui.screens.home.CollectionSquareCard
 import com.onecast.app.ui.theme.CrimsonPrimary
 import kotlinx.collections.immutable.persistentListOf
@@ -72,6 +74,7 @@ fun DiscoverScreen(
     onSettingsClick: () -> Unit,
     onOpenAddUrl: () -> Unit,
     onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenArtist: (ArtistSummary) -> Unit,
     onOpenCollection: (CollectionItem) -> Unit,
     onToggleSubscribe: (CollectionItem) -> Unit,
     onOpenMenu: (AudioItem) -> Unit,
@@ -164,6 +167,21 @@ fun DiscoverScreen(
                 }
             }
 
+            if (searchTab in listOf(0, 1) && searchResults.artists.isNotEmpty()) {
+                item(key = "sr_artist_h") { SectionTitle("Artists") }
+                item(key = "sr_artist_row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(searchResults.artists, key = { "sar_${it.id}" }) { artist ->
+                            ArtistChipCard(artist = artist, onClick = { onOpenArtist(artist) })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
             if (searchTab in listOf(0, 1) && searchResults.music.isNotEmpty()) {
                 item(key = "sr_music_h") { SectionTitle("Music Tracks") }
                 items(searchResults.music, key = { "sm_${it.id}" }) { track ->
@@ -200,7 +218,7 @@ fun DiscoverScreen(
                         item = station,
                         isPlayingNow = isPlaying,
                         isActiveItem = station.id == activeItemId,
-                        onClick = { onPlayItem(station, searchResults.radio) },
+                        onClick = { onPlayItem(station, listOf(station)) },
                         onMenuClick = { onOpenMenu(station) },
                     )
                 }
@@ -302,7 +320,7 @@ fun DiscoverScreen(
                         item = station,
                         isPlayingNow = isPlaying,
                         isActiveItem = station.id == activeItemId,
-                        onClick = { onPlayItem(station, directoryState.radioStations) },
+                        onClick = { onPlayItem(station, listOf(station)) },
                         onMenuClick = { onOpenMenu(station) },
                     )
                 }

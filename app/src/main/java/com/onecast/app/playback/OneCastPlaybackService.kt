@@ -17,8 +17,10 @@ import androidx.media3.common.Metadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyHeaders
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.session.LibraryResult
@@ -29,6 +31,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.onecast.app.MainActivity
 import com.onecast.app.OneCastApplication
+import com.onecast.app.core.cache.MediaCacheManager
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.widget.OneCastWidgetProvider
@@ -58,8 +61,16 @@ class OneCastPlaybackService : MediaLibraryService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 60_000, 2_500, 5_000)
+            .build()
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(container.dataSourceFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(container.dataSourceFactory))
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -295,6 +306,8 @@ class OneCastPlaybackService : MediaLibraryService() {
                 )
             if (isLive) {
                 builder.setCustomCacheKey(SmartRoutingDataSourceFactory.LIVE_NOCACHE_KEY)
+            } else {
+                builder.setCustomCacheKey(MediaCacheManager.cacheKeyFor(this))
             }
             if (streamUrl.contains(".m3u8", ignoreCase = true)) {
                 builder.setMimeType(MimeTypes.APPLICATION_M3U8)

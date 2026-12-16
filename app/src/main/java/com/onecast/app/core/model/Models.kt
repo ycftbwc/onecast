@@ -37,7 +37,7 @@ enum class StartTabOption(val label: String) {
     HOME("Home"),
     DISCOVER("Directory"),
     LIBRARY("Library"),
-    QUEUE("Queue"),
+    OFFLINE("Offline"),
 }
 
 @Serializable
@@ -65,6 +65,7 @@ data class AudioItem(
     val title: String,
     val subtitle: String,
     val artistOrAuthor: String = "",
+    val artistId: String = "",
     val collectionId: String = "",
     val collectionTitle: String = "",
     val artworkUrl: String = "",
@@ -115,6 +116,28 @@ data class CollectionDetail(
     val collection: CollectionItem,
     val items: ImmutableList<AudioItem> = persistentListOf(),
     val metadataChips: ImmutableList<String> = persistentListOf(),
+)
+
+@Immutable
+@Serializable
+data class ArtistSummary(
+    val id: String,
+    val name: String,
+    val subtitle: String = "",
+    val artworkUrl: String = "",
+)
+
+@Immutable
+data class ArtistDetail(
+    val id: String,
+    val name: String,
+    val subtitle: String = "",
+    val description: String = "",
+    val artworkUrl: String = "",
+    val topSongs: ImmutableList<AudioItem> = persistentListOf(),
+    val albums: ImmutableList<CollectionItem> = persistentListOf(),
+    val singles: ImmutableList<CollectionItem> = persistentListOf(),
+    val relatedArtists: ImmutableList<ArtistSummary> = persistentListOf(),
 )
 
 @Immutable
@@ -256,6 +279,7 @@ data class AudioSettings(
     val smartDownloadsEnabled: Boolean = false,
     val smartDownloadsLimit: Int = 25,
     val forcePortrait: Boolean = false,
+    val alwaysFullscreen: Boolean = false,
     val keepScreenOnLyrics: Boolean = true,
     val startTab: StartTabOption = StartTabOption.HOME,
     val playlistTapAction: PlaylistTapAction = PlaylistTapAction.PLAY_COLLECTION,
@@ -274,6 +298,7 @@ data class AudioSettings(
 data class SearchResults(
     val query: String = "",
     val music: ImmutableList<AudioItem> = persistentListOf(),
+    val artists: ImmutableList<ArtistSummary> = persistentListOf(),
     val musicCollections: ImmutableList<CollectionItem> = persistentListOf(),
     val radio: ImmutableList<AudioItem> = persistentListOf(),
     val podcasts: ImmutableList<CollectionItem> = persistentListOf(),

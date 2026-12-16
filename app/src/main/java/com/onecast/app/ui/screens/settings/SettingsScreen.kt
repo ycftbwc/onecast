@@ -85,9 +85,9 @@ fun SettingsScreen(
     onToggleMiniPrevNext: (Boolean) -> Unit,
     onToggleSwipeDismissMini: (Boolean) -> Unit,
     onToggleDisableSwipeTrack: (Boolean) -> Unit,
-    onToggleSanitizeLinks: (Boolean) -> Unit,
     onToggleSmartDownloads: (Boolean) -> Unit,
     onToggleForcePortrait: (Boolean) -> Unit,
+    onToggleAlwaysFullscreen: (Boolean) -> Unit,
     onToggleKeepScreenLyrics: (Boolean) -> Unit,
     onSelectStartTab: (StartTabOption) -> Unit,
     onSelectPlaylistTapAction: (PlaylistTapAction) -> Unit,
@@ -189,8 +189,8 @@ fun SettingsScreen(
                 Spacer(Modifier.height(18.dp))
             }
 
-            item(key = "sec_morphe") {
-                SectionLabel("YouTube Music & Morphe")
+            item(key = "sec_integrations") {
+                SectionLabel("Playback & integrations")
                 SettingsCard {
                     SettingSwitchRow(
                         title = "SponsorBlock Auto-Skip",
@@ -246,13 +246,6 @@ fun SettingsScreen(
                         subtitle = "Prevent accidental horizontal skips on mini-player",
                         checked = settings.disableSwipeToChangeTrack,
                         onCheckedChange = onToggleDisableSwipeTrack,
-                    )
-                    CardDivider()
-                    SettingSwitchRow(
-                        title = "Sanitize Shared Links",
-                        subtitle = "Strip tracking parameters (si, utm_*, feature) on share",
-                        checked = settings.sanitizeSharedLinks,
-                        onCheckedChange = onToggleSanitizeLinks,
                     )
                     CardDivider()
                     SettingRow(
@@ -368,6 +361,13 @@ fun SettingsScreen(
                         subtitle = "Lock app screen to portrait",
                         checked = settings.forcePortrait,
                         onCheckedChange = onToggleForcePortrait,
+                    )
+                    CardDivider()
+                    SettingSwitchRow(
+                        title = "Always Fullscreen",
+                        subtitle = "Hide system status and navigation bars to use full screen space",
+                        checked = settings.alwaysFullscreen,
+                        onCheckedChange = onToggleAlwaysFullscreen,
                     )
                     CardDivider()
                     SettingSwitchRow(

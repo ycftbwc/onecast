@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.onecast.app.OneCastApplication
 import com.onecast.app.core.model.AppThemeMode
+import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.model.AudioSettings
@@ -125,6 +126,12 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
 
     private val _isCollectionLoading = MutableStateFlow(false)
     val isCollectionLoading: StateFlow<Boolean> = _isCollectionLoading.asStateFlow()
+
+    private val _activeArtist = MutableStateFlow<ArtistDetail?>(null)
+    val activeArtist: StateFlow<ArtistDetail?> = _activeArtist.asStateFlow()
+
+    private val _isArtistLoading = MutableStateFlow(false)
+    val isArtistLoading: StateFlow<Boolean> = _isArtistLoading.asStateFlow()
 
     private val _lyrics = MutableStateFlow<LyricsResult?>(null)
     val lyrics: StateFlow<LyricsResult?> = _lyrics.asStateFlow()
@@ -257,6 +264,19 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun openArtist(artistName: String, artistId: String = "") {
+        viewModelScope.launch {
+            _isArtistLoading.value = true
+            _activeArtist.value = ArtistDetail(
+                id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
+                name = artistName.ifBlank { "Artist" },
+            )
+            val detail = repo.loadArtistDetail(artistName, artistId)
+            _activeArtist.value = detail
+            _isArtistLoading.value = false
+        }
+    }
+
     fun playItem(item: AudioItem, queue: List<AudioItem> = listOf(item)) {
         player.playItem(item, queue)
     }
@@ -275,6 +295,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     fun toggleLike(item: AudioItem) {
         viewModelScope.launch {
             val liked = repo.toggleLike(item)
+            player.updateItemFlags(item.id, isLiked = liked)
             _snackbarMessage.value = if (liked) "Saved to Liked" else "Removed from Liked"
         }
     }
@@ -282,6 +303,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     fun togglePin(item: AudioItem) {
         viewModelScope.launch {
             val pinned = repo.togglePin(item)
+            player.updateItemFlags(item.id, isPinned = pinned)
             _snackbarMessage.value = if (pinned) "Pinned to Home" else "Unpinned from Home"
         }
     }
@@ -369,14 +391,18 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     suspend fun exportOpml(): String = repo.exportOpmlString()
 
     fun refreshCacheSizes() {
-        _streamCacheUsedBytes.value = repo.cacheManager.getStreamingCacheUsedBytes()
-        _downloadCacheUsedBytes.value = repo.cacheManager.getDownloadCacheUsedBytes()
+        viewModelScope.launch {
+            repo.syncFullyCachedAsDownloads()
+            _streamCacheUsedBytes.value = repo.cacheManager.getStreamingCacheUsedBytes()
+            _downloadCacheUsedBytes.value = repo.cacheManager.getDownloadCacheUsedBytes()
+        }
     }
 
     fun clearStreamingCache() {
         viewModelScope.launch {
-            repo.cacheManager.clearStreamingCache()
-            refreshCacheSizes()
+            repo.clearStreamCacheAndUpdateFlags()
+            _streamCacheUsedBytes.value = repo.cacheManager.getStreamingCacheUsedBytes()
+            _downloadCacheUsedBytes.value = repo.cacheManager.getDownloadCacheUsedBytes()
             _snackbarMessage.value = "Cleared streaming cache"
         }
     }
@@ -393,8 +419,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         container.sleepTimerController.cancel()
     }
 
-    fun sanitizeShareUrl(rawUrl: String): String =
-        if (settings.value.sanitizeSharedLinks) LinkSanitizer.clean(rawUrl) else rawUrl
+    fun sanitizeShareUrl(rawUrl: String): String = LinkSanitizer.clean(rawUrl)
 
     fun getDiagnosticDump(): String = DiagnosticLog.dump()
 
@@ -427,9 +452,9 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     fun setDisableSwipeTrack(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableSwipeToChangeTrack(v) }
     fun setSponsorBlock(v: Boolean) = viewModelScope.launch { settingsRepo.setSponsorBlockEnabled(v) }
     fun setReturnDislike(v: Boolean) = viewModelScope.launch { settingsRepo.setReturnDislikeEnabled(v) }
-    fun setSanitizeLinks(v: Boolean) = viewModelScope.launch { settingsRepo.setSanitizeSharedLinks(v) }
     fun setSmartDownloads(v: Boolean) = viewModelScope.launch { settingsRepo.setSmartDownloadsEnabled(v) }
     fun setForcePortrait(v: Boolean) = viewModelScope.launch { settingsRepo.setForcePortrait(v) }
+    fun setAlwaysFullscreen(v: Boolean) = viewModelScope.launch { settingsRepo.setAlwaysFullscreen(v) }
     fun setKeepScreenLyrics(v: Boolean) = viewModelScope.launch { settingsRepo.setKeepScreenOnLyrics(v) }
     fun setStartTab(tab: StartTabOption) = viewModelScope.launch { settingsRepo.setStartTab(tab) }
     fun setPlaylistTapAction(action: PlaylistTapAction) = viewModelScope.launch { settingsRepo.setPlaylistTapAction(action) }

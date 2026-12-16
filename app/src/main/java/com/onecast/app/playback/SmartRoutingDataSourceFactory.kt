@@ -31,7 +31,7 @@ import java.io.IOException
 @OptIn(UnstableApi::class)
 class SmartRoutingDataSourceFactory(
     private val context: Context,
-    httpClient: OkHttpClient,
+    streamingHttpClient: OkHttpClient,
     cacheManager: MediaCacheManager,
     private val innerTubeClient: InnerTubeClient,
     settingsRepository: SettingsRepository,
@@ -46,14 +46,26 @@ class SmartRoutingDataSourceFactory(
     @Volatile
     private var latestSettings: AudioSettings = AudioSettings()
 
+    @Volatile
+    var isCurrentPlaybackLive: Boolean = false
+
     init {
         scope.launch {
             settingsRepository.settingsFlow.collect { latestSettings = it }
         }
     }
 
-    private val okHttpFactory = OkHttpDataSource.Factory(httpClient)
-        .setUserAgent(NetworkModule.USER_AGENT)
+    private val okHttpFactory = OkHttpDataSource.Factory(streamingHttpClient)
+        .setUserAgent(NetworkModule.STREAMING_USER_AGENT)
+
+    private val liveOkHttpFactory = OkHttpDataSource.Factory(streamingHttpClient)
+        .setUserAgent(NetworkModule.STREAMING_USER_AGENT)
+        .setDefaultRequestProperties(
+            mapOf(
+                "Icy-MetaData" to "1",
+                "Accept" to "*/*",
+            ),
+        )
 
     private val streamingCacheFactory: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(cacheManager.streamingCache)
@@ -89,8 +101,9 @@ class SmartRoutingDataSourceFactory(
 
     override fun createDataSource(): DataSource = RouterDataSource(
         cachedResolver = resolvingCachedFactory.createDataSource(),
-        liveDelegate = okHttpFactory.createDataSource(),
+        liveDelegate = liveOkHttpFactory.createDataSource(),
         localDelegate = localFactory.createDataSource(),
+        isLivePlayback = { isCurrentPlaybackLive },
     )
 
     private fun currentPreferredQuality(): AudioQuality {
@@ -126,6 +139,7 @@ class SmartRoutingDataSourceFactory(
         private val cachedResolver: DataSource,
         private val liveDelegate: DataSource,
         private val localDelegate: DataSource,
+        private val isLivePlayback: () -> Boolean,
     ) : DataSource {
         private var active: DataSource = cachedResolver
 
@@ -138,9 +152,12 @@ class SmartRoutingDataSourceFactory(
         override fun open(dataSpec: DataSpec): Long {
             val scheme = dataSpec.uri.scheme?.lowercase().orEmpty()
             val uriStr = dataSpec.uri.toString()
+            val isLiveSegment = dataSpec.key == LIVE_NOCACHE_KEY ||
+                (isLivePlayback() && !uriStr.startsWith("onecast://yt/")) ||
+                uriStr.contains(".m3u8", ignoreCase = true)
             active = when {
                 scheme == "content" || scheme == "file" -> localDelegate
-                dataSpec.key == LIVE_NOCACHE_KEY -> liveDelegate
+                isLiveSegment -> liveDelegate
                 else -> cachedResolver
             }
             DiagnosticLog.log("DataSource", "Open [${active.javaClass.simpleName}] ${uriStr.take(80)}")

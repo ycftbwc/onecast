@@ -62,6 +62,7 @@ class SettingsRepository(private val context: Context) {
         val SMART_DL = booleanPreferencesKey("smart_dl")
         val SMART_DL_LIMIT = intPreferencesKey("smart_dl_limit")
         val FORCE_PORTRAIT = booleanPreferencesKey("force_portrait")
+        val ALWAYS_FULLSCREEN = booleanPreferencesKey("always_fullscreen")
         val KEEP_SCREEN_LYRICS = booleanPreferencesKey("keep_screen_lyrics")
         val START_TAB = stringPreferencesKey("start_tab")
         val PLAYLIST_TAP = stringPreferencesKey("playlist_tap")
@@ -119,13 +120,15 @@ class SettingsRepository(private val context: Context) {
             disableSwipeToChangeTrack = prefs[Keys.DISABLE_SWIPE_TRACK] ?: false,
             sponsorBlockEnabled = prefs[Keys.SPONSOR_BLOCK] ?: true,
             returnDislikeEnabled = prefs[Keys.RETURN_DISLIKE] ?: true,
-            sanitizeSharedLinks = prefs[Keys.SANITIZE_LINKS] ?: true,
+            sanitizeSharedLinks = true,
             smartDownloadsEnabled = prefs[Keys.SMART_DL] ?: false,
             smartDownloadsLimit = prefs[Keys.SMART_DL_LIMIT] ?: 25,
             forcePortrait = prefs[Keys.FORCE_PORTRAIT] ?: false,
+            alwaysFullscreen = prefs[Keys.ALWAYS_FULLSCREEN] ?: false,
             keepScreenOnLyrics = prefs[Keys.KEEP_SCREEN_LYRICS] ?: true,
-            startTab = prefs[Keys.START_TAB]?.let { runCatching { StartTabOption.valueOf(it) }.getOrNull() }
-                ?: StartTabOption.HOME,
+            startTab = prefs[Keys.START_TAB]?.let { raw ->
+                if (raw == "QUEUE") StartTabOption.OFFLINE else runCatching { StartTabOption.valueOf(raw) }.getOrNull()
+            } ?: StartTabOption.HOME,
             playlistTapAction = prefs[Keys.PLAYLIST_TAP]?.let { runCatching { PlaylistTapAction.valueOf(it) }.getOrNull() }
                 ?: PlaylistTapAction.PLAY_COLLECTION,
             listenBrainzToken = prefs[Keys.LB_TOKEN] ?: "",
@@ -173,6 +176,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSanitizeSharedLinks(v: Boolean) = edit { it[Keys.SANITIZE_LINKS] = v }
     suspend fun setSmartDownloadsEnabled(v: Boolean) = edit { it[Keys.SMART_DL] = v }
     suspend fun setForcePortrait(v: Boolean) = edit { it[Keys.FORCE_PORTRAIT] = v }
+    suspend fun setAlwaysFullscreen(v: Boolean) = edit { it[Keys.ALWAYS_FULLSCREEN] = v }
     suspend fun setKeepScreenOnLyrics(v: Boolean) = edit { it[Keys.KEEP_SCREEN_LYRICS] = v }
     suspend fun setStartTab(tab: StartTabOption) = edit { it[Keys.START_TAB] = tab.name }
     suspend fun setPlaylistTapAction(action: PlaylistTapAction) = edit { it[Keys.PLAYLIST_TAP] = action.name }

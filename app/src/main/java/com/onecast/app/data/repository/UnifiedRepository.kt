@@ -11,6 +11,7 @@ import com.onecast.app.core.database.PlaylistItemEntity
 import com.onecast.app.core.database.QueueItemEntity
 import com.onecast.app.core.database.toEntity
 import com.onecast.app.core.database.toModel
+import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.Bookmark
 import com.onecast.app.core.model.Chapter
@@ -112,7 +113,7 @@ class UnifiedRepository(
 
     val likedItemsFlow: Flow<List<AudioItem>> = audioDao.observeLiked().map { list -> list.map { it.toModel() } }
     val pinnedItemsFlow: Flow<List<AudioItem>> = audioDao.observePinned().map { list -> list.map { it.toModel() } }
-    val savedStationsFlow: Flow<List<AudioItem>> = audioDao.observeByType(MediaType.RADIO.name).map { list -> list.map { it.toModel() } }
+    val savedStationsFlow: Flow<List<AudioItem>> = audioDao.observeSavedStations().map { list -> list.map { it.toModel() } }
     val downloadedItemsFlow: Flow<List<AudioItem>> = audioDao.observeDownloaded().map { list -> list.map { it.toModel() } }
     val recordingsFlow: Flow<List<AudioItem>> = audioDao.observeByType(MediaType.RECORDING.name).map { list -> list.map { it.toModel() } }
     val localAudioFlow: Flow<List<AudioItem>> = audioDao.observeLocalAudio().map { list -> list.map { it.toModel() } }
@@ -141,6 +142,7 @@ class UnifiedRepository(
         val existing = audioDao.getById(item.id)
         val merged = if (existing != null) {
             item.copy(
+                artistId = item.artistId.ifBlank { existing.artistId },
                 isLiked = item.isLiked || existing.isLiked,
                 isPinned = item.isPinned || existing.isPinned,
                 isDownloaded = item.isDownloaded || existing.isDownloaded,
@@ -221,11 +223,38 @@ class UnifiedRepository(
 
     suspend fun saveQueue(items: List<AudioItem>, currentIndex: Int) = withContext(Dispatchers.IO) {
         if (items.isNotEmpty()) {
-            audioDao.upsertAll(items.map { it.toEntity() })
+            items.forEach { saveAudioItem(it) }
         }
         queueDao.replaceQueue(
             items.mapIndexed { idx, it -> QueueItemEntity(itemId = it.id, sortOrder = idx, isCurrent = idx == currentIndex) },
         )
+    }
+
+    suspend fun markCachedAsDownloaded(item: AudioItem) = withContext(Dispatchers.IO) {
+        if (item.isLive) return@withContext
+        val path = item.localFilePath?.takeIf { it.isNotBlank() } ?: "cache://${item.id}"
+        saveAudioItem(item.copy(isDownloaded = true, localFilePath = path))
+        audioDao.setDownloaded(item.id, true, path)
+    }
+
+    suspend fun syncFullyCachedAsDownloads(): Int = withContext(Dispatchers.IO) {
+        val pending = audioDao.getNotDownloadedNonLive()
+        var marked = 0
+        for (entity in pending) {
+            val model = entity.toModel()
+            val key = MediaCacheManager.cacheKeyFor(model)
+            if (cacheManager.isFullyCached(key)) {
+                val path = entity.localFilePath?.takeIf { it.isNotBlank() } ?: "cache://${entity.id}"
+                audioDao.setDownloaded(entity.id, true, path)
+                marked++
+            }
+        }
+        marked
+    }
+
+    suspend fun clearStreamCacheAndUpdateFlags() = withContext(Dispatchers.IO) {
+        cacheManager.clearStreamingCache()
+        audioDao.clearStreamCachedDownloads()
     }
 
     suspend fun recordListening(item: AudioItem, listenedMs: Long) = withContext(Dispatchers.IO) {
@@ -348,6 +377,7 @@ class UnifiedRepository(
         SearchResults(
             query = q,
             music = musicRes?.tracks.orEmpty().toImmutableList(),
+            artists = musicRes?.artists.orEmpty().toImmutableList(),
             musicCollections = musicRes?.collections.orEmpty().toImmutableList(),
             radio = radioDef.await().toImmutableList(),
             podcasts = podDef.await().toImmutableList(),
@@ -355,6 +385,33 @@ class UnifiedRepository(
             local = localDef.await().toImmutableList(),
             isLoading = false,
         )
+    }
+
+    suspend fun loadArtistDetail(artistName: String, artistId: String = ""): ArtistDetail = withContext(Dispatchers.IO) {
+        val remote = runCatching { innerTube.getArtistDetail(artistId, artistName) }.getOrNull()
+        val localMatches = if (artistName.isNotBlank()) {
+            audioDao.getByArtistName(artistName).map { it.toModel() }
+        } else {
+            emptyList()
+        }
+        if (remote != null) {
+            val mergedSongs = (remote.topSongs + localMatches)
+                .distinctBy { it.id }
+                .toImmutableList()
+            val art = remote.artworkUrl.ifBlank { localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty() }
+            remote.copy(
+                artworkUrl = art,
+                topSongs = mergedSongs,
+            )
+        } else {
+            ArtistDetail(
+                id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
+                name = artistName.ifBlank { "Artist" },
+                subtitle = if (localMatches.isNotEmpty()) "${localMatches.size} tracks in library" else "",
+                artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(),
+                topSongs = localMatches.toImmutableList(),
+            )
+        }
     }
 
     // Pure on-demand open directory queries (triggered only when user explicitly taps a directory tag/genre)

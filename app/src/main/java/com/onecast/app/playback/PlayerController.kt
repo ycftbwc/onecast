@@ -15,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
+import com.onecast.app.core.cache.MediaCacheManager
 import com.onecast.app.core.datastore.SettingsRepository
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.MediaType
@@ -37,13 +38,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-object AbLoopLogic {
-    fun shouldLoopBack(positionMs: Long, loopAMs: Long?, loopBMs: Long?): Boolean {
-        if (loopAMs == null || loopBMs == null || loopBMs <= loopAMs) return false
-        return positionMs >= loopBMs
-    }
-}
-
 @Immutable
 data class PlaybackUiState(
     val currentItem: AudioItem? = null,
@@ -63,8 +57,6 @@ data class PlaybackUiState(
     val sleepEndOfTrack: Boolean = false,
     val isRecordingRadio: Boolean = false,
     val recordingElapsedMs: Long = 0L,
-    val loopAMs: Long? = null,
-    val loopBMs: Long? = null,
     val sponsorSegments: ImmutableList<SponsorSegment> = persistentListOf(),
     val voteCounts: TrackVoteCounts? = null,
     val errorMessage: String? = null,
@@ -78,11 +70,16 @@ class PlayerController(
     val sleepTimerController: SleepTimerController,
     val effectsController: AudioEffectsController,
     private val radioRecorder: com.onecast.app.data.source.radio.RadioRecorder,
+    private val cacheManager: MediaCacheManager,
+    private val dataSourceFactory: SmartRoutingDataSourceFactory,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
     private var progressJob: Job? = null
+    private var radioReconnectJob: Job? = null
+    private var radioStableJob: Job? = null
+    private var radioReconnectAttempts: Int = 0
     private var retriedTrackId: String? = null
     private var scrobbledTrackId: String? = null
 
@@ -126,6 +123,16 @@ class PlayerController(
                     isBuffering = playbackState == Player.STATE_BUFFERING,
                     durationMs = mc.duration.coerceAtLeast(0L),
                 )
+                val cur = _state.value.currentItem
+                if (playbackState == Player.STATE_READY && cur?.isLive == true) {
+                    radioStableJob?.cancel()
+                    radioStableJob = scope.launch {
+                        delay(10_000L)
+                        radioReconnectAttempts = 0
+                    }
+                } else if (playbackState == Player.STATE_ENDED && cur?.isLive == true && mc.playWhenReady) {
+                    scheduleLiveRadioReconnect(cur)
+                }
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -139,6 +146,12 @@ class PlayerController(
             override fun onPlayerError(error: PlaybackException) {
                 val cur = _state.value.currentItem
                 DiagnosticLog.log("Player", "Error on ${cur?.id}: ${error.errorCodeName} - ${error.message}")
+                if (cur != null && cur.isLive) {
+                    if (radioReconnectAttempts < 5) {
+                        scheduleLiveRadioReconnect(cur)
+                        return
+                    }
+                }
                 if (cur != null && cur.id.startsWith("yt_") && retriedTrackId != cur.id) {
                     retriedTrackId = cur.id
                     repository.innerTube.invalidateStream(cur.id)
@@ -151,6 +164,35 @@ class PlayerController(
                 }
             }
         })
+    }
+
+    private fun scheduleLiveRadioReconnect(item: AudioItem) {
+        if (radioReconnectAttempts >= 5) {
+            _state.value = _state.value.copy(
+                isBuffering = false,
+                errorMessage = "Radio stream disconnected after multiple attempts",
+            )
+            return
+        }
+        radioStableJob?.cancel()
+        radioReconnectJob?.cancel()
+        radioReconnectAttempts++
+        val attempt = radioReconnectAttempts
+        val delayMs = (1500L * attempt).coerceAtMost(6000L)
+        DiagnosticLog.log("Radio", "Stream interrupted on ${item.title}; reconnecting (#$attempt in ${delayMs}ms)")
+        _state.value = _state.value.copy(isBuffering = true)
+        radioReconnectJob = scope.launch {
+            delay(delayMs)
+            val current = _state.value.currentItem
+            if (current?.id == item.id) {
+                withController { mc ->
+                    dataSourceFactory.isCurrentPlaybackLive = true
+                    mc.setMediaItem(current.toMediaItem())
+                    mc.prepare()
+                    mc.play()
+                }
+            }
+        }
     }
 
     private fun observeSleepAndRecording() {
@@ -188,54 +230,86 @@ class PlayerController(
     }
 
     fun playItem(item: AudioItem, queue: List<AudioItem> = listOf(item)) {
-        val normalizedQueue = if (queue.any { it.id == item.id }) queue else listOf(item) + queue
-        normalizedQueue.forEach { itemRegistry[it.id] = it }
-        val startIndex = normalizedQueue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+        radioReconnectJob?.cancel()
+        radioStableJob?.cancel()
+        radioReconnectAttempts = 0
         scrobbledTrackId = null
 
         scope.launch {
             val settings = settingsRepository.settingsFlow.first()
             val savedItem = repository.getItemById(item.id)
-            val resumeMs = if (item.isResumeSupported) {
-                val raw = maxOf(item.positionMs, savedItem?.positionMs ?: 0L)
-                (raw - settings.autoRewindOnResumeSeconds * 1000L).coerceAtLeast(0L)
-            } else 0L
+            var effectiveItem = if (savedItem != null) {
+                item.copy(
+                    artistId = item.artistId.ifBlank { savedItem.artistId },
+                    isLiked = item.isLiked || savedItem.isLiked,
+                    isPinned = item.isPinned || savedItem.isPinned,
+                    isDownloaded = item.isDownloaded || savedItem.isDownloaded,
+                    localFilePath = item.localFilePath ?: savedItem.localFilePath,
+                )
+            } else {
+                item
+            }
 
-            val targetSpeed = when (item.mediaType) {
+            if (effectiveItem.isLive) {
+                val lowerUrl = effectiveItem.streamUrl.lowercase()
+                if (lowerUrl.endsWith(".m3u") || lowerUrl.endsWith(".pls") || lowerUrl.endsWith(".asx") || lowerUrl.endsWith(".xspf")) {
+                    val resolved = repository.radioClient.resolvePlaylistUrl(effectiveItem.streamUrl, effectiveItem.title)
+                    if (resolved != null && resolved.streamUrl.isNotBlank()) {
+                        effectiveItem = effectiveItem.copy(streamUrl = resolved.streamUrl)
+                    }
+                }
+            }
+
+            val rawQueue = if (queue.any { it.id == effectiveItem.id }) {
+                queue.map { if (it.id == effectiveItem.id) effectiveItem else it }
+            } else {
+                listOf(effectiveItem) + queue
+            }
+            rawQueue.forEach { itemRegistry[it.id] = it }
+            val startIndex = rawQueue.indexOfFirst { it.id == effectiveItem.id }.coerceAtLeast(0)
+
+            val resumeMs = if (effectiveItem.isResumeSupported) {
+                val raw = maxOf(effectiveItem.positionMs, savedItem?.positionMs ?: 0L)
+                (raw - settings.autoRewindOnResumeSeconds * 1000L).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+
+            val targetSpeed = when (effectiveItem.mediaType) {
                 MediaType.PODCAST -> settings.defaultPodcastSpeed
                 MediaType.AUDIOBOOK -> settings.defaultAudiobookSpeed
                 MediaType.RADIO -> 1.0f
                 else -> settings.defaultMusicSpeed
             }
-            val targetPitch = if (item.mediaType == MediaType.RADIO) 1.0f else settings.playbackPitch
+            val targetPitch = if (effectiveItem.mediaType == MediaType.RADIO) 1.0f else settings.playbackPitch
+
+            dataSourceFactory.isCurrentPlaybackLive = effectiveItem.isLive
 
             _state.value = _state.value.copy(
-                currentItem = item,
-                queue = normalizedQueue.toImmutableList(),
+                currentItem = effectiveItem,
+                queue = rawQueue.toImmutableList(),
                 currentIndex = startIndex,
                 icyTitle = "",
-                icyBitrateKbps = item.bitrateKbps,
+                icyBitrateKbps = effectiveItem.bitrateKbps,
                 speed = targetSpeed,
                 pitch = targetPitch,
-                loopAMs = null,
-                loopBMs = null,
                 sponsorSegments = persistentListOf(),
                 voteCounts = null,
                 errorMessage = null,
             )
 
-            loadTrackEnhancements(item)
-            repository.saveQueue(normalizedQueue, startIndex)
-            repository.recordListening(item, item.durationMs.coerceAtMost(120_000L))
-            if (item.mediaType == MediaType.RADIO) {
-                val uuid = item.id.removePrefix("radio_")
+            loadTrackEnhancements(effectiveItem)
+            repository.saveQueue(rawQueue, startIndex)
+            repository.recordListening(effectiveItem, effectiveItem.durationMs.coerceAtMost(120_000L))
+            if (effectiveItem.mediaType == MediaType.RADIO) {
+                val uuid = effectiveItem.id.removePrefix("radio_")
                 if (uuid.length > 10) {
                     launch(Dispatchers.IO) { repository.radioClient.notifyStationClick(uuid) }
                 }
             }
 
             withController { mc ->
-                val mediaItems = normalizedQueue.map { it.toMediaItem() }
+                val mediaItems = rawQueue.map { it.toMediaItem() }
                 if (settings.rememberRepeatMode) mc.repeatMode = settings.savedRepeatMode
                 if (settings.rememberShuffleState) mc.shuffleModeEnabled = settings.savedShuffleEnabled
                 mc.volume = 1f
@@ -245,6 +319,28 @@ class PlayerController(
                 mc.play()
             }
         }
+    }
+
+    fun updateItemFlags(
+        itemId: String,
+        isLiked: Boolean? = null,
+        isPinned: Boolean? = null,
+        isDownloaded: Boolean? = null,
+    ) {
+        fun AudioItem.applyFlags(): AudioItem = copy(
+            isLiked = isLiked ?: this.isLiked,
+            isPinned = isPinned ?: this.isPinned,
+            isDownloaded = isDownloaded ?: this.isDownloaded,
+        )
+
+        itemRegistry[itemId]?.let { itemRegistry[itemId] = it.applyFlags() }
+        val updatedQueue = _state.value.queue.map {
+            if (it.id == itemId) it.applyFlags() else it
+        }.toImmutableList()
+        val updatedCurrent = _state.value.currentItem?.let {
+            if (it.id == itemId) it.applyFlags() else it
+        }
+        _state.value = _state.value.copy(currentItem = updatedCurrent, queue = updatedQueue)
     }
 
     private fun loadTrackEnhancements(item: AudioItem) {
@@ -267,6 +363,9 @@ class PlayerController(
     }
 
     fun dismissMiniPlayer() {
+        radioReconnectJob?.cancel()
+        radioStableJob?.cancel()
+        dataSourceFactory.isCurrentPlaybackLive = false
         withController { mc ->
             mc.stop()
             mc.clearMediaItems()
@@ -275,21 +374,6 @@ class PlayerController(
         stopProgressTicker()
         _state.value = PlaybackUiState()
         scope.launch { repository.saveQueue(emptyList(), -1) }
-    }
-
-    fun setLoopA(ms: Long = _state.value.positionMs) {
-        _state.value = _state.value.copy(loopAMs = ms.coerceAtLeast(0L), loopBMs = null)
-    }
-
-    fun setLoopB(ms: Long = _state.value.positionMs) {
-        val a = _state.value.loopAMs ?: 0L
-        if (ms > a + 500L) {
-            _state.value = _state.value.copy(loopBMs = ms)
-        }
-    }
-
-    fun clearAbLoop() {
-        _state.value = _state.value.copy(loopAMs = null, loopBMs = null)
     }
 
     fun addToQueueNext(item: AudioItem) {
@@ -337,6 +421,7 @@ class PlayerController(
 
     fun togglePlayPause() = withController { mc ->
         if (mc.isPlaying) {
+            radioReconnectJob?.cancel()
             mc.pause()
         } else {
             if (mc.mediaItemCount == 0 && _state.value.currentItem != null) {
@@ -418,7 +503,10 @@ class PlayerController(
         mc.volume = volume.coerceIn(0f, 1f)
     }
 
-    fun pausePlayback() = withController { mc -> mc.pause() }
+    fun pausePlayback() = withController { mc ->
+        radioReconnectJob?.cancel()
+        mc.pause()
+    }
 
     fun clearError() {
         _state.value = _state.value.copy(errorMessage = null)
@@ -429,17 +517,18 @@ class PlayerController(
         val item = itemRegistry[id] ?: return
         val idx = _state.value.queue.indexOfFirst { it.id == id }
         scrobbledTrackId = null
+        radioReconnectAttempts = 0
+        dataSourceFactory.isCurrentPlaybackLive = item.isLive
         _state.value = _state.value.copy(
             currentItem = item,
             currentIndex = idx,
             icyTitle = "",
             icyBitrateKbps = item.bitrateKbps,
-            loopAMs = null,
-            loopBMs = null,
             sponsorSegments = persistentListOf(),
             voteCounts = null,
         )
         loadTrackEnhancements(item)
+        checkAndSyncFullyCached(item)
     }
 
     internal fun updateIcyMetadata(title: String?, bitrateKbps: Int?) {
@@ -472,20 +561,30 @@ class PlayerController(
         }
     }
 
+    private fun checkAndSyncFullyCached(cur: AudioItem) {
+        if (cur.isLive || cur.isDownloaded) return
+        val key = MediaCacheManager.cacheKeyFor(cur)
+        scope.launch(Dispatchers.IO) {
+            if (cacheManager.isFullyCached(key)) {
+                repository.markCachedAsDownloaded(cur)
+                scope.launch(Dispatchers.Main.immediate) {
+                    updateItemFlags(cur.id, isDownloaded = true)
+                }
+            }
+        }
+    }
+
     private fun startProgressTicker() {
         progressJob?.cancel()
         progressJob = scope.launch {
+            var tickCount = 0
             while (true) {
+                tickCount++
                 val mc = controller
                 if (mc != null) {
                     val pos = mc.currentPosition.coerceAtLeast(0L)
                     val dur = mc.duration.coerceAtLeast(_state.value.currentItem?.durationMs ?: 0L)
                     _state.value = _state.value.copy(positionMs = pos, durationMs = dur)
-
-                    // A-B Loop check
-                    if (AbLoopLogic.shouldLoopBack(pos, _state.value.loopAMs, _state.value.loopBMs)) {
-                        mc.seekTo(_state.value.loopAMs!!)
-                    }
 
                     // SponsorBlock auto-skip
                     val segs = _state.value.sponsorSegments
@@ -496,9 +595,12 @@ class PlayerController(
                         }
                     }
 
-                    // Crossfade volume ramp & ListenBrainz scrobble
+                    // Crossfade volume ramp, 100%-cache check & ListenBrainz scrobble
                     val settings = settingsRepository.settingsFlow.first()
                     val cur = _state.value.currentItem
+                    if (cur != null && tickCount % 6 == 0) {
+                        checkAndSyncFullyCached(cur)
+                    }
                     if (cur != null && cur.mediaType == MediaType.MUSIC && settings.crossfadeSeconds > 0 && dur > 15_000L && mc.hasNextMediaItem()) {
                         val fadeMs = settings.crossfadeSeconds * 1000L
                         val remaining = dur - pos
@@ -551,6 +653,8 @@ class PlayerController(
             )
         if (isLive) {
             builder.setCustomCacheKey(SmartRoutingDataSourceFactory.LIVE_NOCACHE_KEY)
+        } else {
+            builder.setCustomCacheKey(MediaCacheManager.cacheKeyFor(this))
         }
         if (streamUrl.contains(".m3u8", ignoreCase = true)) {
             builder.setMimeType(MimeTypes.APPLICATION_M3U8)

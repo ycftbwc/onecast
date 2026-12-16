@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 
 object NetworkModule {
     const val USER_AGENT = "OneCast/1.0 (Android; https://github.com/ycftbwc/onecast)"
+    const val STREAMING_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) OneCast/1.0"
 
     val json: Json = Json {
         ignoreUnknownKeys = true
@@ -39,5 +40,17 @@ object NetworkModule {
             builder.cache(Cache(httpCacheDir, 64L * 1024L * 1024L))
         }
         return builder.build()
+    }
+
+    fun createStreamingOkHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
     }
 }
