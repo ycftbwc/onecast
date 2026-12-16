@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">onecast</string>
+    <string name="widget_description">Quick playback controls for Music, Radio, Podcasts &amp; Audiobooks</string>
+    <string name="notification_channel_playback">Audio Playback</string>
+    <string name="notification_channel_downloads">Offline Downloads</string>
+</resources>

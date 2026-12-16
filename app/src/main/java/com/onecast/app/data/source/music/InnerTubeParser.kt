@@ -1,0 +1,373 @@
+package com.onecast.app.data.source.music
+
+import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.AudioQuality
+import com.onecast.app.core.model.CollectionItem
+import com.onecast.app.core.model.MediaType
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+data class ResolvedStream(
+    val url: String,
+    val mimeType: String,
+    val bitrateKbps: Int,
+    val userAgent: String,
+    val loudnessDb: Float? = null,
+    val durationMs: Long = 0L,
+    val expiresAtMs: Long = System.currentTimeMillis() + 4L * 3600L * 1000L,
+)
+
+data class MusicBrowseResult(
+    val tracks: List<AudioItem>,
+    val collections: List<CollectionItem>,
+    val title: String = "",
+    val subtitle: String = "",
+    val artworkUrl: String = "",
+)
+
+object InnerTubeParser {
+    private val MEDIA_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = true }
+
+    fun parseDurationTextToMs(text: String?): Long {
+        if (text.isNullOrBlank()) return 0L
+        val parts = text.trim().split(":").mapNotNull { it.trim().toLongOrNull() }
+        return when (parts.size) {
+            2 -> (parts[0] * 60L + parts[1]) * 1000L
+            3 -> (parts[0] * 3600L + parts[1] * 60L + parts[2]) * 1000L
+            else -> 0L
+        }
+    }
+
+    fun selectBestAudioFormat(
+        playerJson: String,
+        quality: AudioQuality,
+        userAgent: String,
+    ): ResolvedStream? {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(playerJson).jsonObject }.getOrNull() ?: return null
+        val status = root["playabilityStatus"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
+        if (status != null && status != "OK" && status != "LIVE_STREAM_OFFLINE") {
+            return null
+        }
+        val streamingData = root["streamingData"]?.jsonObject ?: return null
+        val expiresSec = streamingData["expiresInSeconds"]?.jsonPrimitive?.longOrNull ?: 14400L
+        val loudnessDb = root["playerConfig"]?.jsonObject
+            ?.get("audioConfig")?.jsonObject
+            ?.get("loudnessDb")?.jsonPrimitive?.floatOrNull
+        val videoDurationMs = root["videoDetails"]?.jsonObject
+            ?.get("lengthSeconds")?.jsonPrimitive?.longOrNull?.times(1000L) ?: 0L
+
+        val adaptive = streamingData["adaptiveFormats"]?.jsonArray.orEmpty()
+        val formats = streamingData["formats"]?.jsonArray.orEmpty()
+        val candidates = (adaptive + formats).mapNotNull { el ->
+            val obj = el.jsonObject
+            val url = obj["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val mime = obj["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (!mime.startsWith("audio/")) return@mapNotNull null
+            val bitrate = obj["bitrate"]?.jsonPrimitive?.intOrNull ?: 128_000
+            val durMs = obj["approxDurationMs"]?.jsonPrimitive?.longOrNull ?: videoDurationMs
+            Triple(url, mime, bitrate to durMs)
+        }
+        if (candidates.isEmpty()) return null
+
+        val maxBitsPerSec = quality.maxBitrateKbps * 1000
+        val withinCap = candidates.filter { (_, _, pair) -> pair.first <= maxBitsPerSec + 16_000 }
+        val pool = if (withinCap.isNotEmpty()) withinCap else candidates
+
+        val chosen = pool.sortedWith(
+            compareByDescending<Triple<String, String, Pair<Int, Long>>> { it.third.first }
+                .thenByDescending { if (it.second.contains("webm", ignoreCase = true)) 1 else 0 },
+        ).first()
+
+        return ResolvedStream(
+            url = chosen.first,
+            mimeType = chosen.second.substringBefore(";").trim(),
+            bitrateKbps = (chosen.third.first / 1000).coerceAtLeast(32),
+            userAgent = userAgent,
+            loudnessDb = loudnessDb,
+            durationMs = chosen.third.second,
+            expiresAtMs = System.currentTimeMillis() + (expiresSec - 120L).coerceAtLeast(300L) * 1000L,
+        )
+    }
+
+    fun parseSearchResponse(rawJson: String): MusicBrowseResult {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(rawJson).jsonObject }.getOrNull()
+            ?: return MusicBrowseResult(emptyList(), emptyList())
+        val tracks = mutableListOf<AudioItem>()
+        val collections = mutableListOf<CollectionItem>()
+        val seenTrackIds = hashSetOf<String>()
+        val seenCollectionIds = hashSetOf<String>()
+
+        walkElements(root) { obj ->
+            obj["musicResponsiveListItemRenderer"]?.jsonObject?.let { item ->
+                parseResponsiveListItem(item)?.let { parsed ->
+                    when (parsed) {
+                        is ParsedItem.Track -> if (seenTrackIds.add(parsed.item.id)) tracks.add(parsed.item)
+                        is ParsedItem.Col -> if (seenCollectionIds.add(parsed.item.id)) collections.add(parsed.item)
+                    }
+                }
+            }
+            obj["musicTwoRowItemRenderer"]?.jsonObject?.let { card ->
+                parseTwoRowItem(card)?.let { parsed ->
+                    when (parsed) {
+                        is ParsedItem.Track -> if (seenTrackIds.add(parsed.item.id)) tracks.add(parsed.item)
+                        is ParsedItem.Col -> if (seenCollectionIds.add(parsed.item.id)) collections.add(parsed.item)
+                    }
+                }
+            }
+        }
+        return MusicBrowseResult(tracks = tracks, collections = collections)
+    }
+
+    fun parseBrowseDetailResponse(rawJson: String, collectionId: String): MusicBrowseResult {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(rawJson).jsonObject }.getOrNull()
+            ?: return MusicBrowseResult(emptyList(), emptyList())
+        val tracks = mutableListOf<AudioItem>()
+        val collections = mutableListOf<CollectionItem>()
+        val seen = hashSetOf<String>()
+
+        var headerTitle = ""
+        var headerSubtitle = ""
+        var headerArt = ""
+
+        walkElements(root) { obj ->
+            obj["musicResponsiveHeaderRenderer"]?.jsonObject?.let { h ->
+                headerTitle = extractRunsText(h["title"]).ifBlank { headerTitle }
+                headerSubtitle = extractRunsText(h["subtitle"]).ifBlank { headerSubtitle }
+                headerArt = extractBestThumb(h["thumbnail"]).ifBlank { headerArt }
+            }
+            obj["musicDetailHeaderRenderer"]?.jsonObject?.let { h ->
+                headerTitle = extractRunsText(h["title"]).ifBlank { headerTitle }
+                headerSubtitle = extractRunsText(h["subtitle"]).ifBlank { headerSubtitle }
+                headerArt = extractBestThumb(h["thumbnail"]).ifBlank { headerArt }
+            }
+            obj["musicResponsiveListItemRenderer"]?.jsonObject?.let { item ->
+                val parsed = parseResponsiveListItem(item, defaultCollectionId = collectionId, defaultCollectionTitle = headerTitle, fallbackArt = headerArt)
+                if (parsed is ParsedItem.Track && seen.add(parsed.item.id)) {
+                    tracks.add(parsed.item)
+                }
+            }
+            obj["musicTwoRowItemRenderer"]?.jsonObject?.let { card ->
+                val parsed = parseTwoRowItem(card)
+                if (parsed is ParsedItem.Col) collections.add(parsed.item)
+                if (parsed is ParsedItem.Track && seen.add(parsed.item.id)) tracks.add(parsed.item)
+            }
+        }
+        return MusicBrowseResult(
+            tracks = tracks,
+            collections = collections,
+            title = headerTitle,
+            subtitle = headerSubtitle,
+            artworkUrl = headerArt,
+        )
+    }
+
+    fun parseNextRadioResponse(rawJson: String): List<AudioItem> {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(rawJson).jsonObject }.getOrNull() ?: return emptyList()
+        val tracks = mutableListOf<AudioItem>()
+        val seen = hashSetOf<String>()
+        walkElements(root) { obj ->
+            obj["playlistPanelVideoRenderer"]?.jsonObject?.let { row ->
+                val videoId = row["videoId"]?.jsonPrimitive?.contentOrNull ?: return@let
+                if (!seen.add("yt_$videoId")) return@let
+                val title = extractRunsText(row["title"]).ifBlank { "Track $videoId" }
+                val byline = extractRunsText(row["longBylineText"]).ifBlank { extractRunsText(row["shortBylineText"]) }
+                val artist = byline.substringBefore("•").trim().ifBlank { "YouTube Music" }
+                val durText = extractRunsText(row["lengthText"])
+                val art = extractBestThumb(row["thumbnail"])
+                tracks.add(
+                    AudioItem(
+                        id = "yt_$videoId",
+                        mediaType = MediaType.MUSIC,
+                        title = title,
+                        subtitle = "$artist${if (durText.isNotBlank()) " · $durText" else ""}",
+                        artistOrAuthor = artist,
+                        artworkUrl = upscaleThumb(art),
+                        streamUrl = "onecast://yt/$videoId",
+                        durationMs = parseDurationTextToMs(durText),
+                        codec = "Opus",
+                    ),
+                )
+            }
+        }
+        return tracks
+    }
+
+    fun parseSearchSuggestions(rawJson: String): List<String> {
+        val root = runCatching { MEDIA_JSON.parseToJsonElement(rawJson).jsonObject }.getOrNull() ?: return emptyList()
+        val suggestions = mutableListOf<String>()
+        walkElements(root) { obj ->
+            obj["searchSuggestionRenderer"]?.jsonObject?.let { r ->
+                val text = extractRunsText(r["suggestion"]).trim()
+                if (text.isNotBlank()) suggestions.add(text)
+            }
+        }
+        return suggestions.distinct()
+    }
+
+    private sealed interface ParsedItem {
+        data class Track(val item: AudioItem) : ParsedItem
+        data class Col(val item: CollectionItem) : ParsedItem
+    }
+
+    private fun parseResponsiveListItem(
+        item: JsonObject,
+        defaultCollectionId: String = "",
+        defaultCollectionTitle: String = "",
+        fallbackArt: String = "",
+    ): ParsedItem? {
+        val videoId = item["playlistItemData"]?.jsonObject?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?: item["overlay"]?.jsonObject
+                ?.get("musicItemThumbnailOverlayRenderer")?.jsonObject
+                ?.get("content")?.jsonObject
+                ?.get("musicPlayButtonRenderer")?.jsonObject
+                ?.get("playNavigationEndpoint")?.jsonObject
+                ?.get("watchEndpoint")?.jsonObject
+                ?.get("videoId")?.jsonPrimitive?.contentOrNull
+
+        val browseId = item["navigationEndpoint"]?.jsonObject
+            ?.get("browseEndpoint")?.jsonObject
+            ?.get("browseId")?.jsonPrimitive?.contentOrNull
+
+        val flexCols = item["flexColumns"]?.jsonArray.orEmpty()
+        val title = flexCols.getOrNull(0)?.jsonObject
+            ?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
+            ?.get("text")?.let { extractRunsText(it) }
+            .orEmpty()
+        if (title.isBlank()) return null
+
+        val subLine = flexCols.getOrNull(1)?.jsonObject
+            ?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
+            ?.get("text")?.let { extractRunsText(it) }
+            .orEmpty()
+        val subParts = subLine.split("•").map { it.trim() }.filter { it.isNotBlank() }
+        val durationPart = subParts.lastOrNull { it.matches(Regex("\\d{1,2}:\\d{2}(:\\d{2})?")) }
+        val artist = subParts.firstOrNull {
+            !it.equals("Song", ignoreCase = true) &&
+                !it.equals("Video", ignoreCase = true) &&
+                !it.equals("Album", ignoreCase = true) &&
+                !it.equals("Single", ignoreCase = true) &&
+                !it.equals("EP", ignoreCase = true) &&
+                !it.equals("Playlist", ignoreCase = true) &&
+                it != durationPart
+        } ?: defaultCollectionTitle.ifBlank { "Unknown Artist" }
+
+        val art = upscaleThumb(extractBestThumb(item["thumbnail"]).ifBlank { fallbackArt })
+
+        if (!videoId.isNullOrBlank()) {
+            val durMs = parseDurationTextToMs(durationPart)
+            return ParsedItem.Track(
+                AudioItem(
+                    id = "yt_$videoId",
+                    mediaType = MediaType.MUSIC,
+                    title = title,
+                    subtitle = if (durationPart != null) "$artist · $durationPart" else artist,
+                    artistOrAuthor = artist,
+                    collectionId = defaultCollectionId,
+                    collectionTitle = defaultCollectionTitle,
+                    artworkUrl = art,
+                    streamUrl = "onecast://yt/$videoId",
+                    durationMs = durMs,
+                    codec = "Opus",
+                ),
+            )
+        }
+
+        if (!browseId.isNullOrBlank() && (browseId.startsWith("MPREb_") || browseId.startsWith("VL") || browseId.startsWith("OLAK"))) {
+            return ParsedItem.Col(
+                CollectionItem(
+                    id = "ytcol_$browseId",
+                    mediaType = MediaType.MUSIC,
+                    title = title,
+                    subtitle = subLine.ifBlank { artist },
+                    author = artist,
+                    artworkUrl = art,
+                    sourceUrl = browseId,
+                ),
+            )
+        }
+        return null
+    }
+
+    private fun parseTwoRowItem(card: JsonObject): ParsedItem? {
+        val title = extractRunsText(card["title"]).trim()
+        if (title.isBlank()) return null
+        val subtitle = extractRunsText(card["subtitle"]).trim()
+        val art = upscaleThumb(extractBestThumb(card["thumbnailRenderer"]))
+        val nav = card["navigationEndpoint"]?.jsonObject
+        val videoId = nav?.get("watchEndpoint")?.jsonObject?.get("videoId")?.jsonPrimitive?.contentOrNull
+        val browseId = nav?.get("browseEndpoint")?.jsonObject?.get("browseId")?.jsonPrimitive?.contentOrNull
+
+        if (!videoId.isNullOrBlank()) {
+            val artist = subtitle.substringBefore("•").trim().ifBlank { "Music" }
+            return ParsedItem.Track(
+                AudioItem(
+                    id = "yt_$videoId",
+                    mediaType = MediaType.MUSIC,
+                    title = title,
+                    subtitle = subtitle.ifBlank { artist },
+                    artistOrAuthor = artist,
+                    artworkUrl = art,
+                    streamUrl = "onecast://yt/$videoId",
+                    codec = "Opus",
+                ),
+            )
+        }
+        if (!browseId.isNullOrBlank()) {
+            return ParsedItem.Col(
+                CollectionItem(
+                    id = "ytcol_$browseId",
+                    mediaType = MediaType.MUSIC,
+                    title = title,
+                    subtitle = subtitle.ifBlank { "Playlist / Album" },
+                    author = subtitle.substringAfter("•", subtitle).trim(),
+                    artworkUrl = art,
+                    sourceUrl = browseId,
+                ),
+            )
+        }
+        return null
+    }
+
+    private fun walkElements(el: JsonElement, onObject: (JsonObject) -> Unit) {
+        when (el) {
+            is JsonObject -> {
+                onObject(el)
+                el.values.forEach { walkElements(it, onObject) }
+            }
+            is JsonArray -> el.forEach { walkElements(it, onObject) }
+            is JsonPrimitive -> Unit
+        }
+    }
+
+    private fun extractRunsText(el: JsonElement?): String {
+        val obj = el as? JsonObject ?: return ""
+        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        val runs = obj["runs"] as? JsonArray ?: return ""
+        return runs.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }.joinToString("")
+    }
+
+    private fun extractBestThumb(el: JsonElement?): String {
+        val obj = el as? JsonObject ?: return ""
+        val thumbs = obj["musicThumbnailRenderer"]?.jsonObject
+            ?.get("thumbnail")?.jsonObject
+            ?.get("thumbnails") as? JsonArray
+            ?: obj["thumbnails"] as? JsonArray
+            ?: return ""
+        return thumbs.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull.orEmpty()
+    }
+
+    fun upscaleThumb(url: String): String {
+        if (url.isBlank()) return ""
+        return url.replace(Regex("=w\\d+-h\\d+[^&?]*"), "=w544-h544-l90-rj")
+            .replace(Regex("=s\\d+[^&?]*"), "=s544-c")
+    }
+}

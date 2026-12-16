@@ -1,0 +1,7 @@
+<resources>
+    <color name="obsidian_ground">#0F0F12</color>
+    <color name="crimson_accent">#E1002D</color>
+    <color name="surface_low">#18181D</color>
+    <color name="on_surface">#F5F5F7</color>
+    <color name="on_surface_muted">#A8A8B3</color>
+</resources>
