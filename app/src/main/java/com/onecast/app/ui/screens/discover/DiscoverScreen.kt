@@ -57,9 +57,8 @@ import com.onecast.app.ui.components.OneCastTopBar
 import com.onecast.app.ui.screens.detail.ArtistChipCard
 import com.onecast.app.ui.screens.home.CollectionSquareCard
 import com.onecast.app.ui.theme.CrimsonPrimary
-import kotlinx.collections.immutable.persistentListOf
 
-private val SEARCH_TABS = persistentListOf("All", "Music", "Radio", "Podcasts", "Books", "Local")
+private val SEARCH_TABS = listOf("All", "Music", "Radio", "Podcasts", "Books", "Local")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

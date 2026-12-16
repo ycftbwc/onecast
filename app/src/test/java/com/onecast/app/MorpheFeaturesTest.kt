@@ -4,6 +4,7 @@ import com.onecast.app.core.cache.CacheCompleteness
 import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.data.source.music.ExternalMusicLinkResolver
+import com.onecast.app.data.source.music.InnerTubeClient
 import com.onecast.app.data.source.music.InnerTubeParser
 import com.onecast.app.data.source.music.LinkSanitizer
 import com.onecast.app.data.source.music.LocalAudioMetadataFilter
@@ -462,5 +463,30 @@ class MorpheFeaturesTest {
         assertEquals(2, plRes.tracks.size)
         assertEquals("Daft Punk, Pharrell Williams", plRes.tracks[0].artistOrAuthor)
         assertFalse(plRes.tracks[1].artistOrAuthor == "CuratorAlex")
+    }
+
+    @Test
+    fun `InnerTube extracts contentLength, falls back to muxed itag 18, and orders verified clients`() {
+        val iosProducerJson = """
+        {
+          "playabilityStatus": {"status": "OK"},
+          "videoDetails": {"lengthSeconds": "195", "author": "Artist"},
+          "streamingData": {
+            "expiresInSeconds": "21540",
+            "formats": [
+              {"itag": 18, "url": "https://cdn.example/itag18.mp4", "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "bitrate": 96000, "contentLength": "3200000"}
+            ]
+          }
+        }
+        """.trimIndent()
+        val muxedCandidates = InnerTubeParser.selectAudioFormatCandidates(iosProducerJson, AudioQuality.LOSSLESS_HIGH, "IOS_PRODUCER_UA")
+        assertEquals(1, muxedCandidates.size)
+        assertEquals("https://cdn.example/itag18.mp4", muxedCandidates[0].url)
+        assertEquals(3_200_000L, muxedCandidates[0].contentLengthBytes)
+
+        val clients = InnerTubeClient.STREAM_FALLBACK_CLIENTS.map { it.profileId }
+        assertEquals("VISIONOS_0_1", clients.first())
+        assertTrue("ANDROID_KIDS" in clients)
+        assertTrue("IOS_PRODUCER" in clients)
     }
 }

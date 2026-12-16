@@ -23,9 +23,6 @@ import com.onecast.app.core.model.SponsorSegment
 import com.onecast.app.core.util.DiagnosticLog
 import com.onecast.app.data.repository.UnifiedRepository
 import com.onecast.app.data.source.music.SponsorBlockParser
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +37,7 @@ import kotlinx.coroutines.launch
 @Immutable
 data class PlaybackUiState(
     val currentItem: AudioItem? = null,
-    val queue: ImmutableList<AudioItem> = persistentListOf(),
+    val queue: List<AudioItem> = emptyList(),
     val currentIndex: Int = -1,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
@@ -56,7 +53,7 @@ data class PlaybackUiState(
     val sleepEndOfTrack: Boolean = false,
     val isRecordingRadio: Boolean = false,
     val recordingElapsedMs: Long = 0L,
-    val sponsorSegments: ImmutableList<SponsorSegment> = persistentListOf(),
+    val sponsorSegments: List<SponsorSegment> = emptyList(),
     val likeCountText: String = "",
     val errorMessage: String? = null,
 )
@@ -129,7 +126,7 @@ class PlayerController(
         val updatedCur = if (cur?.id == itemId) cur.withPatched() else cur
         val updatedQueue = _state.value.queue.map {
             if (it.id == itemId) it.withPatched() else it
-        }.toImmutableList()
+        }
         if (updatedCur != cur || updatedQueue != _state.value.queue) {
             _state.value = _state.value.copy(currentItem = updatedCur, queue = updatedQueue)
         }
@@ -280,7 +277,7 @@ class PlayerController(
             if (saved.isNotEmpty()) {
                 saved.forEach { itemRegistry[it.id] = it }
                 _state.value = _state.value.copy(
-                    queue = saved.toImmutableList(),
+                    queue = saved,
                     currentItem = _state.value.currentItem ?: saved.first(),
                     currentIndex = if (_state.value.currentIndex >= 0) _state.value.currentIndex else 0,
                 )
@@ -348,13 +345,13 @@ class PlayerController(
 
             _state.value = _state.value.copy(
                 currentItem = effectiveItem,
-                queue = rawQueue.toImmutableList(),
+                queue = rawQueue,
                 currentIndex = startIndex,
                 icyTitle = "",
                 icyBitrateKbps = effectiveItem.bitrateKbps,
                 speed = targetSpeed,
                 pitch = targetPitch,
-                sponsorSegments = persistentListOf(),
+                sponsorSegments = emptyList(),
                 likeCountText = "",
                 errorMessage = null,
             )
@@ -397,7 +394,7 @@ class PlayerController(
         itemRegistry[itemId]?.let { itemRegistry[itemId] = it.applyFlags() }
         val updatedQueue = _state.value.queue.map {
             if (it.id == itemId) it.applyFlags() else it
-        }.toImmutableList()
+        }
         val updatedCurrent = _state.value.currentItem?.let {
             if (it.id == itemId) it.applyFlags() else it
         }
@@ -411,7 +408,7 @@ class PlayerController(
             if (settings.sponsorBlockEnabled) {
                 val segs = repository.sponsorBlock.getSegments(item.id)
                 if (_state.value.currentItem?.id == item.id) {
-                    _state.value = _state.value.copy(sponsorSegments = segs.toImmutableList())
+                    _state.value = _state.value.copy(sponsorSegments = segs)
                 }
             }
             val likes = repository.innerTube.fetchLikeCountText(item.id)
@@ -440,7 +437,7 @@ class PlayerController(
         val current = _state.value.queue.toMutableList()
         val insertIdx = (_state.value.currentIndex + 1).coerceIn(0, current.size)
         current.add(insertIdx, item)
-        _state.value = _state.value.copy(queue = current.toImmutableList())
+        _state.value = _state.value.copy(queue = current)
         withController { mc -> mc.addMediaItem(insertIdx, item.toMediaItem()) }
         scope.launch { repository.saveQueue(current, _state.value.currentIndex) }
     }
@@ -449,7 +446,7 @@ class PlayerController(
         itemRegistry[item.id] = item
         val current = _state.value.queue.toMutableList()
         current.add(item)
-        _state.value = _state.value.copy(queue = current.toImmutableList())
+        _state.value = _state.value.copy(queue = current)
         withController { mc -> mc.addMediaItem(item.toMediaItem()) }
         scope.launch { repository.saveQueue(current, _state.value.currentIndex) }
     }
@@ -463,7 +460,7 @@ class PlayerController(
             index < _state.value.currentIndex -> _state.value.currentIndex - 1
             else -> _state.value.currentIndex.coerceAtMost(current.lastIndex)
         }
-        _state.value = _state.value.copy(queue = current.toImmutableList(), currentIndex = newIdx)
+        _state.value = _state.value.copy(queue = current, currentIndex = newIdx)
         withController { mc -> if (index < mc.mediaItemCount) mc.removeMediaItem(index) }
         scope.launch { repository.saveQueue(current, newIdx) }
     }
@@ -473,7 +470,7 @@ class PlayerController(
         if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
         val moved = current.removeAt(fromIndex)
         current.add(toIndex, moved)
-        _state.value = _state.value.copy(queue = current.toImmutableList())
+        _state.value = _state.value.copy(queue = current)
         withController { mc -> mc.moveMediaItem(fromIndex, toIndex) }
         scope.launch { repository.saveQueue(current, _state.value.currentIndex) }
     }
@@ -583,7 +580,7 @@ class PlayerController(
             currentIndex = idx,
             icyTitle = "",
             icyBitrateKbps = item.bitrateKbps,
-            sponsorSegments = persistentListOf(),
+            sponsorSegments = emptyList(),
             likeCountText = "",
         )
         loadTrackEnhancements(item)
@@ -607,7 +604,7 @@ class PlayerController(
                 .filter { t -> _state.value.queue.none { it.id == t.id } }
             if (radioTracks.isNotEmpty()) {
                 radioTracks.forEach { itemRegistry[it.id] = it }
-                val updatedQueue = (_state.value.queue + radioTracks).toImmutableList()
+                val updatedQueue = _state.value.queue + radioTracks
                 _state.value = _state.value.copy(queue = updatedQueue)
                 withController { mc ->
                     mc.addMediaItems(radioTracks.map { it.toMediaItem() })

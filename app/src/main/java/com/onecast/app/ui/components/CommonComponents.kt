@@ -65,8 +65,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -74,8 +72,6 @@ import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
-import com.onecast.app.ui.theme.MonoTabularStyle
-import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.abs
 
 fun formatDuration(ms: Long): String {
@@ -230,7 +226,7 @@ fun OneCastTopBar(
 
 @Composable
 fun FilterChipStrip(
-    options: ImmutableList<String>,
+    options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,

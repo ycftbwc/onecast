@@ -3,15 +3,10 @@ package com.onecast.app.data.source.music
 import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
-import com.onecast.app.core.network.NetworkModule
 import com.onecast.app.core.util.DiagnosticLog
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class InnerTubeProfile(
+    val profileId: String,
     val clientName: String,
     val clientVersion: String,
     val clientId: String,
@@ -39,12 +35,21 @@ class InnerTubeClient(
     @Suppress("unused") private val httpClient: OkHttpClient,
     private val probeHttpClient: OkHttpClient = httpClient,
 ) {
+    private data class ClientHealth(
+        val consecutiveFailures: Int = 0,
+        val cooldownUntilMs: Long = 0L,
+    )
+
     private val streamCache = ConcurrentHashMap<String, ResolvedStream>()
     private val likeCountCache = ConcurrentHashMap<String, String>()
+    private val clientHealth = ConcurrentHashMap<String, ClientHealth>()
     private val apiClient = probeHttpClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.SECONDS)
+        .build()
+    private val rangeProbeClient = apiClient.newBuilder()
+        .callTimeout(8, TimeUnit.SECONDS)
         .build()
 
     @Volatile
@@ -60,39 +65,46 @@ class InnerTubeClient(
         private const val ORIGIN = "https://music.youtube.com"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         private val VISITOR_REGEX = Regex("\"(Cg[a-zA-Z0-9_%-]{10,})\"")
+        private val WATCH_VISITOR_REGEX = Regex("\"VISITOR_DATA\"\\s*:\\s*\"([^\"]+)\"")
+        private val CONTENT_RANGE_TOTAL_REGEX = Regex("bytes\\s+\\d+-\\d+/(\\d+)", RegexOption.IGNORE_CASE)
         private const val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
         private val SECURE_RANDOM = SecureRandom()
+        private const val COOLDOWN_THRESHOLD = 2
+        private const val COOLDOWN_MS = 5 * 60_000L
 
         val WEB_REMIX = InnerTubeProfile(
+            profileId = "WEB_REMIX",
             clientName = "WEB_REMIX",
-            clientVersion = "1.20250303.01.00",
+            clientVersion = "1.20260707.12.00",
             clientId = "67",
             userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
             isWebClient = true,
         )
 
         val WEB_DESKTOP = InnerTubeProfile(
+            profileId = "WEB_DESKTOP",
             clientName = "WEB",
-            clientVersion = "2.20250303.01.00",
+            clientVersion = "2.20260708.00.00",
             clientId = "1",
             userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
             isWebClient = true,
         )
 
-        // Direct YouTube InnerTube player clients only (zero third-party proxies).
+        // Direct YouTube InnerTube player clients only (zero third-party proxies), ranked per innertubex 2026 benchmarks.
         val STREAM_FALLBACK_CLIENTS = listOf(
             InnerTubeProfile(
-                clientName = "ANDROID_VR",
-                clientVersion = "1.65.10",
-                clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                osName = "Android",
-                osVersion = "12L",
-                deviceMake = "Oculus",
-                deviceModel = "Quest 3",
-                androidSdkVersion = "32",
+                profileId = "VISIONOS_0_1",
+                clientName = "VISIONOS",
+                clientVersion = "0.1",
+                clientId = "101",
+                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+                osName = "VISION_OS",
+                osVersion = "1.3",
+                deviceMake = "Apple",
+                deviceModel = "RealityDevice14,1",
             ),
             InnerTubeProfile(
+                profileId = "VISIONOS_1_02",
                 clientName = "VISIONOS",
                 clientVersion = "1.02",
                 clientId = "101",
@@ -103,14 +115,37 @@ class InnerTubeClient(
                 deviceModel = "RealityDevice17,1",
             ),
             InnerTubeProfile(
-                clientName = "IOS",
-                clientVersion = "20.10.4",
-                clientId = "5",
-                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+                profileId = "ANDROID_KIDS",
+                clientName = "ANDROID_KIDS",
+                clientVersion = "7.36.1",
+                clientId = "18",
+                userAgent = "com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip",
+                osName = "Android",
+                osVersion = "11",
+                androidSdkVersion = "30",
+            ),
+            InnerTubeProfile(
+                profileId = "IOS_PRODUCER",
+                clientName = "IOS_PRODUCER",
+                clientVersion = "0.10",
+                clientId = "92",
+                userAgent = "com.google.ios.youtubeproducer/0.10 (iPhone16,2; U; CPU iOS 18_6_2 like Mac OS X;)",
                 osName = "iPhone",
-                osVersion = "18.3.2.22D82",
+                osVersion = "18.6.2.22G100",
                 deviceMake = "Apple",
                 deviceModel = "iPhone16,2",
+            ),
+            InnerTubeProfile(
+                profileId = "ANDROID_VR_1_65_10",
+                clientName = "ANDROID_VR",
+                clientVersion = "1.65.10",
+                clientId = "28",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                osName = "Android",
+                osVersion = "12L",
+                deviceMake = "Oculus",
+                deviceModel = "Quest 3",
+                androidSdkVersion = "32",
             ),
         )
     }
@@ -135,6 +170,19 @@ class InnerTubeClient(
         streamCache.keys.filter { it.startsWith("${cleanId}_") }.forEach { streamCache.remove(it) }
     }
 
+    private fun fetchVisitorFromUrl(url: String, regex: Regex): String? = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", WEB_REMIX.userAgent)
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        apiClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            val txt = resp.body?.string() ?: return@use null
+            regex.find(txt)?.groupValues?.get(1)
+        }
+    }.getOrNull()
+
     private fun getOrFetchVisitorData(forceRefresh: Boolean = false): String? {
         val now = System.currentTimeMillis()
         val existing = cachedVisitorData
@@ -142,30 +190,8 @@ class InnerTubeClient(
             return existing
         }
 
-        val iosProfile = STREAM_FALLBACK_CLIENTS.first { it.clientName == "IOS" }
-        val visitorReqBody = buildJsonObject {
-            putContext(iosProfile, null)
-        }.toString()
-        val minted = postJson("$PLAYER_API_BASE/visitor_id?prettyPrint=false", iosProfile, visitorReqBody, null)
-            ?.let { raw ->
-                runCatching {
-                    NetworkModule.json.parseToJsonElement(raw).jsonObject["responseContext"]?.jsonObject
-                        ?.get("visitorData")?.jsonPrimitive?.contentOrNull
-                }.getOrNull()
-            }?.takeIf { it.isNotBlank() }
-
-        val fetched = minted ?: runCatching {
-            val req = Request.Builder()
-                .url("https://music.youtube.com/sw.js_data")
-                .header("User-Agent", WEB_REMIX.userAgent)
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .build()
-            apiClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val txt = resp.body?.string() ?: return@use null
-                VISITOR_REGEX.find(txt)?.groupValues?.get(1)
-            }
-        }.getOrNull()
+        val fetched = fetchVisitorFromUrl("https://music.youtube.com/sw.js_data", VISITOR_REGEX)
+            ?: fetchVisitorFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ", WATCH_VISITOR_REGEX)
 
         if (!fetched.isNullOrBlank()) {
             cachedVisitorData = fetched
@@ -201,16 +227,6 @@ class InnerTubeClient(
         val freshVisitor = getOrFetchVisitorData(forceRefresh = true)
         val json2 = postJson("$MUSIC_API_BASE/search?prettyPrint=false", WEB_REMIX, buildSearchBody(freshVisitor), freshVisitor)
         json2?.let { InnerTubeParser.parseSearchResponse(it) } ?: parsed1 ?: MusicBrowseResult(emptyList(), emptyList())
-    }
-
-    suspend fun getHomeOrCharts(browseId: String = "FEmusic_charts"): MusicBrowseResult = withContext(Dispatchers.IO) {
-        val json = postMusicWithRetry("browse?prettyPrint=false") { visitor ->
-            buildJsonObject {
-                putContext(WEB_REMIX, visitor)
-                put("browseId", browseId)
-            }.toString()
-        } ?: return@withContext MusicBrowseResult(emptyList(), emptyList())
-        InnerTubeParser.parseBrowseDetailResponse(json, browseId)
     }
 
     suspend fun getCollectionDetail(browseId: String): MusicBrowseResult = withContext(Dispatchers.IO) {
@@ -258,8 +274,8 @@ class InnerTubeClient(
             name = artistName.ifBlank { "Artist" },
             subtitle = if (searchRes.tracks.isNotEmpty()) "${searchRes.tracks.size} tracks found" else "",
             artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(),
-            topSongs = searchRes.tracks.toImmutableList(),
-            albums = searchRes.collections.toImmutableList(),
+            topSongs = searchRes.tracks,
+            albums = searchRes.collections,
         )
     }
 
@@ -305,6 +321,25 @@ class InnerTubeClient(
         }
     }
 
+    private fun orderedClients(): List<InnerTubeProfile> {
+        val now = System.currentTimeMillis()
+        val (healthy, cooledDown) = STREAM_FALLBACK_CLIENTS.partition { profile ->
+            (clientHealth[profile.profileId]?.cooldownUntilMs ?: 0L) <= now
+        }
+        return healthy + cooledDown
+    }
+
+    private fun recordClientResult(profileId: String, success: Boolean) {
+        if (success) {
+            clientHealth.remove(profileId)
+            return
+        }
+        val prev = clientHealth[profileId] ?: ClientHealth()
+        val nextFails = prev.consecutiveFailures + 1
+        val cooldownUntil = if (nextFails >= COOLDOWN_THRESHOLD) System.currentTimeMillis() + COOLDOWN_MS else 0L
+        clientHealth[profileId] = ClientHealth(nextFails, cooldownUntil)
+    }
+
     private fun resolveWithClients(
         cleanId: String,
         cacheKey: String,
@@ -312,7 +347,7 @@ class InnerTubeClient(
         forceFreshVisitor: Boolean,
     ): ResolvedStream? {
         val visitor = getOrFetchVisitorData(forceRefresh = forceFreshVisitor)
-        for (profile in STREAM_FALLBACK_CLIENTS) {
+        for (profile in orderedClients()) {
             val body = buildJsonObject {
                 putContext(profile, visitor)
                 put("videoId", cleanId)
@@ -320,34 +355,55 @@ class InnerTubeClient(
                 put("contentCheckOk", true)
                 put("racyCheckOk", true)
             }.toString()
-            val raw = postJson("$PLAYER_API_BASE/player?prettyPrint=false", profile, body, visitor) ?: continue
-            val candidates = InnerTubeParser.selectAudioFormatCandidates(raw, quality, profile.userAgent).take(3)
+            val raw = postJson("$PLAYER_API_BASE/player?prettyPrint=false", profile, body, visitor)
+            if (raw == null) {
+                recordClientResult(profile.profileId, success = false)
+                continue
+            }
+            val candidates = InnerTubeParser.selectAudioFormatCandidates(raw, quality, profile.userAgent).take(4)
             for (candidate in candidates) {
-                if (candidate.isHls || verifyStreamReachable(candidate.url, profile.userAgent)) {
+                if (candidate.isHls || verifyStreamReachable(candidate.url, profile.userAgent, candidate.contentLengthBytes)) {
                     streamCache[cacheKey] = candidate
+                    recordClientResult(profile.profileId, success = true)
                     DiagnosticLog.log(
                         "InnerTube",
-                        "Resolved $cleanId via ${profile.clientName} (${candidate.bitrateKbps} kbps, ${candidate.mimeType}, hls=${candidate.isHls})",
+                        "Resolved $cleanId via ${profile.profileId} (${candidate.bitrateKbps} kbps, ${candidate.mimeType}, hls=${candidate.isHls})",
                     )
                     return candidate
                 }
             }
-            DiagnosticLog.log("InnerTube", "Client ${profile.clientName} had no reachable audio for $cleanId")
+            recordClientResult(profile.profileId, success = false)
+            DiagnosticLog.log("InnerTube", "Client ${profile.profileId} had no reachable audio for $cleanId")
         }
         DiagnosticLog.log("InnerTube", "All player clients failed for $cleanId (fresh=$forceFreshVisitor)")
         return null
     }
 
-    private fun verifyStreamReachable(url: String, userAgent: String): Boolean = runCatching {
-        val probeClient = apiClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", userAgent)
-            .header("Range", "bytes=0-1")
-            .build()
-        probeClient.newCall(req).execute().use { resp ->
-            resp.code in 200..299 || resp.code == 416
+    /** Two-range probe (head + >600KB offset) to catch PO-token-gated URLs that 403 after the initial 512 KiB/1 MiB slice. */
+    private fun verifyStreamReachable(url: String, userAgent: String, hintedLength: Long): Boolean = runCatching {
+        fun probeRange(start: Long, end: Long): Pair<Int, Long?> {
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .header("Range", "bytes=$start-$end")
+                .build()
+            rangeProbeClient.newCall(req).execute().use { resp ->
+                val total = resp.header("Content-Range")
+                    ?.let { CONTENT_RANGE_TOTAL_REGEX.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                return resp.code to total
+            }
         }
+
+        val (headCode, headerTotal) = probeRange(0L, 1023L)
+        if (headCode !in 200..299 && headCode != 416) return@runCatching false
+
+        val totalBytes = (headerTotal ?: 0L).coerceAtLeast(hintedLength)
+        if (headCode == 206 && totalBytes > 600_000L) {
+            val tailStart = minOf(totalBytes - 1024L, 1_200_000L).coerceAtLeast(600_000L)
+            val (tailCode, _) = probeRange(tailStart, tailStart + 1023L)
+            return@runCatching tailCode in 200..299
+        }
+        true
     }.getOrDefault(false)
 
     private fun kotlinx.serialization.json.JsonObjectBuilder.putContext(profile: InnerTubeProfile, visitorData: String?) {
@@ -385,12 +441,12 @@ class InnerTubeClient(
         return runCatching {
             apiClient.newCall(builder.build()).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.string() else {
-                    DiagnosticLog.log("InnerTube", "HTTP ${resp.code} on ${profile.clientName}")
+                    DiagnosticLog.log("InnerTube", "HTTP ${resp.code} on ${profile.profileId}")
                     null
                 }
             }
         }.onFailure {
-            DiagnosticLog.log("InnerTube", "Network error ${it.message}")
+            DiagnosticLog.log("InnerTube", "Network error on ${profile.profileId}: ${it.message}")
         }.getOrNull()
     }
 }

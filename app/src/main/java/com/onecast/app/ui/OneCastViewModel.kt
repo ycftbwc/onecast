@@ -28,9 +28,6 @@ import com.onecast.app.data.source.music.LinkSanitizer
 import com.onecast.app.playback.PlaybackUiState
 import com.onecast.app.playback.SleepTimerState
 import com.onecast.app.ui.components.formatDuration
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,17 +42,17 @@ import kotlinx.coroutines.launch
 
 @Immutable
 data class HomeUiState(
-    val pinnedItems: ImmutableList<AudioItem> = persistentListOf(),
-    val continueListening: ImmutableList<AudioItem> = persistentListOf(),
-    val recentItems: ImmutableList<AudioItem> = persistentListOf(),
-    val likedItems: ImmutableList<AudioItem> = persistentListOf(),
+    val pinnedItems: List<AudioItem> = emptyList(),
+    val continueListening: List<AudioItem> = emptyList(),
+    val recentItems: List<AudioItem> = emptyList(),
+    val likedItems: List<AudioItem> = emptyList(),
 )
 
 @Immutable
 data class DirectoryState(
     val selectedCategoryLabel: String = "",
-    val radioStations: ImmutableList<AudioItem> = persistentListOf(),
-    val collections: ImmutableList<CollectionItem> = persistentListOf(),
+    val radioStations: List<AudioItem> = emptyList(),
+    val collections: List<CollectionItem> = emptyList(),
     val isLoading: Boolean = false,
 )
 
@@ -106,10 +103,10 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         likedItems,
     ) { pinned, inProgress, recent, liked ->
         HomeUiState(
-            pinnedItems = pinned.toImmutableList(),
-            continueListening = inProgress.toImmutableList(),
-            recentItems = recent.toImmutableList(),
-            likedItems = liked.toImmutableList(),
+            pinnedItems = pinned,
+            continueListening = inProgress,
+            recentItems = recent,
+            likedItems = liked,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
@@ -227,7 +224,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
                     val stations = repo.queryRadioDirectoryByTag(filterLabel)
                     _directoryState.value = DirectoryState(
                         selectedCategoryLabel = "Radio · $filterLabel",
-                        radioStations = stations.toImmutableList(),
+                        radioStations = stations,
                         isLoading = false,
                     )
                 }
@@ -235,7 +232,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
                     val books = repo.queryAudiobookDirectoryByGenre(filterLabel)
                     _directoryState.value = DirectoryState(
                         selectedCategoryLabel = "Audiobooks · $filterLabel",
-                        collections = books.toImmutableList(),
+                        collections = books,
                         isLoading = false,
                     )
                 }
@@ -243,7 +240,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
                     val shows = repo.queryPodcastDirectory(filterLabel)
                     _directoryState.value = DirectoryState(
                         selectedCategoryLabel = "Podcasts · $filterLabel",
-                        collections = shows.toImmutableList(),
+                        collections = shows,
                         isLoading = false,
                     )
                 }
@@ -448,66 +445,55 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
 
     fun getDiagnosticDump(): String = DiagnosticLog.dump()
 
-    fun setWifiQuality(q: AudioQuality) = viewModelScope.launch { settingsRepo.setWifiQuality(q) }
-    fun setCellularQuality(q: AudioQuality) = viewModelScope.launch { settingsRepo.setCellularQuality(q) }
-    fun setCacheLimitBytes(bytes: Long) = viewModelScope.launch { settingsRepo.setCacheLimitBytes(bytes) }
-    fun setDownloadWifiOnly(v: Boolean) = viewModelScope.launch { settingsRepo.setDownloadWifiOnly(v) }
-    fun setLoudnessNorm(v: Boolean) = viewModelScope.launch {
-        settingsRepo.setLoudnessNormalization(v)
-        container.effectsController.applySettings(settings.value.copy(loudnessNormalization = v))
+    private inline fun launchSetting(
+        crossinline effectsUpdate: (AudioSettings) -> AudioSettings = { it },
+        crossinline repoCall: suspend com.onecast.app.core.datastore.SettingsRepository.() -> Unit,
+    ) {
+        viewModelScope.launch {
+            settingsRepo.repoCall()
+            val updated = effectsUpdate(settings.value)
+            if (updated !== settings.value) container.effectsController.applySettings(updated)
+        }
     }
-    fun setDisableDrc(v: Boolean) = viewModelScope.launch {
-        settingsRepo.setDisableDrcAudio(v)
-        container.effectsController.applySettings(settings.value.copy(disableDrcAudio = v))
-    }
-    fun setLoudnessGain(mb: Int) = viewModelScope.launch {
-        settingsRepo.setLoudnessGain(mb)
-        container.effectsController.applySettings(settings.value.copy(loudnessGainMb = mb))
-    }
-    fun setSkipSilence(v: Boolean) = viewModelScope.launch { settingsRepo.setSkipSilence(v) }
-    fun setAutoplay(v: Boolean) = viewModelScope.launch { settingsRepo.setAutoplay(v) }
-    fun setNoAutomaticMix(v: Boolean) = viewModelScope.launch { settingsRepo.setNoAutomaticMix(v) }
-    fun setCrossfadeSeconds(s: Int) = viewModelScope.launch { settingsRepo.setCrossfadeSeconds(s) }
-    fun setRememberRepeat(v: Boolean) = viewModelScope.launch { settingsRepo.setRememberRepeat(v) }
-    fun setRememberShuffle(v: Boolean) = viewModelScope.launch { settingsRepo.setRememberShuffle(v) }
-    fun setPauseWhenMuted(v: Boolean) = viewModelScope.launch { settingsRepo.setPauseWhenMuted(v) }
-    fun setDisableDucking(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableAudioDucking(v) }
-    fun setShowMiniPrevNext(v: Boolean) = viewModelScope.launch { settingsRepo.setShowMiniPlayerPrevNext(v) }
-    fun setSwipeDismissMini(v: Boolean) = viewModelScope.launch { settingsRepo.setSwipeDownToDismissMiniPlayer(v) }
-    fun setDisableSwipeTrack(v: Boolean) = viewModelScope.launch { settingsRepo.setDisableSwipeToChangeTrack(v) }
-    fun setSponsorBlock(v: Boolean) = viewModelScope.launch { settingsRepo.setSponsorBlockEnabled(v) }
-    fun setSmartDownloads(v: Boolean) = viewModelScope.launch { settingsRepo.setSmartDownloadsEnabled(v) }
-    fun setForcePortrait(v: Boolean) = viewModelScope.launch { settingsRepo.setForcePortrait(v) }
-    fun setAlwaysFullscreen(v: Boolean) = viewModelScope.launch { settingsRepo.setAlwaysFullscreen(v) }
-    fun setKeepScreenLyrics(v: Boolean) = viewModelScope.launch { settingsRepo.setKeepScreenOnLyrics(v) }
-    fun setStartTab(tab: StartTabOption) = viewModelScope.launch { settingsRepo.setStartTab(tab) }
-    fun setPlaylistTapAction(action: PlaylistTapAction) = viewModelScope.launch { settingsRepo.setPlaylistTapAction(action) }
-    fun setListenBrainzToken(token: String) = viewModelScope.launch { settingsRepo.setListenBrainzToken(token) }
-    fun setThemeMode(m: AppThemeMode) = viewModelScope.launch { settingsRepo.setThemeMode(m) }
-    fun setShakeToExtendSleep(v: Boolean) = viewModelScope.launch { settingsRepo.setShakeToExtendSleep(v) }
-    fun setPodcastAutoDownload(v: Boolean) = viewModelScope.launch { settingsRepo.setPodcastAutoDownload(v) }
-    fun setEqEnabled(v: Boolean) = viewModelScope.launch {
-        settingsRepo.setEqEnabled(v)
-        container.effectsController.applySettings(settings.value.copy(eqEnabled = v))
-    }
-    fun setEqPreset(idx: Int, bands: List<Int>) = viewModelScope.launch {
-        settingsRepo.setEqPresetAndBands(idx, bands)
-        container.effectsController.applySettings(settings.value.copy(eqPresetIndex = idx, eqBandLevels = bands.toImmutableList()))
-    }
-    fun setEqBand(bandIdx: Int, valueMb: Int) = viewModelScope.launch {
+
+    fun setWifiQuality(q: AudioQuality) = launchSetting { setWifiQuality(q) }
+    fun setCellularQuality(q: AudioQuality) = launchSetting { setCellularQuality(q) }
+    fun setCacheLimitBytes(bytes: Long) = launchSetting { setCacheLimitBytes(bytes) }
+    fun setDownloadWifiOnly(v: Boolean) = launchSetting { setDownloadWifiOnly(v) }
+    fun setLoudnessNorm(v: Boolean) = launchSetting({ it.copy(loudnessNormalization = v) }) { setLoudnessNormalization(v) }
+    fun setDisableDrc(v: Boolean) = launchSetting({ it.copy(disableDrcAudio = v) }) { setDisableDrcAudio(v) }
+    fun setLoudnessGain(mb: Int) = launchSetting({ it.copy(loudnessGainMb = mb) }) { setLoudnessGain(mb) }
+    fun setSkipSilence(v: Boolean) = launchSetting { setSkipSilence(v) }
+    fun setAutoplay(v: Boolean) = launchSetting { setAutoplay(v) }
+    fun setNoAutomaticMix(v: Boolean) = launchSetting { setNoAutomaticMix(v) }
+    fun setCrossfadeSeconds(s: Int) = launchSetting { setCrossfadeSeconds(s) }
+    fun setRememberRepeat(v: Boolean) = launchSetting { setRememberRepeat(v) }
+    fun setRememberShuffle(v: Boolean) = launchSetting { setRememberShuffle(v) }
+    fun setPauseWhenMuted(v: Boolean) = launchSetting { setPauseWhenMuted(v) }
+    fun setDisableDucking(v: Boolean) = launchSetting { setDisableAudioDucking(v) }
+    fun setShowMiniPrevNext(v: Boolean) = launchSetting { setShowMiniPlayerPrevNext(v) }
+    fun setSwipeDismissMini(v: Boolean) = launchSetting { setSwipeDownToDismissMiniPlayer(v) }
+    fun setDisableSwipeTrack(v: Boolean) = launchSetting { setDisableSwipeToChangeTrack(v) }
+    fun setSponsorBlock(v: Boolean) = launchSetting { setSponsorBlockEnabled(v) }
+    fun setSmartDownloads(v: Boolean) = launchSetting { setSmartDownloadsEnabled(v) }
+    fun setForcePortrait(v: Boolean) = launchSetting { setForcePortrait(v) }
+    fun setAlwaysFullscreen(v: Boolean) = launchSetting { setAlwaysFullscreen(v) }
+    fun setKeepScreenLyrics(v: Boolean) = launchSetting { setKeepScreenOnLyrics(v) }
+    fun setStartTab(tab: StartTabOption) = launchSetting { setStartTab(tab) }
+    fun setPlaylistTapAction(action: PlaylistTapAction) = launchSetting { setPlaylistTapAction(action) }
+    fun setListenBrainzToken(token: String) = launchSetting { setListenBrainzToken(token) }
+    fun setThemeMode(m: AppThemeMode) = launchSetting { setThemeMode(m) }
+    fun setShakeToExtendSleep(v: Boolean) = launchSetting { setShakeToExtendSleep(v) }
+    fun setPodcastAutoDownload(v: Boolean) = launchSetting { setPodcastAutoDownload(v) }
+    fun setEqEnabled(v: Boolean) = launchSetting({ it.copy(eqEnabled = v) }) { setEqEnabled(v) }
+    fun setEqPreset(idx: Int, bands: List<Int>) = launchSetting({ it.copy(eqPresetIndex = idx, eqBandLevels = bands) }) { setEqPresetAndBands(idx, bands) }
+    fun setEqBand(bandIdx: Int, valueMb: Int) {
         val next = settings.value.eqBandLevels.toMutableList()
         if (bandIdx in next.indices) next[bandIdx] = valueMb
-        settingsRepo.setEqPresetAndBands(-1, next)
-        container.effectsController.applySettings(settings.value.copy(eqPresetIndex = -1, eqBandLevels = next.toImmutableList()))
+        launchSetting({ it.copy(eqPresetIndex = -1, eqBandLevels = next) }) { setEqPresetAndBands(-1, next) }
     }
-    fun setBassBoost(strength: Int) = viewModelScope.launch {
-        settingsRepo.setBassBoost(strength)
-        container.effectsController.applySettings(settings.value.copy(bassBoostStrength = strength))
-    }
-    fun setVirtualizer(strength: Int) = viewModelScope.launch {
-        settingsRepo.setVirtualizer(strength)
-        container.effectsController.applySettings(settings.value.copy(virtualizerStrength = strength))
-    }
+    fun setBassBoost(strength: Int) = launchSetting({ it.copy(bassBoostStrength = strength) }) { setBassBoost(strength) }
+    fun setVirtualizer(strength: Int) = launchSetting({ it.copy(virtualizerStrength = strength) }) { setVirtualizer(strength) }
 
     fun handleIncomingUri(rawUri: String, titleHint: String = "Opened Audio") {
         viewModelScope.launch {

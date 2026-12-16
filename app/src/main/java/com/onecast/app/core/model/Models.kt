@@ -1,13 +1,8 @@
 package com.onecast.app.core.model
 
 import androidx.compose.runtime.Immutable
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.Serializable
 
-@Serializable
 enum class MediaType {
     MUSIC,
     RADIO,
@@ -17,7 +12,6 @@ enum class MediaType {
     RECORDING,
 }
 
-@Serializable
 enum class AudioQuality(val label: String, val shortLabel: String, val maxBitrateKbps: Int) {
     LOSSLESS_HIGH("Highest Available", "High", 1000),
     HIGH_192("High (192 kbps)", "192k", 192),
@@ -25,14 +19,12 @@ enum class AudioQuality(val label: String, val shortLabel: String, val maxBitrat
     DATA_SAVER_64("Data Saver (64 kbps)", "64k", 64),
 }
 
-@Serializable
 enum class AppThemeMode(val label: String) {
     DARK("Studio Dark"),
     AMOLED("AMOLED Black"),
     LIGHT("Daylight"),
 }
 
-@Serializable
 enum class StartTabOption(val label: String) {
     HOME("Home"),
     DISCOVER("Directory"),
@@ -40,14 +32,12 @@ enum class StartTabOption(val label: String) {
     OFFLINE("Offline"),
 }
 
-@Serializable
 enum class PlaylistTapAction(val label: String) {
     PLAY_COLLECTION("Play from here (queue collection)"),
     PLAY_SINGLE("Play tapped track only"),
     ADD_TO_QUEUE("Add tapped track to queue"),
 }
 
-@Serializable
 enum class DownloadState {
     NONE,
     QUEUED,
@@ -58,7 +48,6 @@ enum class DownloadState {
 }
 
 @Immutable
-@Serializable
 data class AudioItem(
     val id: String,
     val mediaType: MediaType,
@@ -93,7 +82,6 @@ data class AudioItem(
 }
 
 @Immutable
-@Serializable
 data class CollectionItem(
     val id: String,
     val mediaType: MediaType,
@@ -114,12 +102,11 @@ data class CollectionItem(
 @Immutable
 data class CollectionDetail(
     val collection: CollectionItem,
-    val items: ImmutableList<AudioItem> = persistentListOf(),
-    val metadataChips: ImmutableList<String> = persistentListOf(),
+    val items: List<AudioItem> = emptyList(),
+    val metadataChips: List<String> = emptyList(),
 )
 
 @Immutable
-@Serializable
 data class ArtistSummary(
     val id: String,
     val name: String,
@@ -134,10 +121,10 @@ data class ArtistDetail(
     val subtitle: String = "",
     val description: String = "",
     val artworkUrl: String = "",
-    val topSongs: ImmutableList<AudioItem> = persistentListOf(),
-    val albums: ImmutableList<CollectionItem> = persistentListOf(),
-    val singles: ImmutableList<CollectionItem> = persistentListOf(),
-    val relatedArtists: ImmutableList<ArtistSummary> = persistentListOf(),
+    val topSongs: List<AudioItem> = emptyList(),
+    val albums: List<CollectionItem> = emptyList(),
+    val singles: List<CollectionItem> = emptyList(),
+    val relatedArtists: List<ArtistSummary> = emptyList(),
 )
 
 @Immutable
@@ -151,23 +138,20 @@ data class Chapter(
 )
 
 @Immutable
-@Serializable
 data class LyricsLine(
     val timeMs: Long,
     val text: String,
 )
 
 @Immutable
-@Serializable
 data class LyricsResult(
-    val syncedLines: ImmutableList<LyricsLine> = persistentListOf(),
+    val syncedLines: List<LyricsLine> = emptyList(),
     val plainText: String = "",
     val source: String = "",
     val isInstrumental: Boolean = false,
 )
 
 @Immutable
-@Serializable
 data class TranscriptCue(
     val startMs: Long,
     val endMs: Long,
@@ -176,7 +160,6 @@ data class TranscriptCue(
 )
 
 @Immutable
-@Serializable
 data class Bookmark(
     val id: String,
     val itemId: String,
@@ -188,7 +171,6 @@ data class Bookmark(
 )
 
 @Immutable
-@Serializable
 data class SponsorSegment(
     val startMs: Long,
     val endMs: Long,
@@ -228,8 +210,8 @@ data class ListeningStats(
     val weekDurationMs: Long = 0L,
     val streakDays: Int = 0,
     val totalPlays: Int = 0,
-    val byTypeMs: ImmutableMap<MediaType, Long> = persistentMapOf(),
-    val topItems: ImmutableList<AudioItem> = persistentListOf(),
+    val byTypeMs: Map<MediaType, Long> = emptyMap(),
+    val topItems: List<AudioItem> = emptyList(),
 )
 
 @Immutable
@@ -252,7 +234,7 @@ data class AudioSettings(
     val noAutomaticMix: Boolean = false,
     val eqEnabled: Boolean = false,
     val eqPresetIndex: Int = 0,
-    val eqBandLevels: ImmutableList<Int> = persistentListOf(0, 0, 0, 0, 0),
+    val eqBandLevels: List<Int> = listOf(0, 0, 0, 0, 0),
     val bassBoostStrength: Int = 0,
     val virtualizerStrength: Int = 0,
     val loudnessGainMb: Int = 0,
@@ -267,7 +249,6 @@ data class AudioSettings(
     val swipeDownToDismissMiniPlayer: Boolean = true,
     val disableSwipeToChangeTrack: Boolean = false,
     val sponsorBlockEnabled: Boolean = true,
-    val sanitizeSharedLinks: Boolean = true,
     val smartDownloadsEnabled: Boolean = false,
     val smartDownloadsLimit: Int = 25,
     val forcePortrait: Boolean = false,
@@ -278,7 +259,7 @@ data class AudioSettings(
     val listenBrainzToken: String = "",
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val shakeToExtendSleep: Boolean = true,
-    val localFolderUris: ImmutableList<String> = persistentListOf(),
+    val localFolderUris: List<String> = emptyList(),
     val podcastAutoDownload: Boolean = false,
 ) {
     companion object {
@@ -289,13 +270,13 @@ data class AudioSettings(
 @Immutable
 data class SearchResults(
     val query: String = "",
-    val music: ImmutableList<AudioItem> = persistentListOf(),
-    val artists: ImmutableList<ArtistSummary> = persistentListOf(),
-    val musicCollections: ImmutableList<CollectionItem> = persistentListOf(),
-    val radio: ImmutableList<AudioItem> = persistentListOf(),
-    val podcasts: ImmutableList<CollectionItem> = persistentListOf(),
-    val audiobooks: ImmutableList<CollectionItem> = persistentListOf(),
-    val local: ImmutableList<AudioItem> = persistentListOf(),
+    val music: List<AudioItem> = emptyList(),
+    val artists: List<ArtistSummary> = emptyList(),
+    val musicCollections: List<CollectionItem> = emptyList(),
+    val radio: List<AudioItem> = emptyList(),
+    val podcasts: List<CollectionItem> = emptyList(),
+    val audiobooks: List<CollectionItem> = emptyList(),
+    val local: List<AudioItem> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
 )

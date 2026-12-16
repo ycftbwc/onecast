@@ -59,9 +59,8 @@ import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
-import kotlinx.collections.immutable.persistentListOf
 
-private val LIBRARY_FILTERS = persistentListOf("All", "Playlists", "Stations", "Shows", "Books", "Offline", "Local")
+private val LIBRARY_FILTERS = listOf("All", "Playlists", "Stations", "Shows", "Books", "Offline", "Local")
 
 @Composable
 fun LibraryScreen(

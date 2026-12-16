@@ -3,7 +3,6 @@ package com.onecast.app.data.source.music
 import com.onecast.app.core.model.LyricsLine
 import com.onecast.app.core.model.LyricsResult
 import com.onecast.app.core.network.NetworkModule
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -121,7 +120,7 @@ class LrclibClient(private val httpClient: OkHttpClient) {
         val plain = plainLyrics.orEmpty().trim()
         if (synced.isEmpty() && plain.isBlank() && !instrumental) return null
         return LyricsResult(
-            syncedLines = synced.toImmutableList(),
+            syncedLines = synced,
             plainText = plain,
             source = "LRCLIB",
             isInstrumental = instrumental,

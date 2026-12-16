@@ -61,9 +61,8 @@ import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
-import kotlinx.collections.immutable.persistentListOf
 
-private val TABS = persistentListOf("Lyrics", "Notes", "Chapters", "Bookmarks")
+private val TABS = listOf("Lyrics", "Notes", "Chapters", "Bookmarks")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -6,15 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -23,18 +20,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyHeaders
 import androidx.media3.extractor.metadata.icy.IcyInfo
-import androidx.media3.session.LibraryResult
-import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import com.google.common.collect.ImmutableList
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
+import androidx.media3.session.MediaSessionService
 import com.onecast.app.MainActivity
 import com.onecast.app.OneCastApplication
-import com.onecast.app.core.cache.MediaCacheManager
-import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.util.DiagnosticLog
-import com.onecast.app.widget.OneCastWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,10 +34,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
-class OneCastPlaybackService : MediaLibraryService() {
+class OneCastPlaybackService : MediaSessionService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
-    private var mediaLibrarySession: MediaLibrarySession? = null
+    private var mediaSession: MediaSession? = null
     private var pauseWhenMuted = false
     private var pausedByMute = false
     private var volumeReceiver: BroadcastReceiver? = null
@@ -74,7 +64,11 @@ class OneCastPlaybackService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+            .build().apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .build()
+            }
 
         val launchIntent = PendingIntent.getActivity(
             this,
@@ -85,7 +79,7 @@ class OneCastPlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        mediaLibrarySession = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(launchIntent)
             .build()
 
@@ -98,31 +92,19 @@ class OneCastPlaybackService : MediaLibraryService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                val title = player.mediaMetadata.title?.toString() ?: "onecast"
-                val sub = player.mediaMetadata.artist?.toString() ?: "Ready"
-                OneCastWidgetProvider.updateAllWidgets(this@OneCastPlaybackService, title, sub, isPlaying)
-                if (!isPlaying) {
-                    persistCurrentPosition()
-                }
+                if (!isPlaying) persistCurrentPosition()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 container.playerController.onActiveMediaItemChanged(mediaItem?.mediaId)
-                val title = mediaItem?.mediaMetadata?.title?.toString() ?: "onecast"
-                val sub = mediaItem?.mediaMetadata?.artist?.toString() ?: "Playing"
-                OneCastWidgetProvider.updateAllWidgets(this@OneCastPlaybackService, title, sub, player.isPlaying)
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                    if (container.sleepTimerController.notifyTrackEnded()) {
-                        player.pause()
-                    }
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && container.sleepTimerController.notifyTrackEnded()) {
+                    player.pause()
                 }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    if (!container.sleepTimerController.notifyTrackEnded()) {
-                        container.playerController.onQueueEnded()
-                    }
+                if (playbackState == Player.STATE_ENDED && !container.sleepTimerController.notifyTrackEnded()) {
+                    container.playerController.onQueueEnded()
                 }
             }
 
@@ -131,27 +113,16 @@ class OneCastPlaybackService : MediaLibraryService() {
                     when (val entry = metadata[i]) {
                         is IcyInfo -> {
                             val title = entry.title?.trim().orEmpty()
-                            if (title.isNotBlank()) {
-                                container.playerController.updateIcyMetadata(title, null)
-                                OneCastWidgetProvider.updateAllWidgets(
-                                    this@OneCastPlaybackService,
-                                    player.mediaMetadata.title?.toString() ?: "Live Radio",
-                                    title,
-                                    player.isPlaying,
-                                )
-                            }
+                            if (title.isNotBlank()) container.playerController.updateIcyMetadata(title, null)
                         }
                         is IcyHeaders -> {
-                            if (entry.bitrate > 0) {
-                                container.playerController.updateIcyMetadata(null, entry.bitrate / 1000)
-                            }
+                            if (entry.bitrate > 0) container.playerController.updateIcyMetadata(null, entry.bitrate / 1000)
                         }
                     }
                 }
             }
         })
 
-        // Live-sync audio preferences (skip silence, audio ducking, pause-when-muted)
         var prevDuckingDisabled: Boolean? = null
         serviceScope.launch {
             container.settingsRepository.settingsFlow.collect { settings ->
@@ -164,7 +135,6 @@ class OneCastPlaybackService : MediaLibraryService() {
             }
         }
 
-        // Morphe "Pause when muted" volume observer
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (!pauseWhenMuted) return
@@ -194,9 +164,7 @@ class OneCastPlaybackService : MediaLibraryService() {
         serviceScope.launch {
             while (true) {
                 delay(8_000L)
-                if (player.isPlaying) {
-                    persistCurrentPosition()
-                }
+                if (player.isPlaying) persistCurrentPosition()
             }
         }
     }
@@ -211,108 +179,20 @@ class OneCastPlaybackService : MediaLibraryService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         persistCurrentPosition()
-        if (!player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
-        }
+        if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
         persistCurrentPosition()
         volumeReceiver?.let { runCatching { unregisterReceiver(it) } }
         (application as OneCastApplication).container.effectsController.release()
-        mediaLibrarySession?.release()
+        mediaSession?.release()
         player.release()
         serviceScope.cancel()
         super.onDestroy()
-    }
-
-    private inner class LibraryCallback : MediaLibrarySession.Callback {
-        override fun onGetLibraryRoot(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val root = MediaItem.Builder()
-                .setMediaId("root")
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle("onecast")
-                        .setIsBrowsable(true)
-                        .setIsPlayable(false)
-                        .build(),
-                )
-                .build()
-            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
-        }
-
-        override fun onGetChildren(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            parentId: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            if (parentId == "root") {
-                val categories = listOf(
-                    browsableNode("cat_liked", "Saved & Liked"),
-                    browsableNode("cat_radio", "Radio Stations"),
-                    browsableNode("cat_downloads", "Offline Downloads"),
-                    browsableNode("cat_resume", "Continue Listening"),
-                )
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(categories), params))
-            }
-            val container = (application as OneCastApplication).container
-            val items: List<AudioItem> = kotlinx.coroutines.runBlocking {
-                when (parentId) {
-                    "cat_liked" -> container.repository.likedItemsFlow.first()
-                    "cat_radio" -> container.repository.savedStationsFlow.first()
-                    "cat_downloads" -> container.repository.downloadedItemsFlow.first()
-                    "cat_resume" -> container.repository.inProgressFlow.first()
-                    else -> emptyList()
-                }
-            }
-            val mediaItems = items.take(50).map { it.toAutoMediaItem() }
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), params))
-        }
-
-        private fun browsableNode(id: String, title: String): MediaItem = MediaItem.Builder()
-            .setMediaId(id)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setIsBrowsable(true)
-                    .setIsPlayable(false)
-                    .build(),
-            )
-            .build()
-
-        private fun AudioItem.toAutoMediaItem(): MediaItem {
-            val builder = MediaItem.Builder()
-                .setMediaId(id)
-                .setUri(Uri.parse(streamUrl))
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(title)
-                        .setArtist(artistOrAuthor.ifBlank { subtitle })
-                        .setArtworkUri(artworkUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
-                        .setIsBrowsable(false)
-                        .setIsPlayable(true)
-                        .build(),
-                )
-            if (isLive) {
-                builder.setCustomCacheKey(SmartRoutingDataSourceFactory.LIVE_NOCACHE_KEY)
-            } else {
-                builder.setCustomCacheKey(MediaCacheManager.cacheKeyFor(this))
-            }
-            if (streamUrl.contains(".m3u8", ignoreCase = true)) {
-                builder.setMimeType(MimeTypes.APPLICATION_M3U8)
-            }
-            return builder.build()
-        }
     }
 }

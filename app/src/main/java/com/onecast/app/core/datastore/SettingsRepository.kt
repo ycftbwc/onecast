@@ -16,7 +16,6 @@ import com.onecast.app.core.model.AudioQuality
 import com.onecast.app.core.model.AudioSettings
 import com.onecast.app.core.model.PlaylistTapAction
 import com.onecast.app.core.model.StartTabOption
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -57,7 +56,6 @@ class SettingsRepository(private val context: Context) {
         val SWIPE_DISMISS_MINI = booleanPreferencesKey("swipe_dismiss_mini")
         val DISABLE_SWIPE_TRACK = booleanPreferencesKey("disable_swipe_track")
         val SPONSOR_BLOCK = booleanPreferencesKey("sponsor_block")
-        val SANITIZE_LINKS = booleanPreferencesKey("sanitize_links")
         val SMART_DL = booleanPreferencesKey("smart_dl")
         val SMART_DL_LIMIT = intPreferencesKey("smart_dl_limit")
         val FORCE_PORTRAIT = booleanPreferencesKey("force_portrait")
@@ -77,11 +75,9 @@ class SettingsRepository(private val context: Context) {
             .split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .let { if (it.size == 5) it else listOf(0, 0, 0, 0, 0) }
-            .toImmutableList()
         val folders = (prefs[Keys.LOCAL_FOLDERS] ?: "")
             .split("|")
             .filter { it.isNotBlank() }
-            .toImmutableList()
         AudioSettings(
             wifiQuality = prefs[Keys.WIFI_QUALITY]?.let { runCatching { AudioQuality.valueOf(it) }.getOrNull() }
                 ?: AudioQuality.LOSSLESS_HIGH,
@@ -118,7 +114,6 @@ class SettingsRepository(private val context: Context) {
             swipeDownToDismissMiniPlayer = prefs[Keys.SWIPE_DISMISS_MINI] ?: true,
             disableSwipeToChangeTrack = prefs[Keys.DISABLE_SWIPE_TRACK] ?: false,
             sponsorBlockEnabled = prefs[Keys.SPONSOR_BLOCK] ?: true,
-            sanitizeSharedLinks = true,
             smartDownloadsEnabled = prefs[Keys.SMART_DL] ?: false,
             smartDownloadsLimit = prefs[Keys.SMART_DL_LIMIT] ?: 25,
             forcePortrait = prefs[Keys.FORCE_PORTRAIT] ?: false,
@@ -170,7 +165,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSwipeDownToDismissMiniPlayer(v: Boolean) = edit { it[Keys.SWIPE_DISMISS_MINI] = v }
     suspend fun setDisableSwipeToChangeTrack(v: Boolean) = edit { it[Keys.DISABLE_SWIPE_TRACK] = v }
     suspend fun setSponsorBlockEnabled(v: Boolean) = edit { it[Keys.SPONSOR_BLOCK] = v }
-    suspend fun setSanitizeSharedLinks(v: Boolean) = edit { it[Keys.SANITIZE_LINKS] = v }
     suspend fun setSmartDownloadsEnabled(v: Boolean) = edit { it[Keys.SMART_DL] = v }
     suspend fun setForcePortrait(v: Boolean) = edit { it[Keys.FORCE_PORTRAIT] = v }
     suspend fun setAlwaysFullscreen(v: Boolean) = edit { it[Keys.ALWAYS_FULLSCREEN] = v }

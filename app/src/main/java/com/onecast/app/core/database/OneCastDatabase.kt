@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -14,11 +16,10 @@ import androidx.room.RoomDatabase
         HistoryEntity::class,
         BookmarkEntity::class,
         DownloadEntity::class,
-        CacheEntryEntity::class,
         LyricsCacheEntity::class,
         ChapterCacheEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class OneCastDatabase : RoomDatabase() {
@@ -32,10 +33,18 @@ abstract class OneCastDatabase : RoomDatabase() {
     abstract fun cacheDao(): CacheDao
 
     companion object {
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS api_cache")
+            }
+        }
+
         fun create(context: Context): OneCastDatabase = Room.databaseBuilder(
             context.applicationContext,
             OneCastDatabase::class.java,
             "onecast.db",
-        ).fallbackToDestructiveMigration().build()
+        ).addMigrations(MIGRATION_3_4)
+            .fallbackToDestructiveMigration()
+            .build()
     }
 }

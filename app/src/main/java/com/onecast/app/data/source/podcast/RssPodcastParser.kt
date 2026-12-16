@@ -4,6 +4,7 @@ import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.Chapter
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -11,6 +12,22 @@ import java.io.StringReader
 import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
+
+object XmlHelper {
+    private val DOCTYPE_REGEX = Regex("<!DOCTYPE[^>]*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    fun parseSafe(rawXml: String): Document? = runCatching {
+        val cleaned = rawXml.trim().removePrefix("\uFEFF").replace(DOCTYPE_REGEX, "")
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { isExpandEntityReferences = false }
+        }
+        factory.newDocumentBuilder().parse(InputSource(StringReader(cleaned)))
+    }.getOrNull()
+}
 
 data class ParsedPodcastFeed(
     val show: CollectionItem,

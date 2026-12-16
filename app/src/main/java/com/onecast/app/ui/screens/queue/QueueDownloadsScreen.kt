@@ -55,9 +55,8 @@ import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
-import kotlinx.collections.immutable.persistentListOf
 
-private val OFFLINE_TABS = persistentListOf("Offline & Cache", "History")
+private val OFFLINE_TABS = listOf("Offline & Cache", "History")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

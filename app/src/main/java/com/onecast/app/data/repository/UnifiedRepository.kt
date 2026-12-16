@@ -37,8 +37,6 @@ import com.onecast.app.data.source.podcast.OpmlManager
 import com.onecast.app.data.source.podcast.RssPodcastParser
 import com.onecast.app.data.source.podcast.TranscriptChapterClient
 import com.onecast.app.data.source.radio.RadioBrowserClient
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -82,7 +80,7 @@ object StatsCalculator {
             weekDurationMs = weekMs,
             streakDays = streak,
             totalPlays = entries.size,
-            byTypeMs = byType.toImmutableMap(),
+            byTypeMs = byType,
         )
     }
 }
@@ -306,13 +304,13 @@ class UnifiedRepository(
         localScanner.findSidecarLrc(item.localFilePath)?.let { lrc ->
             val lines = LrcParser.parse(lrc)
             if (lines.isNotEmpty()) {
-                return@withContext LyricsResult(syncedLines = lines.toImmutableList(), plainText = lrc, source = "Local .lrc")
+                return@withContext LyricsResult(syncedLines = lines, plainText = lrc, source = "Local .lrc")
             }
         }
         cacheDao.getLyrics(item.id)?.let { cached ->
             val lines = LrcParser.parse(cached.syncedLrc)
             return@withContext LyricsResult(
-                syncedLines = lines.toImmutableList(),
+                syncedLines = lines,
                 plainText = cached.plainLyrics,
                 source = cached.source,
                 isInstrumental = cached.isInstrumental,
@@ -375,13 +373,13 @@ class UnifiedRepository(
         val musicRes = musicDef.await()
         SearchResults(
             query = q,
-            music = musicRes?.tracks.orEmpty().toImmutableList(),
-            artists = musicRes?.artists.orEmpty().toImmutableList(),
-            musicCollections = musicRes?.collections.orEmpty().toImmutableList(),
-            radio = radioDef.await().toImmutableList(),
-            podcasts = podDef.await().toImmutableList(),
-            audiobooks = bookDef.await().toImmutableList(),
-            local = localDef.await().toImmutableList(),
+            music = musicRes?.tracks.orEmpty(),
+            artists = musicRes?.artists.orEmpty(),
+            musicCollections = musicRes?.collections.orEmpty(),
+            radio = radioDef.await(),
+            podcasts = podDef.await(),
+            audiobooks = bookDef.await(),
+            local = localDef.await(),
             isLoading = false,
         )
     }
@@ -394,9 +392,7 @@ class UnifiedRepository(
             emptyList()
         }
         if (remote != null) {
-            val mergedSongs = (remote.topSongs + localMatches)
-                .distinctBy { it.id }
-                .toImmutableList()
+            val mergedSongs = (remote.topSongs + localMatches).distinctBy { it.id }
             val art = remote.artworkUrl.ifBlank { localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty() }
             remote.copy(
                 artworkUrl = art,
@@ -408,7 +404,7 @@ class UnifiedRepository(
                 name = artistName.ifBlank { "Artist" },
                 subtitle = if (localMatches.isNotEmpty()) "${localMatches.size} tracks in library" else "",
                 artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(),
-                topSongs = localMatches.toImmutableList(),
+                topSongs = localMatches,
             )
         }
     }
@@ -439,7 +435,7 @@ class UnifiedRepository(
             MediaType.MUSIC -> {
                 if (collection.id.startsWith("pl_")) {
                     val saved = playlistDao.getPlaylistItems(collection.id).map { it.toModel() }
-                    return@withContext CollectionDetail(collection = collection, items = saved.toImmutableList())
+                    return@withContext CollectionDetail(collection = collection, items = saved)
                 }
                 val res = innerTube.getCollectionDetail(collection.sourceUrl.ifBlank { collection.id })
                 val updatedCol = collection.copy(
@@ -454,8 +450,8 @@ class UnifiedRepository(
                 audioDao.upsertAll(res.tracks.map { it.toEntity() })
                 CollectionDetail(
                     collection = updatedCol,
-                    items = res.tracks.toImmutableList(),
-                    metadataChips = listOfNotNull("${res.tracks.size} tracks".takeIf { res.tracks.isNotEmpty() }, "Music").toImmutableList(),
+                    items = res.tracks,
+                    metadataChips = listOfNotNull("${res.tracks.size} tracks".takeIf { res.tracks.isNotEmpty() }, "Music"),
                 )
             }
             MediaType.PODCAST -> {
@@ -472,12 +468,12 @@ class UnifiedRepository(
                     audioDao.upsertAll(mergedEps.map { it.toEntity() })
                     CollectionDetail(
                         collection = finalShow,
-                        items = mergedEps.toImmutableList(),
-                        metadataChips = listOf("${mergedEps.size} episodes", "RSS 2.0").toImmutableList(),
+                        items = mergedEps,
+                        metadataChips = listOf("${mergedEps.size} episodes", "RSS 2.0"),
                     )
                 } else {
                     val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached.toImmutableList())
+                    CollectionDetail(collection = collection, items = cached)
                 }
             }
             MediaType.AUDIOBOOK -> {
@@ -492,19 +488,19 @@ class UnifiedRepository(
                         if (ex != null) ch.copy(positionMs = ex.positionMs, isPlayed = ex.isPlayed, isDownloaded = ex.isDownloaded, localFilePath = ex.localFilePath) else ch
                     }
                     audioDao.upsertAll(merged.map { it.toEntity() })
-                    remote.copy(collection = finalCol, items = merged.toImmutableList())
+                    remote.copy(collection = finalCol, items = merged)
                 } else if (collection.sourceUrl.contains("rss") || collection.sourceUrl.contains("xml")) {
                     val rss = fetchAndParsePodcastFeed(collection.sourceUrl)
                     val items = rss?.episodes?.map { it.copy(mediaType = MediaType.AUDIOBOOK) }.orEmpty()
-                    CollectionDetail(collection = collection, items = items.toImmutableList())
+                    CollectionDetail(collection = collection, items = items)
                 } else {
                     val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached.toImmutableList())
+                    CollectionDetail(collection = collection, items = cached)
                 }
             }
             else -> {
                 val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                CollectionDetail(collection = collection, items = cached.toImmutableList())
+                CollectionDetail(collection = collection, items = cached)
             }
         }
     }
@@ -624,5 +620,48 @@ class UnifiedRepository(
             refreshed++
         }
         refreshed
+    }
+}
+
+sealed interface DetectedUrl {
+    data class YouTubeMusicTrack(val videoId: String, val originalUrl: String) : DetectedUrl
+    data class YouTubeMusicPlaylist(val playlistId: String, val originalUrl: String) : DetectedUrl
+    data class RadioPlaylistOrStream(val url: String) : DetectedUrl
+    data class LibriVoxBook(val url: String) : DetectedUrl
+    data class PodcastRssFeed(val url: String) : DetectedUrl
+}
+
+object SmartUrlDetector {
+    fun classify(rawUrl: String): DetectedUrl? {
+        val url = rawUrl.trim()
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+            return null
+        }
+        val lower = url.lowercase()
+
+        if ("youtube.com" in lower || "youtu.be" in lower) {
+            val listId = Regex("[?&]list=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1)
+            val videoId = Regex("[?&]v=([a-zA-Z0-9_-]{11})").find(url)?.groupValues?.get(1)
+                ?: Regex("youtu\\.be/([a-zA-Z0-9_-]{11})").find(url)?.groupValues?.get(1)
+            return when {
+                !videoId.isNullOrBlank() -> DetectedUrl.YouTubeMusicTrack(videoId, url)
+                !listId.isNullOrBlank() -> DetectedUrl.YouTubeMusicPlaylist(listId, url)
+                else -> null
+            }
+        }
+
+        if (lower.endsWith(".m3u") || lower.endsWith(".m3u8") || lower.endsWith(".pls") ||
+            lower.endsWith(".asx") || lower.endsWith(".xspf") ||
+            lower.endsWith(".aac") || lower.endsWith(".ogg") ||
+            lower.contains(":8000") || lower.contains("stream") || lower.contains("icecast") || lower.contains("shoutcast")
+        ) {
+            return DetectedUrl.RadioPlaylistOrStream(url)
+        }
+
+        if ("librivox.org" in lower) {
+            return DetectedUrl.LibriVoxBook(url)
+        }
+
+        return DetectedUrl.PodcastRssFeed(url)
     }
 }

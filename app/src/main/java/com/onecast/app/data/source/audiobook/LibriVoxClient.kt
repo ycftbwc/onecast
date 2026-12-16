@@ -5,7 +5,6 @@ import com.onecast.app.core.model.CollectionDetail
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.core.network.NetworkModule
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -128,11 +127,11 @@ object LibriVoxParser {
             language.takeIf { it.isNotBlank() },
             genreLabel.takeIf { it.isNotBlank() },
             "Public Domain",
-        ).toImmutableList()
+        )
 
         return CollectionDetail(
             collection = col,
-            items = chapters.toImmutableList(),
+            items = chapters,
             metadataChips = chips,
         )
     }

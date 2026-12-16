@@ -40,9 +40,6 @@ interface AudioItemDao {
     suspend fun getByArtistName(artistName: String): List<AudioItemEntity>
 
     @Query("SELECT * FROM audio_items WHERE collectionId = :collectionId ORDER BY chapterIndex ASC, publishedAtMs DESC, title ASC")
-    fun observeByCollection(collectionId: String): Flow<List<AudioItemEntity>>
-
-    @Query("SELECT * FROM audio_items WHERE collectionId = :collectionId ORDER BY chapterIndex ASC, publishedAtMs DESC, title ASC")
     suspend fun getByCollection(collectionId: String): List<AudioItemEntity>
 
     @Query("SELECT * FROM audio_items WHERE isDownloaded = 1 ORDER BY updatedAtMs DESC")
@@ -66,9 +63,6 @@ interface AudioItemDao {
     @Query("UPDATE audio_items SET positionMs = :positionMs, durationMs = CASE WHEN :durationMs > 0 THEN :durationMs ELSE durationMs END, updatedAtMs = :now WHERE id = :id")
     suspend fun updatePosition(id: String, positionMs: Long, durationMs: Long = 0L, now: Long = System.currentTimeMillis())
 
-    @Query("UPDATE audio_items SET isPlayed = :played, updatedAtMs = :now WHERE id = :id")
-    suspend fun setPlayed(id: String, played: Boolean, now: Long = System.currentTimeMillis())
-
     @Query("UPDATE audio_items SET isDownloaded = :downloaded, localFilePath = :localPath, updatedAtMs = :now WHERE id = :id")
     suspend fun setDownloaded(id: String, downloaded: Boolean, localPath: String?, now: Long = System.currentTimeMillis())
 
@@ -86,9 +80,6 @@ interface CollectionDao {
 
     @Query("SELECT * FROM collections WHERE id = :id")
     suspend fun getById(id: String): CollectionEntity?
-
-    @Query("SELECT * FROM collections WHERE id = :id")
-    fun observeById(id: String): Flow<CollectionEntity?>
 
     @Query("SELECT * FROM collections WHERE isSubscribed = 1 ORDER BY isPinned DESC, updatedAtMs DESC")
     fun observeSubscribed(): Flow<List<CollectionEntity>>
@@ -111,12 +102,6 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addItem(entry: PlaylistItemEntity)
 
-    @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND itemId = :itemId")
-    suspend fun removeItem(playlistId: String, itemId: String)
-
-    @Query("SELECT a.* FROM audio_items a INNER JOIN playlist_items p ON a.id = p.itemId WHERE p.playlistId = :playlistId ORDER BY p.sortOrder ASC, p.addedAtMs ASC")
-    fun observePlaylistItems(playlistId: String): Flow<List<AudioItemEntity>>
-
     @Query("SELECT a.* FROM audio_items a INNER JOIN playlist_items p ON a.id = p.itemId WHERE p.playlistId = :playlistId ORDER BY p.sortOrder ASC, p.addedAtMs ASC")
     suspend fun getPlaylistItems(playlistId: String): List<AudioItemEntity>
 
@@ -126,9 +111,6 @@ interface PlaylistDao {
 
 @Dao
 interface QueueDao {
-    @Query("SELECT a.* FROM audio_items a INNER JOIN queue_items q ON a.id = q.itemId ORDER BY q.sortOrder ASC")
-    fun observeQueue(): Flow<List<AudioItemEntity>>
-
     @Query("SELECT a.* FROM audio_items a INNER JOIN queue_items q ON a.id = q.itemId ORDER BY q.sortOrder ASC")
     suspend fun getQueueOnce(): List<AudioItemEntity>
 
@@ -192,12 +174,6 @@ interface DownloadDao {
 
 @Dao
 interface CacheDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putApiCache(entry: CacheEntryEntity)
-
-    @Query("SELECT * FROM api_cache WHERE cacheKey = :key")
-    suspend fun getApiCache(key: String): CacheEntryEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putLyrics(entry: LyricsCacheEntity)
 

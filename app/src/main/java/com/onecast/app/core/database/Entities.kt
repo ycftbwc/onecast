@@ -285,14 +285,6 @@ fun DownloadEntity.toModel(): DownloadRecord = DownloadRecord(
     updatedAtMs = updatedAtMs,
 )
 
-@Entity(tableName = "api_cache")
-data class CacheEntryEntity(
-    @PrimaryKey val cacheKey: String,
-    val payload: String,
-    val fetchedAtMs: Long,
-    val ttlMs: Long,
-)
-
 @Entity(tableName = "lyrics_cache")
 data class LyricsCacheEntity(
     @PrimaryKey val itemId: String,

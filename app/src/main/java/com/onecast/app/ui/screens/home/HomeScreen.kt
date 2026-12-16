@@ -59,9 +59,8 @@ import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
-import kotlinx.collections.immutable.persistentListOf
 
-private val HOME_FILTERS = persistentListOf("All", "Music", "Radio", "Podcasts", "Books", "Offline")
+private val HOME_FILTERS = listOf("All", "Music", "Radio", "Podcasts", "Books", "Offline")
 
 @Composable
 fun HomeScreen(

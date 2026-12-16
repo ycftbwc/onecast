@@ -493,138 +493,33 @@ fun SettingsScreen(
     }
 
     if (showWifiQualityDialog) {
-        QualityPickerDialog("Wi-Fi Audio Quality", settings.wifiQuality, { onSelectWifiQuality(it); showWifiQualityDialog = false }) { showWifiQualityDialog = false }
+        RadioPickerDialog("Wi-Fi Audio Quality", AudioQuality.entries, settings.wifiQuality, { it.label }, { onSelectWifiQuality(it); showWifiQualityDialog = false }) { showWifiQualityDialog = false }
     }
     if (showCellQualityDialog) {
-        QualityPickerDialog("Cellular Audio Quality", settings.cellularQuality, { onSelectCellularQuality(it); showCellQualityDialog = false }) { showCellQualityDialog = false }
+        RadioPickerDialog("Cellular Audio Quality", AudioQuality.entries, settings.cellularQuality, { it.label }, { onSelectCellularQuality(it); showCellQualityDialog = false }) { showCellQualityDialog = false }
     }
     if (showCacheLimitDialog) {
         val options = listOf(
             AudioSettings.CACHE_UNLIMITED to "Unlimited (No eviction)",
-            1L * 1024L * 1024L * 1024L to "1 GB",
-            2L * 1024L * 1024L * 1024L to "2 GB",
-            4L * 1024L * 1024L * 1024L to "4 GB",
-            8L * 1024L * 1024L * 1024L to "8 GB",
-            16L * 1024L * 1024L * 1024L to "16 GB",
+            1L shl 30 to "1 GB",
+            2L shl 30 to "2 GB",
+            4L shl 30 to "4 GB",
+            8L shl 30 to "8 GB",
+            16L shl 30 to "16 GB",
         )
-        AlertDialog(
-            onDismissRequest = { showCacheLimitDialog = false },
-            title = { Text("Stream Cache Limit") },
-            text = {
-                Column {
-                    options.forEach { (bytes, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectCacheLimit(bytes); showCacheLimitDialog = false }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = settings.cacheLimitBytes == bytes, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showCacheLimitDialog = false }) { Text("Close") } },
-        )
+        RadioPickerDialog("Stream Cache Limit", options, options.firstOrNull { it.first == settings.cacheLimitBytes } ?: options.first(), { it.second }, { onSelectCacheLimit(it.first); showCacheLimitDialog = false }) { showCacheLimitDialog = false }
     }
     if (showThemeDialog) {
-        AlertDialog(
-            onDismissRequest = { showThemeDialog = false },
-            title = { Text("Appearance") },
-            text = {
-                Column {
-                    AppThemeMode.entries.forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectTheme(mode); showThemeDialog = false }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = settings.themeMode == mode, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(mode.label)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text("Close") } },
-        )
+        RadioPickerDialog("Appearance", AppThemeMode.entries, settings.themeMode, { it.label }, { onSelectTheme(it); showThemeDialog = false }) { showThemeDialog = false }
     }
     if (showCrossfadeDialog) {
-        AlertDialog(
-            onDismissRequest = { showCrossfadeDialog = false },
-            title = { Text("Track Crossfade") },
-            text = {
-                Column {
-                    listOf(0, 2, 4, 6, 8, 12).forEach { sec ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectCrossfade(sec); showCrossfadeDialog = false }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = settings.crossfadeSeconds == sec, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (sec == 0) "Off" else "$sec seconds")
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showCrossfadeDialog = false }) { Text("Close") } },
-        )
+        RadioPickerDialog("Track Crossfade", listOf(0, 2, 4, 6, 8, 12), settings.crossfadeSeconds, { if (it == 0) "Off" else "$it seconds" }, { onSelectCrossfade(it); showCrossfadeDialog = false }) { showCrossfadeDialog = false }
     }
     if (showStartTabDialog) {
-        AlertDialog(
-            onDismissRequest = { showStartTabDialog = false },
-            title = { Text("Start Page") },
-            text = {
-                Column {
-                    StartTabOption.entries.forEach { opt ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectStartTab(opt); showStartTabDialog = false }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = settings.startTab == opt, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(opt.label)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showStartTabDialog = false }) { Text("Close") } },
-        )
+        RadioPickerDialog("Start Page", StartTabOption.entries, settings.startTab, { it.label }, { onSelectStartTab(it); showStartTabDialog = false }) { showStartTabDialog = false }
     }
     if (showTapActionDialog) {
-        AlertDialog(
-            onDismissRequest = { showTapActionDialog = false },
-            title = { Text("Playlist Track Tap Action") },
-            text = {
-                Column {
-                    PlaylistTapAction.entries.forEach { act ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectPlaylistTapAction(act); showTapActionDialog = false }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = settings.playlistTapAction == act, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(act.label)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showTapActionDialog = false }) { Text("Close") } },
-        )
+        RadioPickerDialog("Playlist Track Tap Action", PlaylistTapAction.entries, settings.playlistTapAction, { it.label }, { onSelectPlaylistTapAction(it); showTapActionDialog = false }) { showTapActionDialog = false }
     }
     if (showLbDialog) {
         var token by remember { mutableStateOf(settings.listenBrainzToken) }
@@ -762,10 +657,12 @@ private fun SettingSwitchRow(
 }
 
 @Composable
-private fun QualityPickerDialog(
+private fun <T> RadioPickerDialog(
     title: String,
-    selected: AudioQuality,
-    onSelect: (AudioQuality) -> Unit,
+    options: List<T>,
+    selected: T,
+    labelOf: (T) -> String,
+    onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -773,17 +670,17 @@ private fun QualityPickerDialog(
         title = { Text(title) },
         text = {
             Column {
-                AudioQuality.entries.forEach { q ->
+                options.forEach { option ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(q) }
+                            .clickable { onSelect(option) }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = selected == q, onClick = null)
+                        RadioButton(selected = selected == option, onClick = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(q.label)
+                        Text(labelOf(option))
                     }
                 }
             }
