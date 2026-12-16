@@ -267,7 +267,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
             PlaylistTapAction.PLAY_SINGLE -> playItem(item, listOf(item))
             PlaylistTapAction.ADD_TO_QUEUE -> {
                 player.addToQueueEnd(item)
-                _snackbarMessage.value = "Added "${item.title}" to queue"
+                _snackbarMessage.value = "Added '${item.title}' to queue"
             }
         }
     }

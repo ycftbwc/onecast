@@ -468,7 +468,7 @@ class UnifiedRepository(
                 ?: return@withContext Result.failure(IllegalStateException("Could not resolve metadata from external music link"))
             val res = innerTube.searchMusic(query, songsOnly = true)
             val best = res.tracks.firstOrNull()
-                ?: return@withContext Result.failure(IllegalStateException("No playable match found for "$query""))
+                ?: return@withContext Result.failure(IllegalStateException("No playable match found for '$query'"))
             saveAudioItem(best.copy(isLiked = true))
             return@withContext Result.success("Matched & saved: ${best.title}")
         }
