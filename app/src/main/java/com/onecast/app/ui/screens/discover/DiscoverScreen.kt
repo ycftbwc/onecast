@@ -281,7 +281,7 @@ fun DiscoverScreen(
                         onDownloadClick = { onDownloadItem(track) },
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                item(key = "feat_music_sp") { Spacer(Modifier.height(14.dp)) }
             }
 
             item(key = "feat_radio_h") { SectionTitle("Top World Radio") }
