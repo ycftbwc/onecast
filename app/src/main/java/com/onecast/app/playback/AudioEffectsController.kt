@@ -1,23 +1,16 @@
 package com.onecast.app.playback
-
-import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
-import android.media.audiofx.LoudnessEnhancer
-import android.media.audiofx.Virtualizer
-import com.onecast.app.core.model.AudioSettings
-
+import android.media.audiofx.BassBoost; import android.media.audiofx.Equalizer; import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Virtualizer; import com.onecast.app.core.model.AudioSettings
 data class EqPreset(
     val name: String,
     val bandOffsetsMb: List<Int>,
 )
-
 class AudioEffectsController {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var attachedSessionId: Int = 0
-
     companion object {
         val PRESETS: List<EqPreset> = listOf(
             EqPreset("Flat", listOf(0, 0, 0, 0, 0)),
@@ -46,7 +39,6 @@ class AudioEffectsController {
             EqPreset("Loudness (V-Shape)", listOf(550, 200, -250, 300, 550)),
         )
     }
-
     fun attachSession(sessionId: Int, settings: AudioSettings) {
         if (sessionId <= 0) return
         if (attachedSessionId != sessionId) {
@@ -59,7 +51,6 @@ class AudioEffectsController {
         }
         applySettings(settings)
     }
-
     fun applySettings(settings: AudioSettings) {
         runCatching {
             equalizer?.let { eq ->
@@ -79,18 +70,14 @@ class AudioEffectsController {
             bassBoost?.let { bb ->
                 val active = settings.eqEnabled && settings.bassBoostStrength > 0
                 bb.enabled = active
-                if (active && bb.strengthSupported) {
-                    bb.setStrength(settings.bassBoostStrength.coerceIn(0, 1000).toShort())
-                }
+                if (active && bb.strengthSupported) bb.setStrength(settings.bassBoostStrength.coerceIn(0, 1000).toShort())
             }
         }
         runCatching {
             virtualizer?.let { vz ->
                 val active = settings.eqEnabled && settings.virtualizerStrength > 0
                 vz.enabled = active
-                if (active && vz.strengthSupported) {
-                    vz.setStrength(settings.virtualizerStrength.coerceIn(0, 1000).toShort())
-                }
+                if (active && vz.strengthSupported) vz.setStrength(settings.virtualizerStrength.coerceIn(0, 1000).toShort())
             }
         }
         runCatching {
@@ -102,13 +89,10 @@ class AudioEffectsController {
                     else -> 0
                 }
                 le.enabled = gain > 0
-                if (gain > 0) {
-                    le.setTargetGain(gain)
-                }
+                if (gain > 0) le.setTargetGain(gain)
             }
         }
     }
-
     fun release() {
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }

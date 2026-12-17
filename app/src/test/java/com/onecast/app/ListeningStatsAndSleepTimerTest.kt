@@ -1,15 +1,8 @@
 package com.onecast.app
-
-import com.onecast.app.core.model.HistoryEntry
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.data.repository.StatsCalculator
-import com.onecast.app.playback.SleepFadeCurve
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import com.onecast.app.core.model.HistoryEntry; import com.onecast.app.core.model.MediaType; import com.onecast.app.data.repository.StatsCalculator
+import com.onecast.app.playback.SleepFadeCurve; import org.junit.Assert.assertEquals; import org.junit.Assert.assertTrue
 import org.junit.Test
-
 class ListeningStatsAndSleepTimerTest {
-
     @Test
     fun `calculates weekly duration, breakdown, and daily streak`() {
         val dayMs = 24L * 3600L * 1000L
@@ -25,7 +18,6 @@ class ListeningStatsAndSleepTimerTest {
         assertEquals(180_000L, stats.byTypeMs[MediaType.MUSIC])
         assertEquals(600_000L, stats.byTypeMs[MediaType.PODCAST])
     }
-
     @Test
     fun `sleep timer fade curve smoothly ramps down inside 15s window`() {
         assertEquals(1.0f, SleepFadeCurve.computeVolume(20_000L), 0.001f)

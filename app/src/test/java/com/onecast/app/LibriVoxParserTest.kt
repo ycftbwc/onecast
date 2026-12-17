@@ -1,12 +1,7 @@
 package com.onecast.app
-
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.data.source.audiobook.LibriVoxParser
-import org.junit.Assert.assertEquals
+import com.onecast.app.core.model.MediaType; import com.onecast.app.data.source.audiobook.LibriVoxParser; import org.junit.Assert.assertEquals
 import org.junit.Test
-
 class LibriVoxParserTest {
-
     @Test
     fun `parses LibriVox JSON and falls back to Archive org cover`() {
         val json = """
@@ -30,7 +25,6 @@ class LibriVoxParserTest {
           ]
         }
         """.trimIndent()
-
         val books = LibriVoxParser.parseBooksJson(json)
         assertEquals(1, books.size)
         val detail = books[0]

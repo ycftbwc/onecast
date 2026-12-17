@@ -1,8 +1,5 @@
 package com.onecast.app.core.model
-
-import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
-
+import androidx.compose.runtime.Immutable; import kotlinx.serialization.Serializable
 enum class MediaType {
     MUSIC,
     RADIO,
@@ -11,33 +8,28 @@ enum class MediaType {
     LOCAL,
     RECORDING,
 }
-
 enum class AudioQuality(val label: String, val shortLabel: String, val maxBitrateKbps: Int) {
     LOSSLESS_HIGH("Highest Available", "High", 1000),
     HIGH_192("High (192 kbps)", "192k", 192),
     MEDIUM_128("Balanced (128 kbps)", "128k", 128),
     DATA_SAVER_64("Data Saver (64 kbps)", "64k", 64),
 }
-
 enum class AppThemeMode(val label: String) {
     DARK("Studio Dark"),
     AMOLED("AMOLED Black"),
     LIGHT("Daylight"),
 }
-
 enum class StartTabOption(val label: String) {
     HOME("Home"),
     DISCOVER("Directory"),
     LIBRARY("Library"),
     OFFLINE("Offline"),
 }
-
 enum class PlaylistTapAction(val label: String) {
     PLAY_COLLECTION("Play from here (queue collection)"),
     PLAY_SINGLE("Play tapped track only"),
     ADD_TO_QUEUE("Add tapped track to queue"),
 }
-
 enum class DownloadState {
     NONE,
     QUEUED,
@@ -46,7 +38,6 @@ enum class DownloadState {
     COMPLETED,
     FAILED,
 }
-
 @Immutable
 data class AudioItem(
     val id: String,
@@ -80,7 +71,6 @@ data class AudioItem(
     val isResumeSupported: Boolean
         get() = mediaType == MediaType.PODCAST || mediaType == MediaType.AUDIOBOOK
 }
-
 @Immutable
 data class CollectionItem(
     val id: String,
@@ -98,14 +88,12 @@ data class CollectionItem(
     val totalDurationMs: Long = 0L,
     val tags: String = "",
 )
-
 @Immutable
 data class CollectionDetail(
     val collection: CollectionItem,
     val items: List<AudioItem> = emptyList(),
     val metadataChips: List<String> = emptyList(),
 )
-
 @Immutable
 data class ArtistSummary(
     val id: String,
@@ -113,7 +101,6 @@ data class ArtistSummary(
     val subtitle: String = "",
     val artworkUrl: String = "",
 )
-
 @Immutable
 data class ArtistDetail(
     val id: String,
@@ -126,7 +113,6 @@ data class ArtistDetail(
     val singles: List<CollectionItem> = emptyList(),
     val relatedArtists: List<ArtistSummary> = emptyList(),
 )
-
 @Immutable
 @Serializable
 data class Chapter(
@@ -136,13 +122,11 @@ data class Chapter(
     val imageUrl: String = "",
     val url: String = "",
 )
-
 @Immutable
 data class LyricsLine(
     val timeMs: Long,
     val text: String,
 )
-
 @Immutable
 data class LyricsResult(
     val syncedLines: List<LyricsLine> = emptyList(),
@@ -150,7 +134,6 @@ data class LyricsResult(
     val source: String = "",
     val isInstrumental: Boolean = false,
 )
-
 @Immutable
 data class TranscriptCue(
     val startMs: Long,
@@ -158,7 +141,6 @@ data class TranscriptCue(
     val text: String,
     val speaker: String = "",
 )
-
 @Immutable
 data class Bookmark(
     val id: String,
@@ -169,14 +151,12 @@ data class Bookmark(
     val note: String,
     val createdAtMs: Long,
 )
-
 @Immutable
 data class SponsorSegment(
     val startMs: Long,
     val endMs: Long,
     val category: String,
 )
-
 @Immutable
 data class DownloadRecord(
     val itemId: String,
@@ -192,7 +172,6 @@ data class DownloadRecord(
     val localPath: String? = null,
     val updatedAtMs: Long = 0L,
 )
-
 @Immutable
 data class HistoryEntry(
     val id: Long,
@@ -204,7 +183,6 @@ data class HistoryEntry(
     val playedAtMs: Long,
     val durationListenedMs: Long,
 )
-
 @Immutable
 data class ListeningStats(
     val weekDurationMs: Long = 0L,
@@ -213,60 +191,30 @@ data class ListeningStats(
     val byTypeMs: Map<MediaType, Long> = emptyMap(),
     val topItems: List<AudioItem> = emptyList(),
 )
-
 @Immutable
 data class AudioSettings(
-    val wifiQuality: AudioQuality = AudioQuality.LOSSLESS_HIGH,
-    val cellularQuality: AudioQuality = AudioQuality.HIGH_192,
-    val cacheLimitBytes: Long = CACHE_UNLIMITED,
-    val downloadWifiOnly: Boolean = true,
-    val loudnessNormalization: Boolean = false,
-    val disableDrcAudio: Boolean = false,
-    val skipSilence: Boolean = false,
-    val defaultMusicSpeed: Float = 1.0f,
-    val defaultPodcastSpeed: Float = 1.25f,
-    val defaultAudiobookSpeed: Float = 1.15f,
-    val playbackPitch: Float = 1.0f,
-    val skipBackSeconds: Int = 10,
-    val skipForwardSeconds: Int = 30,
-    val autoRewindOnResumeSeconds: Int = 5,
-    val autoplayEnabled: Boolean = true,
-    val noAutomaticMix: Boolean = false,
-    val eqEnabled: Boolean = false,
-    val eqPresetIndex: Int = 0,
-    val eqBandLevels: List<Int> = listOf(0, 0, 0, 0, 0),
-    val bassBoostStrength: Int = 0,
-    val virtualizerStrength: Int = 0,
-    val loudnessGainMb: Int = 0,
-    val crossfadeSeconds: Int = 0,
-    val rememberRepeatMode: Boolean = true,
-    val rememberShuffleState: Boolean = true,
-    val savedRepeatMode: Int = 0,
-    val savedShuffleEnabled: Boolean = false,
-    val pauseWhenMuted: Boolean = false,
-    val disableAudioDucking: Boolean = false,
-    val showMiniPlayerPrevNext: Boolean = false,
-    val swipeDownToDismissMiniPlayer: Boolean = true,
-    val disableSwipeToChangeTrack: Boolean = false,
-    val sponsorBlockEnabled: Boolean = true,
-    val smartDownloadsEnabled: Boolean = false,
-    val smartDownloadsLimit: Int = 25,
-    val forcePortrait: Boolean = false,
-    val alwaysFullscreen: Boolean = false,
-    val keepScreenOnLyrics: Boolean = true,
-    val startTab: StartTabOption = StartTabOption.HOME,
-    val playlistTapAction: PlaylistTapAction = PlaylistTapAction.PLAY_COLLECTION,
-    val listenBrainzToken: String = "",
-    val themeMode: AppThemeMode = AppThemeMode.DARK,
-    val shakeToExtendSleep: Boolean = true,
-    val localFolderUris: List<String> = emptyList(),
+    val wifiQuality: AudioQuality = AudioQuality.LOSSLESS_HIGH, val cellularQuality: AudioQuality = AudioQuality.HIGH_192,
+    val cacheLimitBytes: Long = CACHE_UNLIMITED, val downloadWifiOnly: Boolean = true,
+    val loudnessNormalization: Boolean = false, val disableDrcAudio: Boolean = false, val skipSilence: Boolean = false,
+    val defaultMusicSpeed: Float = 1.0f, val defaultPodcastSpeed: Float = 1.25f, val defaultAudiobookSpeed: Float = 1.15f,
+    val playbackPitch: Float = 1.0f, val skipBackSeconds: Int = 10, val skipForwardSeconds: Int = 30,
+    val autoRewindOnResumeSeconds: Int = 5, val autoplayEnabled: Boolean = true, val noAutomaticMix: Boolean = false,
+    val eqEnabled: Boolean = false, val eqPresetIndex: Int = 0, val eqBandLevels: List<Int> = listOf(0, 0, 0, 0, 0),
+    val bassBoostStrength: Int = 0, val virtualizerStrength: Int = 0, val loudnessGainMb: Int = 0, val crossfadeSeconds: Int = 0,
+    val rememberRepeatMode: Boolean = true, val rememberShuffleState: Boolean = true,
+    val savedRepeatMode: Int = 0, val savedShuffleEnabled: Boolean = false,
+    val pauseWhenMuted: Boolean = false, val disableAudioDucking: Boolean = false,
+    val showMiniPlayerPrevNext: Boolean = false, val swipeDownToDismissMiniPlayer: Boolean = true,
+    val disableSwipeToChangeTrack: Boolean = false, val sponsorBlockEnabled: Boolean = true,
+    val smartDownloadsEnabled: Boolean = false, val smartDownloadsLimit: Int = 25,
+    val forcePortrait: Boolean = false, val alwaysFullscreen: Boolean = false, val keepScreenOnLyrics: Boolean = true,
+    val startTab: StartTabOption = StartTabOption.HOME, val playlistTapAction: PlaylistTapAction = PlaylistTapAction.PLAY_COLLECTION,
+    val listenBrainzToken: String = "", val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val shakeToExtendSleep: Boolean = true, val localFolderUris: List<String> = emptyList(),
     val podcastAutoDownload: Boolean = false,
 ) {
-    companion object {
-        const val CACHE_UNLIMITED = -1L
-    }
+    companion object { const val CACHE_UNLIMITED = -1L }
 }
-
 @Immutable
 data class SearchResults(
     val query: String = "",

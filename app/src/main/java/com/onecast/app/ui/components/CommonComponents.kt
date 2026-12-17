@@ -1,79 +1,30 @@
 package com.onecast.app.ui.components
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.ui.theme.CrimsonContainer
-import com.onecast.app.ui.theme.CrimsonPrimary
+import androidx.compose.foundation.BorderStroke; import androidx.compose.foundation.ExperimentalFoundationApi; import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable; import androidx.compose.foundation.combinedClickable; import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement; import androidx.compose.foundation.layout.Box; import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column; import androidx.compose.foundation.layout.PaddingValues; import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer; import androidx.compose.foundation.layout.fillMaxSize; import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height; import androidx.compose.foundation.layout.heightIn; import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size; import androidx.compose.foundation.layout.width; import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow; import androidx.compose.foundation.lazy.items; import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape; import androidx.compose.material.icons.Icons; import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MenuBook; import androidx.compose.material.icons.rounded.MoreVert; import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.OfflinePin; import androidx.compose.material.icons.rounded.Pause; import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts; import androidx.compose.material.icons.rounded.Radio; import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings; import androidx.compose.material.icons.rounded.SkipNext; import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Icon; import androidx.compose.material3.IconButton; import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface; import androidx.compose.material3.Text; import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue; import androidx.compose.runtime.mutableFloatStateOf; import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember; import androidx.compose.runtime.setValue; import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier; import androidx.compose.ui.draw.clip; import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius; import androidx.compose.ui.geometry.Offset; import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush; import androidx.compose.ui.graphics.Color; import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector; import androidx.compose.ui.input.pointer.pointerInput; import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext; import androidx.compose.ui.text.font.FontWeight; import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp; import androidx.compose.ui.unit.dp; import coil.compose.AsyncImage
+import coil.request.ImageRequest; import com.onecast.app.core.model.AudioItem; import com.onecast.app.core.model.CollectionItem
+import com.onecast.app.core.model.MediaType; import com.onecast.app.ui.theme.CrimsonContainer; import com.onecast.app.ui.theme.CrimsonPrimary
 import kotlin.math.abs
-
 fun formatDuration(ms: Long): String {
     if (ms <= 0L) return "00:00"
     val totalSec = ms / 1000L
@@ -86,21 +37,54 @@ fun formatDuration(ms: Long): String {
         "%02d:%02d".format(mins, secs)
     }
 }
-
 fun mediaTypeIcon(type: MediaType): ImageVector = when (type) {
     MediaType.MUSIC, MediaType.LOCAL -> Icons.Rounded.MusicNote
     MediaType.RADIO, MediaType.RECORDING -> Icons.Rounded.Radio
     MediaType.PODCAST -> Icons.Rounded.Podcasts
     MediaType.AUDIOBOOK -> Icons.Rounded.MenuBook
 }
-
 fun mediaTypeTint(type: MediaType): Color = when (type) {
     MediaType.MUSIC, MediaType.LOCAL -> Color(0xFF4338CA)
     MediaType.RADIO, MediaType.RECORDING -> Color(0xFF9F1239)
     MediaType.PODCAST -> Color(0xFF065F46)
     MediaType.AUDIOBOOK -> Color(0xFF92400E)
 }
-
+/** "Author · Subtitle" line shared by collection cards/rows (optionally with tags appended). */
+fun collectionMetaLine(collection: CollectionItem, includeTags: Boolean = false): String {
+    val base = when {
+        collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
+            if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
+        else -> collection.subtitle.ifBlank { collection.author }
+    }
+    return if (includeTags && collection.tags.isNotBlank()) {
+        listOf(base, collection.tags).filter { it.isNotBlank() }.joinToString(" · ")
+    } else {
+        base
+    }
+}
+/** Shared list section that renders [entries] as tap/long-press rows with active & download affordances. */
+fun LazyListScope.AudioItemEntries(
+    entries: List<AudioItem>,
+    keyPrefix: String,
+    activeItemId: String?,
+    isPlaying: Boolean,
+    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: ((AudioItem) -> Unit)? = null,
+    playAsSingle: Boolean = false,
+    queue: List<AudioItem> = entries,
+) {
+    items(entries, key = { "${keyPrefix}_${it.id}" }) { item ->
+        AudioItemRow(
+            item = item,
+            isPlayingNow = isPlaying,
+            isActiveItem = item.id == activeItemId,
+            onClick = { onPlayItem(item, if (playAsSingle) listOf(item) else queue) },
+            onMenuClick = { onOpenMenu(item) },
+            onDownloadClick = onDownloadItem?.let { action -> { action(item) } },
+        )
+    }
+}
 @Composable
 fun ArtworkImage(
     url: String,
@@ -113,8 +97,7 @@ fun ArtworkImage(
     val shape = RoundedCornerShape(cornerRadius)
     var imageLoaded by remember(url) { mutableStateOf(false) }
     BoxWithConstraints(
-        modifier = modifier
-            .clip(shape)
+        modifier = modifier.clip(shape)
             .background(
                 Brush.linearGradient(
                     listOf(mediaTypeTint(mediaType).copy(alpha = 0.72f), MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -124,28 +107,11 @@ fun ArtworkImage(
     ) {
         if (url.isBlank() || !imageLoaded) {
             val fallbackIconSize = (minOf(maxWidth, maxHeight) * 0.44f).coerceIn(20.dp, 148.dp)
-            Icon(
-                imageVector = mediaTypeIcon(mediaType),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.72f),
-                modifier = Modifier.size(fallbackIconSize),
-            )
+            Icon(imageVector = mediaTypeIcon(mediaType), contentDescription = null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(fallbackIconSize))
         }
-        if (url.isNotBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(url)
-                    .build(),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        if (url.isNotBlank()) AsyncImage(model = ImageRequest.Builder(context).data(url).build(), contentDescription = contentDescription, contentScale = ContentScale.Crop, onSuccess = { imageLoaded = true }, onError = { imageLoaded = false }, modifier = Modifier.fillMaxSize())
     }
 }
-
 @Composable
 fun LiveEqualizerBars(
     isPlaying: Boolean,
@@ -153,8 +119,7 @@ fun LiveEqualizerBars(
     color: Color = CrimsonPrimary,
 ) {
     Box(
-        modifier = modifier
-            .size(18.dp)
+        modifier = modifier.size(18.dp)
             .drawBehind {
                 val h1 = if (isPlaying) size.height * 0.55f else size.height * 0.28f
                 val h2 = if (isPlaying) size.height * 0.95f else size.height * 0.48f
@@ -167,7 +132,6 @@ fun LiveEqualizerBars(
             },
     )
 }
-
 @Composable
 fun OneCastTopBar(
     title: String,
@@ -176,26 +140,15 @@ fun OneCastTopBar(
     onSettingsClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showBrandMark) {
             Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(CrimsonContainer),
+                modifier = Modifier.size(30.dp).clip(CircleShape).background(CrimsonContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
+                Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(10.dp))
         }
@@ -207,23 +160,10 @@ fun OneCastTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onSearchClick, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Search",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        IconButton(onClick = onSearchClick, modifier = Modifier.size(48.dp)) { Icon(imageVector = Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface) }
+        IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) { Icon(imageVector = Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface) }
     }
 }
-
 @Composable
 fun FilterChipStrip(
     options: List<String>,
@@ -244,25 +184,13 @@ fun FilterChipStrip(
                 shape = CircleShape,
                 color = bg,
                 border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .heightIn(min = 38.dp)
-                    .clip(CircleShape)
-                    .clickable { onSelect(index) },
+                modifier = Modifier.heightIn(min = 38.dp).clip(CircleShape).clickable { onSelect(index) },
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = options[index],
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = fg,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
-                }
+                Box(contentAlignment = Alignment.Center) { Text(text = options[index], style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) }
             }
         }
     }
 }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AudioItemRow(
@@ -275,9 +203,7 @@ fun AudioItemRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onMenuClick,
@@ -292,16 +218,7 @@ fun AudioItemRow(
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (item.isLive) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(3.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(CrimsonPrimary),
-                )
-            }
+            if (item.isLive) Box(modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).clip(CircleShape).background(CrimsonPrimary))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -325,38 +242,15 @@ fun AudioItemRow(
             Spacer(Modifier.width(8.dp))
             LiveEqualizerBars(isPlaying = isPlayingNow)
         }
-        if (item.isDownloaded) {
-            Icon(
-                imageVector = Icons.Rounded.OfflinePin,
-                contentDescription = "Downloaded",
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier
-                    .padding(start = 6.dp)
-                    .size(18.dp),
-            )
-        } else if (onDownloadClick != null && !item.isLive) {
-            IconButton(onClick = onDownloadClick, modifier = Modifier.size(44.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = "Download",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+        if (item.isDownloaded) Icon(imageVector = Icons.Rounded.OfflinePin, contentDescription = "Downloaded", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+        else if (onDownloadClick != null && !item.isLive) {
+            IconButton(onClick = onDownloadClick, modifier = Modifier.size(44.dp)) { Icon(imageVector = Icons.Rounded.Download, contentDescription = "Download", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) }
         }
         if (onMenuClick != null) {
-            IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) { Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
         }
     }
 }
-
 @Composable
 fun MiniPlayerBar(
     item: AudioItem,
@@ -379,15 +273,12 @@ fun MiniPlayerBar(
     var dragY by remember { mutableFloatStateOf(0f) }
     val trackBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val barColor = CrimsonContainer
-
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
             .graphicsLayer {
                 translationY = dragY.coerceIn(-48f, 180f)
                 alpha = if (dragY > 0f) (1f - (dragY / 220f)).coerceIn(0.2f, 1f) else 1f
@@ -399,9 +290,7 @@ fun MiniPlayerBar(
                         when {
                             dragY < -50f && abs(dragY) >= abs(dragX) -> onOpenNowPlaying()
                             swipeDownToDismiss && dragY > 90f -> onDismissMiniPlayer()
-                            !disableSwipeToSkip && abs(dragX) > 100f && abs(dragX) > abs(dragY) -> {
-                                if (dragX < 0f) onSkipNext() else onSkipPrevious()
-                            }
+                            !disableSwipeToSkip && abs(dragX) > 100f && abs(dragX) > abs(dragY) -> if (dragX < 0f) onSkipNext() else onSkipPrevious()
                         }
                         dragX = 0f
                         dragY = 0f
@@ -424,9 +313,7 @@ fun MiniPlayerBar(
     ) {
         Column {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkImage(
@@ -460,27 +347,15 @@ fun MiniPlayerBar(
                     )
                 }
                 if (showPrevNext) {
-                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, "Previous", tint = MaterialTheme.colorScheme.onSurface)
-                    }
+                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.SkipPrevious, "Previous", tint = MaterialTheme.colorScheme.onSurface) }
                 }
-                IconButton(onClick = onTogglePlay, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                IconButton(onClick = onTogglePlay, modifier = Modifier.size(44.dp)) { Icon(imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play", tint = MaterialTheme.colorScheme.onSurface) }
                 if (showPrevNext) {
-                    IconButton(onClick = onSkipNext, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.SkipNext, "Next", tint = MaterialTheme.colorScheme.onSurface)
-                    }
+                    IconButton(onClick = onSkipNext, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.SkipNext, "Next", tint = MaterialTheme.colorScheme.onSurface) }
                 }
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
+                modifier = Modifier.fillMaxWidth().height(2.5.dp)
                     .drawBehind {
                         drawRect(trackBg)
                         drawRect(barColor, size = Size(size.width * progress, size.height))

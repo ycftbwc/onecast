@@ -1,18 +1,8 @@
 package com.onecast.app.data.source.music
-
-import android.content.ContentUris
-import android.content.Context
-import android.media.MediaMetadataRetriever
-import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
-import androidx.documentfile.provider.DocumentFile
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.MediaType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-
+import android.content.ContentUris; import android.content.Context; import android.media.MediaMetadataRetriever
+import android.net.Uri; import android.os.Build; import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile; import com.onecast.app.core.model.AudioItem; import com.onecast.app.core.model.MediaType
+import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.withContext; import java.io.File
 object LocalAudioMetadataFilter {
     private val UNKNOWN_TOKENS = setOf(
         "",
@@ -24,7 +14,6 @@ object LocalAudioMetadataFilter {
         "null",
         "local artist",
     )
-
     private val JUNK_PATH_SEGMENTS = listOf(
         "/recordings",
         "/callrecordings",
@@ -48,7 +37,6 @@ object LocalAudioMetadataFilter {
         "call_rec",
         "audiorecorder",
     )
-
     private val GENERIC_ALBUMS = setOf(
         "download",
         "downloads",
@@ -58,23 +46,19 @@ object LocalAudioMetadataFilter {
         "sound_recorder",
         "audiorecorder",
     )
-
     fun cleanTag(value: String?): String {
         val trimmed = value?.trim().orEmpty()
         return if (trimmed.lowercase() in UNKNOWN_TOKENS) "" else trimmed
     }
-
     fun cleanAlbum(album: String?): String {
         val cleaned = cleanTag(album)
         return if (cleaned.lowercase() in GENERIC_ALBUMS) "" else cleaned
     }
-
     fun isJunkPath(path: String?): Boolean {
         if (path.isNullOrBlank()) return false
         val normalized = path.replace('\\', '/').lowercase()
         return JUNK_PATH_SEGMENTS.any { normalized.contains(it) }
     }
-
     fun isValidMetadata(
         title: String?,
         artist: String?,
@@ -88,13 +72,10 @@ object LocalAudioMetadataFilter {
         return validTitle && validArtist
     }
 }
-
 class LocalAudioScanner(private val context: Context) {
-
     suspend fun scanDeviceAndFolders(folderUris: List<String>): List<AudioItem> = withContext(Dispatchers.IO) {
         val results = mutableListOf<AudioItem>()
         val seenUris = hashSetOf<String>()
-
         runCatching {
             val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -115,7 +96,6 @@ class LocalAudioScanner(private val context: Context) {
                 "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
                 "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
                 "${MediaStore.Audio.Media.IS_RINGTONE} = 0"
-
             context.contentResolver.query(
                 collection,
                 projection,
@@ -131,7 +111,6 @@ class LocalAudioScanner(private val context: Context) {
                 val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                 val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
-
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
                     val contentUri = ContentUris.withAppendedId(collection, id).toString()
@@ -140,44 +119,24 @@ class LocalAudioScanner(private val context: Context) {
                     val rawArtist = cursor.getString(artistCol)
                     val rawAlbum = cursor.getString(albumCol)
                     val path = if (dataCol >= 0) cursor.getString(dataCol) else null
-
-                    if (!LocalAudioMetadataFilter.isValidMetadata(rawTitle, rawArtist, rawAlbum, path)) {
-                        continue
-                    }
-
+                    if (!LocalAudioMetadataFilter.isValidMetadata(rawTitle, rawArtist, rawAlbum, path)) continue
                     val title = LocalAudioMetadataFilter.cleanTag(rawTitle)
                     val artist = LocalAudioMetadataFilter.cleanTag(rawArtist)
                     val album = LocalAudioMetadataFilter.cleanAlbum(rawAlbum)
                     val albumId = cursor.getLong(albumIdCol)
                     val durationMs = cursor.getLong(durCol).coerceAtLeast(0L)
                     val mime = if (mimeCol >= 0) cursor.getString(mimeCol).orEmpty() else ""
-
                     val classifiedType = classifyPath(path, durationMs)
                     val artUri = ContentUris.withAppendedId(
                         Uri.parse("content://media/external/audio/albumart"),
                         albumId,
                     ).toString()
-
                     results.add(
-                        AudioItem(
-                            id = "local_$id",
-                            mediaType = classifiedType,
-                            title = title,
-                            subtitle = if (album.isNotBlank()) "$artist · $album" else artist,
-                            artistOrAuthor = artist,
-                            collectionTitle = album,
-                            artworkUrl = artUri,
-                            streamUrl = contentUri,
-                            durationMs = durationMs,
-                            codec = mime.substringAfter("/").uppercase(),
-                            isDownloaded = true,
-                            localFilePath = path ?: contentUri,
-                        ),
+                        AudioItem(id = "local_$id", mediaType = classifiedType, title = title, subtitle = if (album.isNotBlank()) "$artist · $album" else artist, artistOrAuthor = artist, collectionTitle = album, artworkUrl = artUri, streamUrl = contentUri, durationMs = durationMs, codec = mime.substringAfter("/").uppercase(), isDownloaded = true, localFilePath = path ?: contentUri),
                     )
                 }
             }
         }
-
         for (treeStr in folderUris) {
             runCatching {
                 val treeUri = Uri.parse(treeStr)
@@ -185,10 +144,8 @@ class LocalAudioScanner(private val context: Context) {
                 scanDocumentTree(rootDoc, results, seenUris, depth = 0)
             }
         }
-
         results
     }
-
     private fun scanDocumentTree(
         dir: DocumentFile,
         out: MutableList<AudioItem>,
@@ -198,16 +155,14 @@ class LocalAudioScanner(private val context: Context) {
         if (depth > 3) return
         val audioExts = setOf("mp3", "flac", "m4a", "m4b", "ogg", "opus", "wav", "aac")
         for (child in dir.listFiles()) {
-            if (child.isDirectory) {
-                scanDocumentTree(child, out, seen, depth + 1)
-            } else if (child.isFile) {
+            if (child.isDirectory) scanDocumentTree(child, out, seen, depth + 1)
+            else if (child.isFile) {
                 val name = child.name ?: continue
                 val ext = name.substringAfterLast('.', "").lowercase()
                 if (ext !in audioExts && child.type?.startsWith("audio/") != true) continue
                 val uriStr = child.uri.toString()
                 if (!seen.add(uriStr)) continue
                 val parentName = dir.name.orEmpty()
-
                 val retriever = MediaMetadataRetriever()
                 var rawTitle: String? = null
                 var rawArtist: String? = null
@@ -225,35 +180,17 @@ class LocalAudioScanner(private val context: Context) {
                 } finally {
                     runCatching { retriever.release() }
                 }
-
-                if (!LocalAudioMetadataFilter.isValidMetadata(rawTitle, rawArtist, rawAlbum, parentName)) {
-                    continue
-                }
-
+                if (!LocalAudioMetadataFilter.isValidMetadata(rawTitle, rawArtist, rawAlbum, parentName)) continue
                 val title = LocalAudioMetadataFilter.cleanTag(rawTitle)
                 val artist = LocalAudioMetadataFilter.cleanTag(rawArtist)
                 val album = LocalAudioMetadataFilter.cleanAlbum(rawAlbum)
                 val inferredType = classifyPath(parentName, durationMs)
                 out.add(
-                    AudioItem(
-                        id = "saf_${uriStr.hashCode()}",
-                        mediaType = inferredType,
-                        title = title,
-                        subtitle = if (album.isNotBlank()) "$artist · $album" else artist,
-                        artistOrAuthor = artist,
-                        collectionTitle = album,
-                        artworkUrl = "",
-                        streamUrl = uriStr,
-                        durationMs = durationMs,
-                        codec = ext.uppercase(),
-                        isDownloaded = true,
-                        localFilePath = uriStr,
-                    ),
+                    AudioItem(id = "saf_${uriStr.hashCode()}", mediaType = inferredType, title = title, subtitle = if (album.isNotBlank()) "$artist · $album" else artist, artistOrAuthor = artist, collectionTitle = album, artworkUrl = "", streamUrl = uriStr, durationMs = durationMs, codec = ext.uppercase(), isDownloaded = true, localFilePath = uriStr),
                 )
             }
         }
     }
-
     fun findSidecarLrc(localPath: String?): String? {
         if (localPath.isNullOrBlank() || localPath.startsWith("content://")) return null
         val file = File(localPath)
@@ -264,7 +201,6 @@ class LocalAudioScanner(private val context: Context) {
             null
         }
     }
-
     private fun classifyPath(path: String?, durationMs: Long): MediaType {
         val lower = path?.lowercase().orEmpty()
         return when {

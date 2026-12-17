@@ -1,13 +1,7 @@
 package com.onecast.app
-
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.data.source.podcast.RssPodcastParser
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Test
-
+import com.onecast.app.core.model.MediaType; import com.onecast.app.data.source.podcast.RssPodcastParser; import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull; import org.junit.Test
 class RssPodcastParserTest {
-
     @Test
     fun `parses RSS 2_0 with Podcasting 2_0 chapters transcripts and Podlove`() {
         val xml = """
@@ -33,13 +27,11 @@ class RssPodcastParserTest {
           </channel>
         </rss>
         """.trimIndent()
-
         val feed = RssPodcastParser.parseFeed(xml, "https://feeds.example.com/99pi.xml")
         assertNotNull(feed)
         assertEquals("99% Invisible", feed!!.show.title)
         assertEquals(MediaType.PODCAST, feed.show.mediaType)
         assertEquals(1, feed.episodes.size)
-
         val ep = feed.episodes[0]
         assertEquals("The Acoustic City", ep.title)
         assertEquals(2_535_000L, ep.durationMs)

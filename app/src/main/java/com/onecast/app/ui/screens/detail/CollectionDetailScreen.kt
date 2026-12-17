@@ -1,56 +1,21 @@
 package com.onecast.app.ui.screens.detail
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.CollectionDetail
-import com.onecast.app.core.model.CollectionItem
-import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.LiveEqualizerBars
-import com.onecast.app.ui.components.formatDuration
-import com.onecast.app.ui.theme.CrimsonPrimary
-import com.onecast.app.ui.theme.MonoTabularStyle
-
+import androidx.compose.foundation.BorderStroke; import androidx.compose.foundation.ExperimentalFoundationApi; import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable; import androidx.compose.foundation.combinedClickable; import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box; import androidx.compose.foundation.layout.Column; import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row; import androidx.compose.foundation.layout.Spacer; import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth; import androidx.compose.foundation.layout.height; import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding; import androidx.compose.foundation.layout.size; import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn; import androidx.compose.foundation.lazy.itemsIndexed; import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons; import androidx.compose.material.icons.automirrored.rounded.ArrowBack; import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check; import androidx.compose.material.icons.rounded.Download; import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.PlayArrow; import androidx.compose.material3.Button; import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator; import androidx.compose.material3.Icon; import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme; import androidx.compose.material3.Surface; import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable; import androidx.compose.ui.Alignment; import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight; import androidx.compose.ui.text.style.TextOverflow; import androidx.compose.ui.unit.dp
+import com.onecast.app.core.model.AudioItem; import com.onecast.app.core.model.CollectionDetail; import com.onecast.app.core.model.CollectionItem
+import com.onecast.app.ui.components.ArtworkImage; import com.onecast.app.ui.components.LiveEqualizerBars; import com.onecast.app.ui.components.formatDuration
+import com.onecast.app.ui.theme.CrimsonPrimary; import com.onecast.app.ui.theme.MonoTabularStyle
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CollectionDetailScreen(
@@ -69,22 +34,14 @@ fun CollectionDetailScreen(
 ) {
     val col = detail?.collection
     val items = detail?.items.orEmpty()
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-            }
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Text(
                 text = col?.title ?: "Collection",
                 style = MaterialTheme.typography.titleMedium,
@@ -93,16 +50,9 @@ fun CollectionDetailScreen(
                 modifier = Modifier.weight(1f),
             )
             if (col != null) {
-                IconButton(onClick = { onToggleSubscribe(col) }, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                        contentDescription = "Subscribe or Save",
-                        tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                IconButton(onClick = { onToggleSubscribe(col) }, modifier = Modifier.size(48.dp)) { Icon(imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Subscribe or Save", tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface) }
             }
         }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -110,9 +60,7 @@ fun CollectionDetailScreen(
             if (col != null) {
                 item(key = "hero") {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ArtworkImage(
@@ -201,43 +149,27 @@ fun CollectionDetailScreen(
                                 modifier = Modifier.size(48.dp),
                                 onClick = { onToggleSubscribe(col) },
                             ) {
-                                Icon(
-                                    imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                                    contentDescription = "Save",
-                                    tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(12.dp),
-                                )
+                                Icon(imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Save", tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(12.dp))
                             }
                         }
                     }
                 }
             }
-
             if (isLoading && items.isEmpty()) {
                 item(key = "loader") {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(color = CrimsonPrimary)
                     }
                 }
             } else {
-                item(key = "tracks_h") {
-                    Text(
-                        "Tracks & Chapters (${items.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
+                item(key = "tracks_h") { Text("Tracks & Chapters (${items.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) }
                 itemsIndexed(items, key = { idx, it -> "${idx}_${it.id}" }) { idx, item ->
                     val isActive = item.id == activeItemId
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
                             .combinedClickable(
                                 onClick = { onTrackTap(item, items) },
                                 onLongClick = { onOpenMenu(item) },
@@ -260,9 +192,7 @@ fun CollectionDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val meta = buildString {
-                                if (item.artistOrAuthor.isNotBlank() && !item.artistOrAuthor.equals(item.title, ignoreCase = true)) {
-                                    append(item.artistOrAuthor)
-                                }
+                                if (item.artistOrAuthor.isNotBlank() && !item.artistOrAuthor.equals(item.title, ignoreCase = true)) append(item.artistOrAuthor)
                                 if (item.durationMs > 0L) {
                                     if (isNotEmpty()) append(" · ")
                                     append(formatDuration(item.durationMs))
@@ -275,24 +205,13 @@ fun CollectionDetailScreen(
                                     append("Playing")
                                 }
                             }
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = MonoTabularStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            if (meta.isNotBlank()) Text(text = meta, style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (isActive) {
-                            LiveEqualizerBars(isPlaying = isPlaying)
-                        } else if (item.isDownloaded) {
+                        if (isActive) LiveEqualizerBars(isPlaying = isPlaying)
+                        else if (item.isDownloaded) {
                             Icon(Icons.Rounded.OfflinePin, "Offline", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                         } else {
-                            IconButton(onClick = { onDownloadItem(item) }, modifier = Modifier.size(44.dp)) {
-                                Icon(Icons.Rounded.Download, "Download", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            IconButton(onClick = { onDownloadItem(item) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Download, "Download", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 }

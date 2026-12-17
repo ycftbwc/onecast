@@ -1,17 +1,9 @@
 package com.onecast.app.data.source.podcast
-
-import com.onecast.app.core.model.Chapter
-import com.onecast.app.core.model.TranscriptCue
-import com.onecast.app.core.network.NetworkModule
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
-import okhttp3.Request
-
+import com.onecast.app.core.model.Chapter; import com.onecast.app.core.model.TranscriptCue; import com.onecast.app.core.network.NetworkModule
+import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.withContext; import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient; import okhttp3.Request
 @Serializable
 internal data class JsonChaptersDoc(val chapters: List<JsonChapterDto> = emptyList())
-
 @Serializable
 internal data class JsonChapterDto(
     val startTime: Double = 0.0,
@@ -19,10 +11,8 @@ internal data class JsonChapterDto(
     val img: String = "",
     val url: String = "",
 )
-
 @Serializable
 internal data class JsonTranscriptDoc(val segments: List<JsonSegmentDto> = emptyList())
-
 @Serializable
 internal data class JsonSegmentDto(
     val startTime: Double = 0.0,
@@ -30,7 +20,6 @@ internal data class JsonSegmentDto(
     val body: String = "",
     val speaker: String = "",
 )
-
 object TranscriptParser {
     fun parseJsonChapters(raw: String): List<Chapter> {
         val doc = runCatching { NetworkModule.json.decodeFromString<JsonChaptersDoc>(raw) }.getOrNull() ?: return emptyList()
@@ -45,7 +34,6 @@ object TranscriptParser {
             )
         }
     }
-
     fun parseTranscript(raw: String): List<TranscriptCue> {
         val trimmed = raw.trim()
         if (trimmed.startsWith("{")) {
@@ -63,7 +51,6 @@ object TranscriptParser {
         }
         return parseSrtOrVtt(trimmed)
     }
-
     private fun parseSrtOrVtt(text: String): List<TranscriptCue> {
         val timeRegex = Regex("(\\d{1,2}:)?(\\d{2}):(\\d{2})[.,](\\d{3})\\s*-->\\s*(\\d{1,2}:)?(\\d{2}):(\\d{2})[.,](\\d{3})")
         val cues = mutableListOf<TranscriptCue>()
@@ -81,15 +68,12 @@ object TranscriptParser {
                     i++
                 }
                 val joined = bodyLines.joinToString(" ").trim()
-                if (joined.isNotBlank()) {
-                    cues.add(TranscriptCue(startMs = startMs, endMs = endMs, text = joined))
-                }
+                if (joined.isNotBlank()) cues.add(TranscriptCue(startMs = startMs, endMs = endMs, text = joined))
             }
             i++
         }
         return cues
     }
-
     private fun toMs(hStr: String, mStr: String, sStr: String, msStr: String): Long {
         val h = hStr.trimEnd(':').toLongOrNull() ?: 0L
         val m = mStr.toLongOrNull() ?: 0L
@@ -98,18 +82,15 @@ object TranscriptParser {
         return ((h * 3600L + m * 60L + s) * 1000L) + ms
     }
 }
-
 class TranscriptChapterClient(private val httpClient: OkHttpClient) {
     suspend fun fetchChapters(url: String): List<Chapter> = withContext(Dispatchers.IO) {
         val raw = getText(url) ?: return@withContext emptyList()
         TranscriptParser.parseJsonChapters(raw)
     }
-
     suspend fun fetchTranscript(url: String): List<TranscriptCue> = withContext(Dispatchers.IO) {
         val raw = getText(url) ?: return@withContext emptyList()
         TranscriptParser.parseTranscript(raw)
     }
-
     private fun getText(url: String): String? = runCatching {
         httpClient.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (r.isSuccessful) r.body?.string() else null

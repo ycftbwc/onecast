@@ -1,31 +1,13 @@
 package com.onecast.app.playback
-
-import android.content.Context
-import android.net.Uri
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadManager
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
-import androidx.media3.exoplayer.scheduler.Requirements
-import com.onecast.app.core.cache.MediaCacheManager
-import com.onecast.app.core.database.DownloadEntity
-import com.onecast.app.core.database.OneCastDatabase
-import com.onecast.app.core.database.toEntity
-import com.onecast.app.core.database.toModel
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.DownloadRecord
-import com.onecast.app.core.model.DownloadState
-import com.onecast.app.core.model.MediaType
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import android.content.Context; import android.net.Uri; import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi; import androidx.media3.exoplayer.offline.Download; import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest; import androidx.media3.exoplayer.offline.DownloadService; import androidx.media3.exoplayer.scheduler.Requirements
+import com.onecast.app.core.cache.MediaCacheManager; import com.onecast.app.core.database.DownloadEntity; import com.onecast.app.core.database.OneCastDatabase
+import com.onecast.app.core.database.toEntity; import com.onecast.app.core.database.toModel; import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.DownloadRecord; import com.onecast.app.core.model.DownloadState; import com.onecast.app.core.model.MediaType
+import kotlinx.coroutines.CoroutineScope; import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow; import kotlinx.coroutines.flow.map; import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
-
 @OptIn(UnstableApi::class)
 class DownloadRepository(
     private val context: Context,
@@ -36,7 +18,6 @@ class DownloadRepository(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val downloadDao = db.downloadDao()
     private val audioDao = db.audioItemDao()
-
     val downloadManager: DownloadManager = DownloadManager(
         context.applicationContext,
         cacheManager.databaseProvider,
@@ -53,7 +34,6 @@ class DownloadRepository(
             ) {
                 scope.launch { syncDownloadFromMedia3(download) }
             }
-
             override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
                 scope.launch {
                     val itemId = download.request.id
@@ -63,10 +43,8 @@ class DownloadRepository(
             }
         })
     }
-
     val downloadsFlow: Flow<List<DownloadRecord>> =
         downloadDao.observeAll().map { list -> list.map { it.toModel() } }
-
     fun enqueueDownload(item: AudioItem, wifiOnly: Boolean) {
         if (item.isLive || item.mediaType == MediaType.RADIO || item.mediaType == MediaType.LOCAL) return
         val cacheKey = if (item.streamUrl.startsWith("onecast://yt/")) {
@@ -74,10 +52,7 @@ class DownloadRepository(
         } else {
             item.streamUrl
         }
-        val req = DownloadRequest.Builder(item.id, Uri.parse(item.streamUrl))
-            .setCustomCacheKey(cacheKey)
-            .build()
-
+        val req = DownloadRequest.Builder(item.id, Uri.parse(item.streamUrl)).setCustomCacheKey(cacheKey).build()
         scope.launch {
             audioDao.upsert(item.toEntity())
             downloadDao.upsert(
@@ -97,28 +72,22 @@ class DownloadRepository(
                 ),
             )
         }
-
         val requirements = if (wifiOnly) Requirements(Requirements.NETWORK_UNMETERED) else Requirements(Requirements.NETWORK)
         DownloadService.sendSetRequirements(context, OneCastDownloadService::class.java, requirements, false)
         DownloadService.sendAddDownload(context, OneCastDownloadService::class.java, req, false)
     }
-
     fun enqueueBatch(items: List<AudioItem>, wifiOnly: Boolean) {
         items.filter { !it.isLive && !it.isDownloaded }.forEach { enqueueDownload(it, wifiOnly) }
     }
-
     fun pauseDownload(itemId: String) {
         DownloadService.sendSetStopReason(context, OneCastDownloadService::class.java, itemId, 1, false)
     }
-
     fun resumeDownload(itemId: String) {
         DownloadService.sendSetStopReason(context, OneCastDownloadService::class.java, itemId, Download.STOP_REASON_NONE, false)
     }
-
     fun removeDownload(itemId: String) {
         DownloadService.sendRemoveDownload(context, OneCastDownloadService::class.java, itemId, false)
     }
-
     private suspend fun syncDownloadFromMedia3(download: Download) {
         val itemId = download.request.id
         val existing = downloadDao.getById(itemId) ?: return
@@ -140,8 +109,6 @@ class DownloadRepository(
                 updatedAtMs = System.currentTimeMillis(),
             ),
         )
-        if (mappedState == DownloadState.COMPLETED) {
-            audioDao.setDownloaded(itemId, true, download.request.uri.toString())
-        }
+        if (mappedState == DownloadState.COMPLETED) audioDao.setDownloaded(itemId, true, download.request.uri.toString())
     }
 }

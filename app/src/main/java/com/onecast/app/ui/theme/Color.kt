@@ -1,9 +1,5 @@
 package com.onecast.app.ui.theme
-
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.ui.graphics.Color
-
+import androidx.compose.material3.darkColorScheme; import androidx.compose.material3.lightColorScheme; import androidx.compose.ui.graphics.Color
 val CrimsonPrimary = Color(0xFFFF4D6A)
 val CrimsonContainer = Color(0xFFE1002D)
 val CrimsonDark = Color(0xFFB30022)
@@ -18,7 +14,6 @@ val MutedGray = Color(0xFFB0B2BE)
 val OutlineGray = Color(0xFF7D7F8C)
 val OutlineHairline = Color(0xFF2B2E3A)
 val TertiaryIce = Color(0xFF7BD1FB)
-
 val OneCastDarkColorScheme = darkColorScheme(
     primary = CrimsonPrimary,
     onPrimary = Color(0xFF200005),
@@ -46,14 +41,12 @@ val OneCastDarkColorScheme = darkColorScheme(
     inverseSurface = CrispWhite,
     inverseOnSurface = ObsidianGround,
 )
-
 val OneCastAmoledColorScheme = OneCastDarkColorScheme.copy(
     background = AmoledBlack,
     surface = AmoledBlack,
     surfaceContainerLowest = Color(0xFF07080A),
     surfaceContainerLow = Color(0xFF0F1014),
 )
-
 val OneCastLightColorScheme = lightColorScheme(
     primary = CrimsonDark,
     onPrimary = Color.White,

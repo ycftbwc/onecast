@@ -1,12 +1,6 @@
 package com.onecast.app.ui.theme
-
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
-import com.onecast.app.core.model.AppThemeMode
-
+import androidx.compose.foundation.shape.RoundedCornerShape; import androidx.compose.material3.MaterialTheme; import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable; import androidx.compose.ui.unit.dp; import com.onecast.app.core.model.AppThemeMode
 val OneCastShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(8.dp),
@@ -14,7 +8,6 @@ val OneCastShapes = Shapes(
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
-
 @Composable
 fun OneCastTheme(
     themeMode: AppThemeMode = AppThemeMode.DARK,

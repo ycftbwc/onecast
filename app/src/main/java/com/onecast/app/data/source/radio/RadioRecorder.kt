@@ -1,29 +1,12 @@
 package com.onecast.app.data.source.radio
-
-import android.content.ContentValues
-import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.MediaType
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
+import android.content.ContentValues; import android.content.Context; import android.os.Build
+import android.os.Environment; import android.provider.MediaStore; import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.MediaType; import kotlinx.coroutines.CoroutineScope; import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job; import kotlinx.coroutines.SupervisorJob; import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow; import kotlinx.coroutines.flow.asStateFlow; import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient; import okhttp3.Request; import java.io.File
+import java.io.FileOutputStream; import java.io.InputStream; import java.text.SimpleDateFormat
+import java.util.Date; import java.util.Locale
 data class RecordingStatus(
     val isRecording: Boolean = false,
     val stationTitle: String = "",
@@ -32,17 +15,14 @@ data class RecordingStatus(
     val bytesWritten: Long = 0L,
     val outputPath: String? = null,
 )
-
 class RadioRecorder(
     private val context: Context,
     private val httpClient: OkHttpClient,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var recordingJob: Job? = null
-
     private val _status = MutableStateFlow(RecordingStatus())
     val status: StateFlow<RecordingStatus> = _status.asStateFlow()
-
     fun startRecording(station: AudioItem, onCompleted: suspend (AudioItem) -> Unit) {
         stopRecording()
         recordingJob = scope.launch {
@@ -61,13 +41,9 @@ class RadioRecorder(
                 stationTitle = station.title,
                 outputPath = outFile.absolutePath,
             )
-
             var totalWritten = 0L
             runCatching {
-                val req = Request.Builder()
-                    .url(station.streamUrl)
-                    .header("Icy-MetaData", "1")
-                    .build()
+                val req = Request.Builder().url(station.streamUrl).header("Icy-MetaData", "1").build()
                 httpClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@use
                     val metaInt = resp.header("icy-metaint")?.toIntOrNull() ?: 0
@@ -91,7 +67,6 @@ class RadioRecorder(
                     }
                 }
             }
-
             val elapsed = System.currentTimeMillis() - startedAt
             _status.value = RecordingStatus(isRecording = false)
             if (outFile.exists() && totalWritten > 4096L) {
@@ -132,13 +107,11 @@ class RadioRecorder(
             }
         }
     }
-
     fun stopRecording() {
         recordingJob?.cancel()
         recordingJob = null
         _status.value = RecordingStatus(isRecording = false)
     }
-
     private fun exportToPublicRecordings(
         sourceFile: File,
         stationTitle: String,
@@ -164,7 +137,6 @@ class RadioRecorder(
         resolver.update(uri, values, null, null)
         uri.toString()
     }.getOrNull()
-
     private fun copyStrippingIcyMetadata(
         input: InputStream,
         output: FileOutputStream,
@@ -184,7 +156,6 @@ class RadioRecorder(
             }
             output.write(chunk, 0, offset)
             total += offset
-
             val metaLenByte = input.read()
             if (metaLenByte < 0) return total
             val metaLen = metaLenByte * 16

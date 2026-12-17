@@ -1,10 +1,8 @@
 package com.onecast.app.data.source.radio
-
 data class ParsedStreamEntry(
     val title: String,
     val streamUrl: String,
 )
-
 object PlaylistParser {
     fun parse(content: String, fallbackTitle: String = "Radio Stream"): List<ParsedStreamEntry> {
         val trimmed = content.trim()
@@ -17,7 +15,6 @@ object PlaylistParser {
             else -> parseM3u(trimmed, fallbackTitle)
         }
     }
-
     private fun parseM3u(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
         val entries = mutableListOf<ParsedStreamEntry>()
         var nextTitle = fallbackTitle
@@ -34,7 +31,6 @@ object PlaylistParser {
         }
         return entries
     }
-
     private fun parsePls(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
         val files = linkedMapOf<String, String>()
         val titles = linkedMapOf<String, String>()
@@ -51,8 +47,7 @@ object PlaylistParser {
                     titles[key.substring(5)] = value
             }
         }
-        return files.entries
-            .filter { it.value.startsWith("http://") || it.value.startsWith("https://") }
+        return files.entries.filter { it.value.startsWith("http://") || it.value.startsWith("https://") }
             .map { (idx, url) ->
                 ParsedStreamEntry(
                     title = titles[idx]?.takeIf { it.isNotBlank() } ?: fallbackTitle,
@@ -60,7 +55,6 @@ object PlaylistParser {
                 )
             }
     }
-
     private fun parseAsx(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
         val regex = Regex("<ref[^>]+href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
         return regex.findAll(text).mapNotNull { m ->
@@ -70,7 +64,6 @@ object PlaylistParser {
             } else null
         }.toList()
     }
-
     private fun parseXspf(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
         val locRegex = Regex("<location>([^<]+)</location>", RegexOption.IGNORE_CASE)
         return locRegex.findAll(text).mapNotNull { m ->
