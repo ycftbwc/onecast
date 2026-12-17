@@ -267,6 +267,7 @@ private fun DirectoryGroup(label: String, kind: String, options: List<String>, o
     }
 }
 
+@Composable
 private fun DirectoryFilterChip(label: String, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
