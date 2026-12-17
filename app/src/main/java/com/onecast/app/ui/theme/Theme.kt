@@ -25,10 +25,5 @@ fun OneCastTheme(
         AppThemeMode.AMOLED -> OneCastAmoledColorScheme
         AppThemeMode.LIGHT -> OneCastLightColorScheme
     }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = OneCastTypography,
-        shapes = OneCastShapes,
-        content = content,
-    )
+    MaterialTheme(colorScheme = scheme, typography = OneCastTypography, shapes = OneCastShapes, content = content)
 }

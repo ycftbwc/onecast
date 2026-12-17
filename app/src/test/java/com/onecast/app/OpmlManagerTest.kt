@@ -13,13 +13,7 @@ class OpmlManagerTest {
     @Test
     fun `OPML round-trip preserves feed titles and URLs`() {
         val shows = listOf(
-            CollectionItem(
-                id = "p1",
-                mediaType = MediaType.PODCAST,
-                title = "99% Invisible & Friends",
-                subtitle = "Roman Mars",
-                sourceUrl = "https://feeds.simplecast.com/BqbsxVfO",
-            ),
+            CollectionItem(id = "p1", mediaType = MediaType.PODCAST, title = "99% Invisible & Friends", subtitle = "Roman Mars", sourceUrl = "https://feeds.simplecast.com/BqbsxVfO"),
         )
         val xml = OpmlManager.exportOpml(shows)
         val parsed = OpmlManager.parseOpml(xml)
@@ -29,15 +23,7 @@ class OpmlManagerTest {
 
         val m3u = OpmlManager.exportM3u(
             listOf(
-                AudioItem(
-                    id = "1",
-                    mediaType = MediaType.MUSIC,
-                    title = "Green",
-                    subtitle = "Yoshimura",
-                    artistOrAuthor = "Yoshimura",
-                    streamUrl = "https://example.com/green.mp3",
-                    durationMs = 120_000L,
-                ),
+                AudioItem(id = "1", mediaType = MediaType.MUSIC, title = "Green", subtitle = "Yoshimura", artistOrAuthor = "Yoshimura", streamUrl = "https://example.com/green.mp3", durationMs = 120_000L),
             ),
         )
         assertTrue(m3u.startsWith("#EXTM3U"))

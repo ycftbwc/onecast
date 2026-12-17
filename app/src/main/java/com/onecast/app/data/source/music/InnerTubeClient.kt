@@ -114,16 +114,7 @@ class InnerTubeClient(
                 deviceMake = "Apple",
                 deviceModel = "RealityDevice17,1",
             ),
-            InnerTubeProfile(
-                profileId = "ANDROID_KIDS",
-                clientName = "ANDROID_KIDS",
-                clientVersion = "7.36.1",
-                clientId = "18",
-                userAgent = "com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip",
-                osName = "Android",
-                osVersion = "11",
-                androidSdkVersion = "30",
-            ),
+            InnerTubeProfile(profileId = "ANDROID_KIDS", clientName = "ANDROID_KIDS", clientVersion = "7.36.1", clientId = "18", userAgent = "com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip", osName = "Android", osVersion = "11", androidSdkVersion = "30"),
             InnerTubeProfile(
                 profileId = "IOS_PRODUCER",
                 clientName = "IOS_PRODUCER",
@@ -365,10 +356,7 @@ class InnerTubeClient(
                 if (candidate.isHls || verifyStreamReachable(candidate.url, profile.userAgent, candidate.contentLengthBytes)) {
                     streamCache[cacheKey] = candidate
                     recordClientResult(profile.profileId, success = true)
-                    DiagnosticLog.log(
-                        "InnerTube",
-                        "Resolved $cleanId via ${profile.profileId} (${candidate.bitrateKbps} kbps, ${candidate.mimeType}, hls=${candidate.isHls})",
-                    )
+                    DiagnosticLog.log("InnerTube", "Resolved $cleanId via ${profile.profileId} (${candidate.bitrateKbps} kbps, ${candidate.mimeType}, hls=${candidate.isHls})")
                     return candidate
                 }
             }

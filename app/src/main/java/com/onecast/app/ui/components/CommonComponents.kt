@@ -20,10 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreVert
@@ -69,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -99,6 +105,98 @@ fun mediaTypeTint(type: MediaType): Color = when (type) {
     MediaType.RADIO, MediaType.RECORDING -> Color(0xFF9F1239)
     MediaType.PODCAST -> Color(0xFF065F46)
     MediaType.AUDIOBOOK -> Color(0xFF92400E)
+}
+
+fun collectionMeta(collection: CollectionItem, includeTags: Boolean = false): String {
+    val base = when {
+        collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
+            if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
+        else -> collection.subtitle.ifBlank { collection.author }
+    }
+    if (!includeTags || collection.tags.isBlank()) return base
+    return if (base.isNotBlank()) "$base · ${collection.tags}" else collection.tags
+}
+
+fun LazyListScope.audioItems(
+    list: List<AudioItem>,
+    keyPrefix: String,
+    isPlaying: Boolean,
+    activeItemId: String?,
+    onPlay: (AudioItem) -> Unit,
+    onMenu: (AudioItem) -> Unit,
+    onDownload: ((AudioItem) -> Unit)? = null,
+) = items(list, key = { "${keyPrefix}_${it.id}" }) { item ->
+    val downloadClick: (() -> Unit)? = onDownload?.let { cb -> { cb(item) } }
+    AudioItemRow(item = item, isPlayingNow = isPlaying, isActiveItem = item.id == activeItemId, onClick = { onPlay(item) }, onMenuClick = { onMenu(item) }, onDownloadClick = downloadClick)
+}
+
+@Composable
+fun CollectionRow(
+    collection: CollectionItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    artworkSize: Dp = 52.dp,
+    onToggleSubscribe: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ArtworkImage(collection.artworkUrl, collection.mediaType, collection.title, modifier = Modifier.size(artworkSize))
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                collectionMeta(collection, includeTags = true),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onToggleSubscribe != null) {
+            IconButton(onClick = onToggleSubscribe, modifier = Modifier.size(48.dp)) {
+                Icon(imageVector = if (collection.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Subscribe or Save", tint = if (collection.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface)
+            }
+        } else {
+            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun CollectionSquareCard(
+    collection: CollectionItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(146.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+    ) {
+        ArtworkImage(
+            url = collection.artworkUrl,
+            mediaType = collection.mediaType,
+            contentDescription = collection.title,
+            modifier = Modifier.size(146.dp),
+            cornerRadius = 10.dp,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(text = collection.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = collectionMeta(collection),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -208,18 +306,10 @@ fun OneCastTopBar(
             overflow = TextOverflow.Ellipsis,
         )
         IconButton(onClick = onSearchClick, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Search",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            Icon(imageVector = Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface)
         }
         IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            Icon(imageVector = Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -305,21 +395,9 @@ fun AudioItemRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isActiveItem) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(text = item.title, style = MaterialTheme.typography.titleMedium, color = if (isActiveItem) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = item.subtitle.ifBlank { item.artistOrAuthor },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(text = item.subtitle.ifBlank { item.artistOrAuthor }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (isActiveItem) {
             Spacer(Modifier.width(8.dp))
@@ -438,26 +516,14 @@ fun MiniPlayerBar(
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(text = item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val sub = when {
                         item.isLive && icyTitle.isNotBlank() -> icyTitle
                         item.isLive -> item.artistOrAuthor.ifBlank { item.subtitle }
                         durationMs > 0L -> "${item.artistOrAuthor.ifBlank { item.subtitle }} · ${formatDuration(positionMs)}"
                         else -> item.subtitle
                     }
-                    Text(
-                        text = sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(text = sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (showPrevNext) {
                     IconButton(onClick = onSkipPrevious, modifier = Modifier.size(40.dp)) {
@@ -465,11 +531,7 @@ fun MiniPlayerBar(
                     }
                 }
                 IconButton(onClick = onTogglePlay, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Icon(imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 if (showPrevNext) {
                     IconButton(onClick = onSkipNext, modifier = Modifier.size(40.dp)) {

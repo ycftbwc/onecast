@@ -127,11 +127,7 @@ fun LyricsNotesChaptersSheet(
                 }
             }
 
-            FilterChipStrip(
-                options = TABS,
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-            )
+            FilterChipStrip(options = TABS, selectedIndex = selectedTab, onSelect = { selectedTab = it })
             Spacer(Modifier.height(12.dp))
 
             Box(modifier = Modifier.weight(1f)) {
@@ -183,11 +179,7 @@ fun LyricsNotesChaptersSheet(
                                             .fillMaxWidth()
                                             .clickable { onSeekTo(cue.startMs) },
                                     ) {
-                                        Text(
-                                            "${formatDuration(cue.startMs)}${if (cue.speaker.isNotBlank()) " · ${cue.speaker}" else ""}",
-                                            style = MonoTabularStyle,
-                                            color = CrimsonPrimary,
-                                        )
+                                        Text("${formatDuration(cue.startMs)}${if (cue.speaker.isNotBlank()) " · ${cue.speaker}" else ""}", style = MonoTabularStyle, color = CrimsonPrimary)
                                         Text(cue.text, style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
@@ -236,11 +228,7 @@ fun LyricsNotesChaptersSheet(
                                 }
                             }
                             item(key = "notes_body") {
-                                Text(
-                                    text = formatted.cleanText.ifBlank { "No show notes provided." },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Text(text = formatted.cleanText.ifBlank { "No show notes provided." }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

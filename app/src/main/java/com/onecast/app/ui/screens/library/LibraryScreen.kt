@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
-import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.CollectionRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.audioItems
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 
@@ -103,19 +103,11 @@ fun LibraryScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
-            OneCastTopBar(
-                title = "Library",
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
-            )
+            OneCastTopBar(title = "Library", onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
         }
 
         item(key = "filters") {
-            FilterChipStrip(
-                options = LIBRARY_FILTERS,
-                selectedIndex = selectedFilter,
-                onSelect = { selectedFilter = it },
-            )
+            FilterChipStrip(options = LIBRARY_FILTERS, selectedIndex = selectedFilter, onSelect = { selectedFilter = it })
             Spacer(Modifier.height(14.dp))
         }
 
@@ -221,89 +213,48 @@ fun LibraryScreen(
             if (playlists.isNotEmpty()) {
                 item(key = "pl_h") { SubSectionTitle("Playlists & Albums") }
                 items(playlists, key = { "lib_pl_${it.id}" }) { col ->
-                    CollectionListRow(col, onClick = { onOpenCollection(col) })
+                    CollectionRow(col, onClick = { onOpenCollection(col) })
                 }
             }
             if (likedItems.isNotEmpty()) {
                 item(key = "liked_h") { SubSectionTitle("Saved & Liked Tracks") }
-                items(likedItems, key = { "lib_lk_${it.id}" }) { item ->
-                    AudioItemRow(
-                        item = item,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = item.id == activeItemId,
-                        onClick = { onPlayItem(item, likedItems) },
-                        onMenuClick = { onOpenMenu(item) },
-                        onDownloadClick = { onDownloadItem(item) },
-                    )
-                }
+                audioItems(list = likedItems, keyPrefix = "lib_lk", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, likedItems) }, onMenu = onOpenMenu, onDownload = onDownloadItem)
             }
         }
 
         if (selectedFilter in listOf(0, 2)) {
             if (savedStations.isNotEmpty()) {
                 item(key = "st_h") { SubSectionTitle("Saved Radio Stations") }
-                items(savedStations, key = { "lib_st_${it.id}" }) { st ->
-                    AudioItemRow(
-                        item = st,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = st.id == activeItemId,
-                        onClick = { onPlayItem(st, savedStations) },
-                        onMenuClick = { onOpenMenu(st) },
-                    )
-                }
+                audioItems(list = savedStations, keyPrefix = "lib_st", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, savedStations) }, onMenu = onOpenMenu)
             }
             if (recordings.isNotEmpty()) {
                 item(key = "rec_h") { SubSectionTitle("Recorded Radio") }
-                items(recordings, key = { "lib_rec_${it.id}" }) { rec ->
-                    AudioItemRow(
-                        item = rec,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = rec.id == activeItemId,
-                        onClick = { onPlayItem(rec, recordings) },
-                        onMenuClick = { onOpenMenu(rec) },
-                    )
-                }
+                audioItems(list = recordings, keyPrefix = "lib_rec", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, recordings) }, onMenu = onOpenMenu)
             }
         }
 
         if (selectedFilter in listOf(0, 3) && shows.isNotEmpty()) {
             item(key = "sh_h") { SubSectionTitle("Subscribed Podcasts") }
             items(shows, key = { "lib_sh_${it.id}" }) { show ->
-                CollectionListRow(show, onClick = { onOpenCollection(show) })
+                CollectionRow(show, onClick = { onOpenCollection(show) })
             }
         }
 
         if (selectedFilter in listOf(0, 4) && books.isNotEmpty()) {
             item(key = "bk_h") { SubSectionTitle("Bookshelf") }
             items(books, key = { "lib_bk_${it.id}" }) { book ->
-                CollectionListRow(book, onClick = { onOpenCollection(book) })
+                CollectionRow(book, onClick = { onOpenCollection(book) })
             }
         }
 
         if (selectedFilter in listOf(0, 5) && downloadedItems.isNotEmpty()) {
             item(key = "dl_lib_h") { SubSectionTitle("Downloaded & Cached (${downloadedItems.size})") }
-            items(downloadedItems, key = { "lib_dl_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, downloadedItems) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            audioItems(list = downloadedItems, keyPrefix = "lib_dl", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, downloadedItems) }, onMenu = onOpenMenu)
         }
 
         if (selectedFilter == 6 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
             item(key = "loc_h") { SubSectionTitle("Local Device Audio (${localAudio.size})") }
-            items(localAudio, key = { "lib_loc_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, localAudio) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            audioItems(list = localAudio, keyPrefix = "lib_loc", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, localAudio) }, onMenu = onOpenMenu)
         }
     }
 }
@@ -374,51 +325,6 @@ private fun SummaryBucketCard(
 }
 
 @Composable
-private fun CollectionListRow(
-    collection: CollectionItem,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ArtworkImage(collection.artworkUrl, collection.mediaType, collection.title, modifier = Modifier.size(52.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val metaLine = buildString {
-                if (collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true)) {
-                    append(collection.author)
-                    if (collection.subtitle.isNotBlank()) append(" · ")
-                }
-                append(collection.subtitle)
-                if (collection.tags.isNotBlank()) {
-                    if (isNotEmpty()) append(" · ")
-                    append(collection.tags)
-                }
-            }
-            Text(
-                metaLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun SubSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }

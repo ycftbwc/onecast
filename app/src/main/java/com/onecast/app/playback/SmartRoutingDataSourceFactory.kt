@@ -69,10 +69,7 @@ class SmartRoutingDataSourceFactory(
     private val liveOkHttpFactory = OkHttpDataSource.Factory(streamingHttpClient)
         .setUserAgent(NetworkModule.STREAMING_USER_AGENT)
         .setDefaultRequestProperties(
-            mapOf(
-                "Icy-MetaData" to "1",
-                "Accept" to "*/*",
-            ),
+            mapOf("Icy-MetaData" to "1", "Accept" to "*/*"),
         )
 
     // ResolvingDataSource wraps ONLY the upstream network leg so CacheDataSource hits local

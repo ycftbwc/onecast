@@ -297,13 +297,7 @@ class PlayerController(
             val settings = settingsRepository.settingsFlow.first()
             val savedItem = repository.getItemById(item.id)
             var effectiveItem = if (savedItem != null) {
-                item.copy(
-                    artistId = item.artistId.ifBlank { savedItem.artistId },
-                    isLiked = item.isLiked || savedItem.isLiked,
-                    isPinned = item.isPinned || savedItem.isPinned,
-                    isDownloaded = item.isDownloaded || savedItem.isDownloaded,
-                    localFilePath = item.localFilePath ?: savedItem.localFilePath,
-                )
+                item.copy(artistId = item.artistId.ifBlank { savedItem.artistId }, isLiked = item.isLiked || savedItem.isLiked, isPinned = item.isPinned || savedItem.isPinned, isDownloaded = item.isDownloaded || savedItem.isDownloaded, localFilePath = item.localFilePath ?: savedItem.localFilePath)
             } else {
                 item
             }

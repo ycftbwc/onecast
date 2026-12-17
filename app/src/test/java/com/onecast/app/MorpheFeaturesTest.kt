@@ -78,36 +78,16 @@ class MorpheFeaturesTest {
     @Test
     fun `LocalAudioMetadataFilter accepts tagged music and rejects recordings and unknown tags`() {
         assertTrue(
-            LocalAudioMetadataFilter.isValidMetadata(
-                title = "Teardrop",
-                artist = "Massive Attack",
-                album = "Mezzanine",
-                path = "/storage/emulated/0/Music/Teardrop.flac",
-            ),
+            LocalAudioMetadataFilter.isValidMetadata(title = "Teardrop", artist = "Massive Attack", album = "Mezzanine", path = "/storage/emulated/0/Music/Teardrop.flac"),
         )
         assertFalse(
-            LocalAudioMetadataFilter.isValidMetadata(
-                title = "Call@0091234",
-                artist = "<unknown>",
-                album = "Recordings",
-                path = "/storage/emulated/0/Recordings/Call/audio.m4a",
-            ),
+            LocalAudioMetadataFilter.isValidMetadata(title = "Call@0091234", artist = "<unknown>", album = "Recordings", path = "/storage/emulated/0/Recordings/Call/audio.m4a"),
         )
         assertFalse(
-            LocalAudioMetadataFilter.isValidMetadata(
-                title = "PTT-2026-WA0001",
-                artist = "WhatsApp Audio",
-                album = "",
-                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/msg.opus",
-            ),
+            LocalAudioMetadataFilter.isValidMetadata(title = "PTT-2026-WA0001", artist = "WhatsApp Audio", album = "", path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/msg.opus"),
         )
         assertFalse(
-            LocalAudioMetadataFilter.isValidMetadata(
-                title = "Track 01",
-                artist = "",
-                album = "Unknown Album",
-                path = "/storage/emulated/0/Download/Track01.mp3",
-            ),
+            LocalAudioMetadataFilter.isValidMetadata(title = "Track 01", artist = "", album = "Unknown Album", path = "/storage/emulated/0/Download/Track01.mp3"),
         )
     }
 

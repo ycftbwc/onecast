@@ -93,16 +93,7 @@ class RadioBrowserClient(private val httpClient: OkHttpClient) {
             ParsedStreamEntry(fallbackTitle, url)
         } ?: return@withContext null
 
-        AudioItem(
-            id = "radio_${finalStream.streamUrl.hashCode()}",
-            mediaType = MediaType.RADIO,
-            title = finalStream.title,
-            subtitle = "Live stream · Custom URL",
-            artistOrAuthor = "Internet Radio",
-            streamUrl = finalStream.streamUrl,
-            isLive = true,
-            codec = "STREAM",
-        )
+        AudioItem(id = "radio_${finalStream.streamUrl.hashCode()}", mediaType = MediaType.RADIO, title = finalStream.title, subtitle = "Live stream · Custom URL", artistOrAuthor = "Internet Radio", streamUrl = finalStream.streamUrl, isLive = true, codec = "STREAM")
     }
 
     private fun fetchStations(pathAndQuery: String): List<AudioItem> {
