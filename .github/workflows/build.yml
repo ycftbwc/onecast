@@ -31,7 +31,16 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Run unit tests & lint
-        run: gradle testDebugUnitTest lintDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest lintDebug --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E "^e: |error:|FAILED$| FAILED |What went wrong|Execution failed|Lint found|tests completed" "$RUNNER_TEMP/gradle.log" | head -60 | while IFS= read -r line; do
+              echo "::error title=Gradle failure::${line:0:500}"
+            done
+          fi
+          exit "$status"
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
