@@ -3,6 +3,7 @@ package com.onecast.app.data.source.music
 import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
+import com.onecast.app.core.network.NetworkModule
 import com.onecast.app.core.util.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,79 +74,43 @@ class InnerTubeClient(
         private const val COOLDOWN_MS = 5 * 60_000L
 
         val WEB_REMIX = InnerTubeProfile(
-            profileId = "WEB_REMIX",
-            clientName = "WEB_REMIX",
-            clientVersion = "1.20260707.12.00",
-            clientId = "67",
-            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
-            isWebClient = true,
+            profileId = "WEB_REMIX", clientName = "WEB_REMIX",
+            clientVersion = "1.20260707.12.00", clientId = "67",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", isWebClient = true,
         )
 
         val WEB_DESKTOP = InnerTubeProfile(
-            profileId = "WEB_DESKTOP",
-            clientName = "WEB",
-            clientVersion = "2.20260708.00.00",
-            clientId = "1",
-            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
-            isWebClient = true,
+            profileId = "WEB_DESKTOP", clientName = "WEB",
+            clientVersion = "2.20260708.00.00", clientId = "1",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", isWebClient = true,
         )
 
         // Direct YouTube InnerTube player clients only (zero third-party proxies), ranked per innertubex 2026 benchmarks.
         val STREAM_FALLBACK_CLIENTS = listOf(
             InnerTubeProfile(
-                profileId = "VISIONOS_0_1",
-                clientName = "VISIONOS",
-                clientVersion = "0.1",
-                clientId = "101",
+                profileId = "VISIONOS_0_1", clientName = "VISIONOS", clientVersion = "0.1", clientId = "101",
                 userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
-                osName = "VISION_OS",
-                osVersion = "1.3",
-                deviceMake = "Apple",
-                deviceModel = "RealityDevice14,1",
+                osName = "VISION_OS", osVersion = "1.3", deviceMake = "Apple", deviceModel = "RealityDevice14,1",
             ),
             InnerTubeProfile(
-                profileId = "VISIONOS_1_02",
-                clientName = "VISIONOS",
-                clientVersion = "1.02",
-                clientId = "101",
+                profileId = "VISIONOS_1_02", clientName = "VISIONOS", clientVersion = "1.02", clientId = "101",
                 userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
-                osName = "visionOS",
-                osVersion = "26.5.23O471",
-                deviceMake = "Apple",
-                deviceModel = "RealityDevice17,1",
+                osName = "visionOS", osVersion = "26.5.23O471", deviceMake = "Apple", deviceModel = "RealityDevice17,1",
             ),
             InnerTubeProfile(
-                profileId = "ANDROID_KIDS",
-                clientName = "ANDROID_KIDS",
-                clientVersion = "7.36.1",
-                clientId = "18",
+                profileId = "ANDROID_KIDS", clientName = "ANDROID_KIDS", clientVersion = "7.36.1", clientId = "18",
                 userAgent = "com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip",
-                osName = "Android",
-                osVersion = "11",
-                androidSdkVersion = "30",
+                osName = "Android", osVersion = "11", androidSdkVersion = "30",
             ),
             InnerTubeProfile(
-                profileId = "IOS_PRODUCER",
-                clientName = "IOS_PRODUCER",
-                clientVersion = "0.10",
-                clientId = "92",
+                profileId = "IOS_PRODUCER", clientName = "IOS_PRODUCER", clientVersion = "0.10", clientId = "92",
                 userAgent = "com.google.ios.youtubeproducer/0.10 (iPhone16,2; U; CPU iOS 18_6_2 like Mac OS X;)",
-                osName = "iPhone",
-                osVersion = "18.6.2.22G100",
-                deviceMake = "Apple",
-                deviceModel = "iPhone16,2",
+                osName = "iPhone", osVersion = "18.6.2.22G100", deviceMake = "Apple", deviceModel = "iPhone16,2",
             ),
             InnerTubeProfile(
-                profileId = "ANDROID_VR_1_65_10",
-                clientName = "ANDROID_VR",
-                clientVersion = "1.65.10",
-                clientId = "28",
+                profileId = "ANDROID_VR_1_65_10", clientName = "ANDROID_VR", clientVersion = "1.65.10", clientId = "28",
                 userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                osName = "Android",
-                osVersion = "12L",
-                deviceMake = "Oculus",
-                deviceModel = "Quest 3",
-                androidSdkVersion = "32",
+                osName = "Android", osVersion = "12L", deviceMake = "Oculus", deviceModel = "Quest 3", androidSdkVersion = "32",
             ),
         )
     }
@@ -170,18 +135,9 @@ class InnerTubeClient(
         streamCache.keys.filter { it.startsWith("${cleanId}_") }.forEach { streamCache.remove(it) }
     }
 
-    private fun fetchVisitorFromUrl(url: String, regex: Regex): String? = runCatching {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", WEB_REMIX.userAgent)
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .build()
-        apiClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            val txt = resp.body?.string() ?: return@use null
-            regex.find(txt)?.groupValues?.get(1)
-        }
-    }.getOrNull()
+    private fun fetchVisitorFromUrl(url: String, regex: Regex): String? =
+        NetworkModule.fetchText(apiClient, url, mapOf("User-Agent" to WEB_REMIX.userAgent, "Accept-Language" to "en-US,en;q=0.9"))
+            ?.let { regex.find(it)?.groupValues?.get(1) }
 
     private fun getOrFetchVisitorData(forceRefresh: Boolean = false): String? {
         val now = System.currentTimeMillis()
@@ -270,11 +226,9 @@ class InnerTubeClient(
             MusicBrowseResult(emptyList(), emptyList())
         }
         ArtistDetail(
-            id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
-            name = artistName.ifBlank { "Artist" },
+            id = artistId.ifBlank { "artist_${artistName.hashCode()}" }, name = artistName.ifBlank { "Artist" },
             subtitle = if (searchRes.tracks.isNotEmpty()) "${searchRes.tracks.size} tracks found" else "",
-            artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(),
-            topSongs = searchRes.tracks,
+            artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(), topSongs = searchRes.tracks,
             albums = searchRes.collections,
         )
     }

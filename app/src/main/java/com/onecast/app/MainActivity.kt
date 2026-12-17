@@ -76,23 +76,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestRuntimePermissionsIfNeeded() {
-        val toRequest = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                toRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                toRequest.add(Manifest.permission.READ_MEDIA_AUDIO)
-            }
-        } else {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                toRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-            }
+        fun missing(permission: String): String? = permission.takeIf {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
-        if (toRequest.isNotEmpty()) {
-            permissionLauncher.launch(toRequest.toTypedArray())
+        val toRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_AUDIO).mapNotNull { missing(it) }
         } else {
-            viewModel.rescanLocalFolders()
+            listOf(Manifest.permission.READ_EXTERNAL_STORAGE).mapNotNull { missing(it) }
         }
+        if (toRequest.isNotEmpty()) permissionLauncher.launch(toRequest.toTypedArray()) else viewModel.rescanLocalFolders()
     }
 }

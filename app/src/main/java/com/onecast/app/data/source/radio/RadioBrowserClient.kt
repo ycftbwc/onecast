@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetAddress
@@ -94,36 +93,20 @@ class RadioBrowserClient(private val httpClient: OkHttpClient) {
         } ?: return@withContext null
 
         AudioItem(
-            id = "radio_${finalStream.streamUrl.hashCode()}",
-            mediaType = MediaType.RADIO,
-            title = finalStream.title,
-            subtitle = "Live stream · Custom URL",
-            artistOrAuthor = "Internet Radio",
-            streamUrl = finalStream.streamUrl,
-            isLive = true,
-            codec = "STREAM",
+            id = "radio_${finalStream.streamUrl.hashCode()}", mediaType = MediaType.RADIO,
+            title = finalStream.title, subtitle = "Live stream · Custom URL",
+            artistOrAuthor = "Internet Radio", streamUrl = finalStream.streamUrl,
+            isLive = true, codec = "STREAM",
         )
     }
 
     private fun fetchStations(pathAndQuery: String): List<AudioItem> {
         for (host in resolveServers()) {
-            val url = "https://$host$pathAndQuery".toHttpUrl()
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", NetworkModule.USER_AGENT)
-                .build()
-            val parsed = runCatching {
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = resp.body?.string() ?: return@use null
-                    NetworkModule.json.decodeFromString<List<RadioStationDto>>(body)
-                }
-            }.getOrNull()
-            if (parsed != null) {
-                return parsed
-                    .filter { (it.urlResolved.isNotBlank() || it.url.isNotBlank()) && it.name.isNotBlank() }
-                    .map { it.toAudioItem() }
-            }
+            val body = NetworkModule.fetchText(httpClient, "https://$host$pathAndQuery", mapOf("User-Agent" to NetworkModule.USER_AGENT)) ?: continue
+            val parsed = runCatching { NetworkModule.json.decodeFromString<List<RadioStationDto>>(body) }.getOrNull() ?: continue
+            return parsed
+                .filter { (it.urlResolved.isNotBlank() || it.url.isNotBlank()) && it.name.isNotBlank() }
+                .map { it.toAudioItem() }
         }
         return emptyList()
     }
@@ -140,16 +123,11 @@ class RadioBrowserClient(private val httpClient: OkHttpClient) {
             tagSummary.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
         return AudioItem(
-            id = "radio_${stationuuid.ifBlank { stream.hashCode().toString() }}",
-            mediaType = MediaType.RADIO,
-            title = name.trim(),
-            subtitle = sub,
-            artistOrAuthor = "$cc · ${codec.ifBlank { "Radio" }}",
-            artworkUrl = favicon.takeIf { it.startsWith("http") }.orEmpty(),
-            streamUrl = stream,
-            bitrateKbps = bitrate,
-            codec = codec.ifBlank { "MP3" },
-            isLive = true,
+            id = "radio_${stationuuid.ifBlank { stream.hashCode().toString() }}", mediaType = MediaType.RADIO,
+            title = name.trim(), subtitle = sub,
+            artistOrAuthor = "$cc · ${codec.ifBlank { "Radio" }}", artworkUrl = favicon.takeIf { it.startsWith("http") }.orEmpty(),
+            streamUrl = stream, bitrateKbps = bitrate,
+            codec = codec.ifBlank { "MP3" }, isLive = true,
         )
     }
 }

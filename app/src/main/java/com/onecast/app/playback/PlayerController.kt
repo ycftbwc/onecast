@@ -60,15 +60,10 @@ data class PlaybackUiState(
 
 @OptIn(UnstableApi::class)
 class PlayerController(
-    private val context: Context,
-    private val repository: UnifiedRepository,
-    private val settingsRepository: SettingsRepository,
-    val sleepTimerController: SleepTimerController,
-    val effectsController: AudioEffectsController,
-    private val radioRecorder: com.onecast.app.data.source.radio.RadioRecorder,
-    private val cacheManager: MediaCacheManager,
-    private val dataSourceFactory: SmartRoutingDataSourceFactory,
-) {
+    private val context: Context, private val repository: UnifiedRepository,
+    private val settingsRepository: SettingsRepository, val sleepTimerController: SleepTimerController,
+    val effectsController: AudioEffectsController, private val radioRecorder: com.onecast.app.data.source.radio.RadioRecorder,
+    private val cacheManager: MediaCacheManager, private val dataSourceFactory: SmartRoutingDataSourceFactory,) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
@@ -108,10 +103,8 @@ class PlayerController(
             val nextDur = if (this.durationMs <= 0L && durationMs > 0L) durationMs else this.durationMs
             val nextSub = if (isGenericArtist(artistOrAuthor) && author.isNotBlank()) author else subtitle
             return copy(
-                artistOrAuthor = nextArtist,
-                artistId = nextArtistId,
-                durationMs = nextDur,
-                subtitle = nextSub,
+                artistOrAuthor = nextArtist, artistId = nextArtistId,
+                durationMs = nextDur, subtitle = nextSub,
             )
         }
 
@@ -158,8 +151,7 @@ class PlayerController(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 _state.value = _state.value.copy(
-                    isBuffering = playbackState == Player.STATE_BUFFERING,
-                    durationMs = mc.duration.coerceAtLeast(0L),
+                    isBuffering = playbackState == Player.STATE_BUFFERING, durationMs = mc.duration.coerceAtLeast(0L),
                 )
                 val cur = _state.value.currentItem
                 if (playbackState == Player.STATE_READY) {
@@ -214,8 +206,7 @@ class PlayerController(
                     mc.play()
                 } else {
                     _state.value = _state.value.copy(
-                        isBuffering = false,
-                        errorMessage = error.localizedMessage ?: "Playback failed (${error.errorCodeName})",
+                        isBuffering = false, errorMessage = error.localizedMessage ?: "Playback failed (${error.errorCodeName})",
                     )
                 }
             }
@@ -225,8 +216,7 @@ class PlayerController(
     private fun scheduleLiveRadioReconnect(item: AudioItem) {
         if (radioReconnectAttempts >= 5) {
             _state.value = _state.value.copy(
-                isBuffering = false,
-                errorMessage = "Radio stream disconnected after multiple attempts",
+                isBuffering = false, errorMessage = "Radio stream disconnected after multiple attempts",
             )
             return
         }
@@ -255,16 +245,14 @@ class PlayerController(
         scope.launch {
             sleepTimerController.state.collect { st ->
                 _state.value = _state.value.copy(
-                    sleepTimerRemainingMs = st.remainingMs,
-                    sleepEndOfTrack = st.endOfTrackMode,
+                    sleepTimerRemainingMs = st.remainingMs, sleepEndOfTrack = st.endOfTrackMode,
                 )
             }
         }
         scope.launch {
             radioRecorder.status.collect { rec ->
                 _state.value = _state.value.copy(
-                    isRecordingRadio = rec.isRecording,
-                    recordingElapsedMs = rec.elapsedMs,
+                    isRecordingRadio = rec.isRecording, recordingElapsedMs = rec.elapsedMs,
                     icyTitle = if (rec.icyTrackTitle.isNotBlank()) rec.icyTrackTitle else _state.value.icyTitle,
                 )
             }
@@ -277,8 +265,7 @@ class PlayerController(
             if (saved.isNotEmpty()) {
                 saved.forEach { itemRegistry[it.id] = it }
                 _state.value = _state.value.copy(
-                    queue = saved,
-                    currentItem = _state.value.currentItem ?: saved.first(),
+                    queue = saved, currentItem = _state.value.currentItem ?: saved.first(),
                     currentIndex = if (_state.value.currentIndex >= 0) _state.value.currentIndex else 0,
                 )
             }
@@ -298,10 +285,8 @@ class PlayerController(
             val savedItem = repository.getItemById(item.id)
             var effectiveItem = if (savedItem != null) {
                 item.copy(
-                    artistId = item.artistId.ifBlank { savedItem.artistId },
-                    isLiked = item.isLiked || savedItem.isLiked,
-                    isPinned = item.isPinned || savedItem.isPinned,
-                    isDownloaded = item.isDownloaded || savedItem.isDownloaded,
+                    artistId = item.artistId.ifBlank { savedItem.artistId }, isLiked = item.isLiked || savedItem.isLiked,
+                    isPinned = item.isPinned || savedItem.isPinned, isDownloaded = item.isDownloaded || savedItem.isDownloaded,
                     localFilePath = item.localFilePath ?: savedItem.localFilePath,
                 )
             } else {
@@ -344,16 +329,11 @@ class PlayerController(
             dataSourceFactory.isCurrentPlaybackLive = effectiveItem.isLive
 
             _state.value = _state.value.copy(
-                currentItem = effectiveItem,
-                queue = rawQueue,
-                currentIndex = startIndex,
-                icyTitle = "",
-                icyBitrateKbps = effectiveItem.bitrateKbps,
-                speed = targetSpeed,
-                pitch = targetPitch,
-                sponsorSegments = emptyList(),
-                likeCountText = "",
-                errorMessage = null,
+                currentItem = effectiveItem, queue = rawQueue,
+                currentIndex = startIndex, icyTitle = "",
+                icyBitrateKbps = effectiveItem.bitrateKbps, speed = targetSpeed,
+                pitch = targetPitch, sponsorSegments = emptyList(),
+                likeCountText = "", errorMessage = null,
             )
 
             loadTrackEnhancements(effectiveItem)
@@ -386,8 +366,7 @@ class PlayerController(
         isDownloaded: Boolean? = null,
     ) {
         fun AudioItem.applyFlags(): AudioItem = copy(
-            isLiked = isLiked ?: this.isLiked,
-            isPinned = isPinned ?: this.isPinned,
+            isLiked = isLiked ?: this.isLiked, isPinned = isPinned ?: this.isPinned,
             isDownloaded = isDownloaded ?: this.isDownloaded,
         )
 
@@ -500,9 +479,10 @@ class PlayerController(
         }
     }
 
-    fun seekTo(positionMs: Long) = withController { mc ->
-        mc.seekTo(positionMs.coerceAtLeast(0L))
-        _state.value = _state.value.copy(positionMs = positionMs.coerceAtLeast(0L))
+    fun seekTo(positionMs: Long) {
+        val clamped = positionMs.coerceAtLeast(0L)
+        _state.value = _state.value.copy(positionMs = clamped)
+        withController { it.seekTo(clamped) }
     }
 
     fun skipBy(deltaMs: Long) = withController { mc ->
@@ -576,22 +556,16 @@ class PlayerController(
         radioReconnectAttempts = 0
         dataSourceFactory.isCurrentPlaybackLive = item.isLive
         _state.value = _state.value.copy(
-            currentItem = item,
-            currentIndex = idx,
-            icyTitle = "",
-            icyBitrateKbps = item.bitrateKbps,
-            sponsorSegments = emptyList(),
-            likeCountText = "",
+            currentItem = item, currentIndex = idx,
+            icyTitle = "", icyBitrateKbps = item.bitrateKbps,
+            sponsorSegments = emptyList(), likeCountText = "",
         )
         loadTrackEnhancements(item)
         checkAndSyncFullyCached(item)
     }
 
     internal fun updateIcyMetadata(title: String?, bitrateKbps: Int?) {
-        _state.value = _state.value.copy(
-            icyTitle = title ?: _state.value.icyTitle,
-            icyBitrateKbps = bitrateKbps ?: _state.value.icyBitrateKbps,
-        )
+        _state.value = _state.value.copy(icyTitle = title ?: _state.value.icyTitle, icyBitrateKbps = bitrateKbps ?: _state.value.icyBitrateKbps)
     }
 
     internal fun onQueueEnded() {

@@ -8,10 +8,8 @@ import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AppThemeMode
 
 val OneCastShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
 
@@ -26,9 +24,7 @@ fun OneCastTheme(
         AppThemeMode.LIGHT -> OneCastLightColorScheme
     }
     MaterialTheme(
-        colorScheme = scheme,
-        typography = OneCastTypography,
-        shapes = OneCastShapes,
-        content = content,
+        colorScheme = scheme, typography = OneCastTypography,
+        shapes = OneCastShapes, content = content,
     )
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,18 +57,12 @@ import com.onecast.app.ui.theme.CrimsonPrimary
 
 @Composable
 fun ArtistDetailScreen(
-    detail: ArtistDetail?,
-    isLoading: Boolean,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onBack: () -> Unit,
-    onPlaySong: (AudioItem, List<AudioItem>) -> Unit,
-    onShufflePlay: (List<AudioItem>) -> Unit,
-    onOpenCollection: (CollectionItem) -> Unit,
-    onOpenArtist: (ArtistSummary) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-) {
+    detail: ArtistDetail?, isLoading: Boolean,
+    activeItemId: String?, isPlaying: Boolean,
+    onBack: () -> Unit, onPlaySong: (AudioItem, List<AudioItem>) -> Unit,
+    onShufflePlay: (List<AudioItem>) -> Unit, onOpenCollection: (CollectionItem) -> Unit,
+    onOpenArtist: (ArtistSummary) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit,) {
     val artist = detail ?: return
     var expandBio by remember(artist.id) { mutableStateOf(false) }
 
@@ -89,8 +84,7 @@ fun ArtistDetailScreen(
                 }
                 Text(
                     "Artist",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -103,8 +97,7 @@ fun ArtistDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ArtworkImage(
-                    url = artist.artworkUrl,
-                    mediaType = MediaType.MUSIC,
+                    url = artist.artworkUrl, mediaType = MediaType.MUSIC,
                     contentDescription = artist.name,
                     modifier = Modifier
                         .size(124.dp)
@@ -113,35 +106,28 @@ fun ArtistDetailScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = artist.name,
-                    style = MaterialTheme.typography.headlineMedium,
+                    text = artist.name, style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
                 if (artist.subtitle.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = artist.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                        text = artist.subtitle, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     )
                 }
                 if (artist.description.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = artist.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (expandBio) 12 else 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { expandBio = !expandBio },
+                        text = artist.description, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (expandBio) 12 else 3,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { expandBio = !expandBio },
                     )
                 }
                 if (artist.topSongs.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Button(
                             onClick = { onPlaySong(artist.topSongs.first(), artist.topSongs) },
@@ -187,77 +173,31 @@ fun ArtistDetailScreen(
             item(key = "artist_songs_h") {
                 Text(
                     "Top Songs",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             items(artist.topSongs, key = { "as_${it.id}" }) { song ->
                 AudioItemRow(
-                    item = song,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = song.id == activeItemId,
-                    onClick = { onPlaySong(song, artist.topSongs) },
-                    onMenuClick = { onOpenMenu(song) },
-                    onDownloadClick = { onDownloadItem(song) },
+                    item = song, isPlayingNow = isPlaying,
+                    isActiveItem = song.id == activeItemId, onClick = { onPlaySong(song, artist.topSongs) },
+                    onMenuClick = { onOpenMenu(song) }, onDownloadClick = { onDownloadItem(song) },
                 )
             }
         }
 
-        if (artist.albums.isNotEmpty()) {
-            item(key = "artist_albums_h") {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "Albums",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item(key = "artist_albums_row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(artist.albums, key = { "aa_${it.id}" }) { album ->
-                        CollectionSquareCard(album, onClick = { onOpenCollection(album) })
-                    }
-                }
-            }
-        }
-
-        if (artist.singles.isNotEmpty()) {
-            item(key = "artist_singles_h") {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "Singles & EPs",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item(key = "artist_singles_row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(artist.singles, key = { "asg_${it.id}" }) { single ->
-                        CollectionSquareCard(single, onClick = { onOpenCollection(single) })
-                    }
-                }
-            }
-        }
-
+        collectionRowSection("Albums", "aa_", artist.albums, onOpen = onOpenCollection)
+        collectionRowSection("Singles & EPs", "asg_", artist.singles, onOpen = onOpenCollection)
         if (artist.relatedArtists.isNotEmpty()) {
             item(key = "artist_rel_h") {
                 Spacer(Modifier.height(14.dp))
                 Text(
                     "Similar Artists",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             item(key = "artist_rel_row") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(artist.relatedArtists, key = { "rel_${it.id}" }) { rel ->
                         ArtistChipCard(artist = rel, onClick = { onOpenArtist(rel) })
@@ -270,10 +210,35 @@ fun ArtistDetailScreen(
             item(key = "artist_empty") {
                 Text(
                     "No tracks or releases found for ${artist.name}.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
+            }
+        }
+    }
+}
+
+/** A titled, horizontally scrolling row of collection cards (albums / singles & EPs). */
+private fun LazyListScope.collectionRowSection(
+    title: String,
+    keyPrefix: String,
+    collections: List<CollectionItem>,
+    onOpen: (CollectionItem) -> Unit,
+) {
+    if (collections.isEmpty()) return
+    item(key = "${keyPrefix}h") {
+        Spacer(Modifier.height(14.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    item(key = "${keyPrefix}r") {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(collections, key = { "$keyPrefix${it.id}" }) { col ->
+                CollectionSquareCard(col, onClick = { onOpen(col) })
             }
         }
     }
@@ -293,8 +258,7 @@ fun ArtistChipCard(
             .padding(vertical = 4.dp),
     ) {
         ArtworkImage(
-            url = artist.artworkUrl,
-            mediaType = MediaType.MUSIC,
+            url = artist.artworkUrl, mediaType = MediaType.MUSIC,
             contentDescription = artist.name,
             modifier = Modifier
                 .size(84.dp)
@@ -303,10 +267,8 @@ fun ArtistChipCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = artist.name,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            textAlign = TextAlign.Center,
+            text = artist.name, style = MaterialTheme.typography.labelLarge,
+            maxLines = 2, textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
     }

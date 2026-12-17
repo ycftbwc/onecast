@@ -101,10 +101,8 @@ object RssPodcastParser {
                     val chTitle = ch.getAttribute("title").trim()
                     val startMs = parseDurationToMs(ch.getAttribute("start"))
                     if (chTitle.isBlank()) null else Chapter(
-                        title = chTitle,
-                        startMs = startMs,
-                        imageUrl = ch.getAttribute("image"),
-                        url = ch.getAttribute("href"),
+                        title = chTitle, startMs = startMs,
+                        imageUrl = ch.getAttribute("image"), url = ch.getAttribute("href"),
                     )
                 }
                 if (pscChapters.isNotEmpty()) {
@@ -114,36 +112,24 @@ object RssPodcastParser {
 
             episodes.add(
                 AudioItem(
-                    id = epId,
-                    mediaType = MediaType.PODCAST,
-                    title = title,
-                    subtitle = "$showTitle${if (durationMs > 0) " · ${formatCompactDuration(durationMs)}" else ""}",
-                    artistOrAuthor = showAuthor,
-                    collectionId = collectionId,
-                    collectionTitle = showTitle,
-                    artworkUrl = epArt,
-                    streamUrl = streamUrl,
-                    durationMs = durationMs,
-                    description = desc,
-                    publishedAtMs = pubDateMs,
-                    chapterIndex = idx,
-                    chaptersUrl = chaptersUrl,
+                    id = epId, mediaType = MediaType.PODCAST,
+                    title = title, subtitle = "$showTitle${if (durationMs > 0) " · ${formatCompactDuration(durationMs)}" else ""}",
+                    artistOrAuthor = showAuthor, collectionId = collectionId,
+                    collectionTitle = showTitle, artworkUrl = epArt,
+                    streamUrl = streamUrl, durationMs = durationMs,
+                    description = desc, publishedAtMs = pubDateMs,
+                    chapterIndex = idx, chaptersUrl = chaptersUrl,
                     transcriptUrl = transcriptUrl,
                 ),
             )
         }
 
         val show = CollectionItem(
-            id = collectionId,
-            mediaType = MediaType.PODCAST,
-            title = showTitle,
-            subtitle = "$showAuthor · ${episodes.size} episodes",
-            author = showAuthor,
-            artworkUrl = showArt,
-            sourceUrl = feedUrl,
-            itemCount = episodes.size,
-            description = showDesc,
-            totalDurationMs = episodes.sumOf { it.durationMs },
+            id = collectionId, mediaType = MediaType.PODCAST,
+            title = showTitle, subtitle = "$showAuthor · ${episodes.size} episodes",
+            author = showAuthor, artworkUrl = showArt,
+            sourceUrl = feedUrl, itemCount = episodes.size,
+            description = showDesc, totalDurationMs = episodes.sumOf { it.durationMs },
         )
         return ParsedPodcastFeed(show = show, episodes = episodes, embeddedChaptersByEpisodeId = chaptersMap)
     }
@@ -169,30 +155,17 @@ object RssPodcastParser {
         return if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
     }
 
-    private fun childElement(parent: Element?, name: String): Element? {
-        if (parent == null) return null
-        val nodes = parent.childNodes
-        for (i in 0 until nodes.length) {
-            val n = nodes.item(i)
-            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) {
-                return n
-            }
-        }
-        return null
-    }
-
     private fun childElements(parent: Element?, name: String): List<Element> {
-        if (parent == null) return emptyList()
+        val nodes = parent?.childNodes ?: return emptyList()
         val list = mutableListOf<Element>()
-        val nodes = parent.childNodes
         for (i in 0 until nodes.length) {
             val n = nodes.item(i)
-            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) {
-                list.add(n)
-            }
+            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) list.add(n)
         }
         return list
     }
+
+    private fun childElement(parent: Element?, name: String): Element? = childElements(parent, name).firstOrNull()
 
     private fun childText(parent: Element?, name: String): String =
         childElement(parent, name)?.textContent?.trim().orEmpty()

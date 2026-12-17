@@ -54,9 +54,10 @@ import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.AudioItemRows
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.collectionMetaLine
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 
@@ -64,24 +65,15 @@ private val LIBRARY_FILTERS = listOf("All", "Playlists", "Stations", "Shows", "B
 
 @Composable
 fun LibraryScreen(
-    likedItems: List<AudioItem>,
-    savedStations: List<AudioItem>,
-    subscribedCollections: List<CollectionItem>,
-    downloadedItems: List<AudioItem>,
-    recordings: List<AudioItem>,
-    localAudio: List<AudioItem>,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onOpenAddUrl: () -> Unit,
-    onOpenLocalFolderPicker: () -> Unit,
-    onOpenCreatePlaylist: () -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
-    onOpenCollection: (CollectionItem) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-) {
+    likedItems: List<AudioItem>, savedStations: List<AudioItem>,
+    subscribedCollections: List<CollectionItem>, downloadedItems: List<AudioItem>,
+    recordings: List<AudioItem>, localAudio: List<AudioItem>,
+    activeItemId: String?, isPlaying: Boolean,
+    onSearchClick: () -> Unit, onSettingsClick: () -> Unit,
+    onOpenAddUrl: () -> Unit, onOpenLocalFolderPicker: () -> Unit,
+    onOpenCreatePlaylist: () -> Unit, onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenCollection: (CollectionItem) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit,) {
     var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
     var activePlaylistTag by remember { mutableStateOf("") }
 
@@ -104,16 +96,14 @@ fun LibraryScreen(
     ) {
         item(key = "topbar") {
             OneCastTopBar(
-                title = "Library",
-                onSearchClick = onSearchClick,
+                title = "Library", onSearchClick = onSearchClick,
                 onSettingsClick = onSettingsClick,
             )
         }
 
         item(key = "filters") {
             FilterChipStrip(
-                options = LIBRARY_FILTERS,
-                selectedIndex = selectedFilter,
+                options = LIBRARY_FILTERS, selectedIndex = selectedFilter,
                 onSelect = { selectedFilter = it },
             )
             Spacer(Modifier.height(14.dp))
@@ -127,16 +117,12 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LibraryActionPill(
-                    icon = Icons.Rounded.AddLink,
-                    label = "Add Stream / RSS",
-                    onClick = onOpenAddUrl,
-                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.AddLink, label = "Add Stream / RSS",
+                    onClick = onOpenAddUrl, modifier = Modifier.weight(1f),
                 )
                 LibraryActionPill(
-                    icon = Icons.Rounded.FolderOpen,
-                    label = "Local Folders",
-                    onClick = onOpenLocalFolderPicker,
-                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.FolderOpen, label = "Local Folders",
+                    onClick = onOpenLocalFolderPicker, modifier = Modifier.weight(1f),
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -162,8 +148,7 @@ fun LibraryScreen(
         if (selectedFilter == 0) {
             item(key = "col_summary_cards") {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     SummaryBucketCard(Icons.Rounded.Favorite, "Saved & Liked", "${likedItems.size} items") { selectedFilter = 1 }
                     SummaryBucketCard(Icons.Rounded.Radio, "Saved Stations", "${savedStations.size} live streams") { selectedFilter = 2 }
@@ -182,13 +167,11 @@ fun LibraryScreen(
             if (playlistTags.isNotEmpty()) {
                 item(key = "pl_tags") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item {
                             Surface(
-                                shape = CircleShape,
-                                color = if (activePlaylistTag.isBlank()) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                shape = CircleShape, color = if (activePlaylistTag.isBlank()) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier.clickable { activePlaylistTag = "" },
                             ) {
                                 Text(
@@ -202,14 +185,12 @@ fun LibraryScreen(
                         items(playlistTags) { tag ->
                             val sel = activePlaylistTag.equals(tag, ignoreCase = true)
                             Surface(
-                                shape = CircleShape,
-                                color = if (sel) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                shape = CircleShape, color = if (sel) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier.clickable { activePlaylistTag = if (sel) "" else tag },
                             ) {
                                 Text(
                                     tag,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.labelSmall, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
                             }
@@ -226,43 +207,31 @@ fun LibraryScreen(
             }
             if (likedItems.isNotEmpty()) {
                 item(key = "liked_h") { SubSectionTitle("Saved & Liked Tracks") }
-                items(likedItems, key = { "lib_lk_${it.id}" }) { item ->
-                    AudioItemRow(
-                        item = item,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = item.id == activeItemId,
-                        onClick = { onPlayItem(item, likedItems) },
-                        onMenuClick = { onOpenMenu(item) },
-                        onDownloadClick = { onDownloadItem(item) },
-                    )
-                }
+                AudioItemRows(
+                    items = likedItems, keyPrefix = "lib_lk_",
+                    activeItemId = activeItemId, isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, likedItems) }, onMenu = onOpenMenu,
+                    onDownload = onDownloadItem,
+                )
             }
         }
 
         if (selectedFilter in listOf(0, 2)) {
             if (savedStations.isNotEmpty()) {
                 item(key = "st_h") { SubSectionTitle("Saved Radio Stations") }
-                items(savedStations, key = { "lib_st_${it.id}" }) { st ->
-                    AudioItemRow(
-                        item = st,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = st.id == activeItemId,
-                        onClick = { onPlayItem(st, savedStations) },
-                        onMenuClick = { onOpenMenu(st) },
-                    )
-                }
+                AudioItemRows(
+                    items = savedStations, keyPrefix = "lib_st_",
+                    activeItemId = activeItemId, isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, savedStations) }, onMenu = onOpenMenu,
+                )
             }
             if (recordings.isNotEmpty()) {
                 item(key = "rec_h") { SubSectionTitle("Recorded Radio") }
-                items(recordings, key = { "lib_rec_${it.id}" }) { rec ->
-                    AudioItemRow(
-                        item = rec,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = rec.id == activeItemId,
-                        onClick = { onPlayItem(rec, recordings) },
-                        onMenuClick = { onOpenMenu(rec) },
-                    )
-                }
+                AudioItemRows(
+                    items = recordings, keyPrefix = "lib_rec_",
+                    activeItemId = activeItemId, isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, recordings) }, onMenu = onOpenMenu,
+                )
             }
         }
 
@@ -282,28 +251,20 @@ fun LibraryScreen(
 
         if (selectedFilter in listOf(0, 5) && downloadedItems.isNotEmpty()) {
             item(key = "dl_lib_h") { SubSectionTitle("Downloaded & Cached (${downloadedItems.size})") }
-            items(downloadedItems, key = { "lib_dl_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, downloadedItems) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            AudioItemRows(
+                items = downloadedItems, keyPrefix = "lib_dl_",
+                activeItemId = activeItemId, isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, downloadedItems) }, onMenu = onOpenMenu,
+            )
         }
 
         if (selectedFilter == 6 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
             item(key = "loc_h") { SubSectionTitle("Local Device Audio (${localAudio.size})") }
-            items(localAudio, key = { "lib_loc_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, localAudio) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            AudioItemRows(
+                items = localAudio, keyPrefix = "lib_loc_",
+                activeItemId = activeItemId, isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, localAudio) }, onMenu = onOpenMenu,
+            )
         }
     }
 }
@@ -316,8 +277,7 @@ private fun LibraryActionPill(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .heightIn(min = 52.dp)
@@ -325,8 +285,7 @@ private fun LibraryActionPill(
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, null, tint = CrimsonPrimary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
@@ -343,8 +302,7 @@ private fun SummaryBucketCard(
     onClick: () -> Unit,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
@@ -353,12 +311,10 @@ private fun SummaryBucketCard(
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.size(44.dp),
             ) {
                 Icon(icon, null, tint = CrimsonPrimary, modifier = Modifier.padding(10.dp))
@@ -391,11 +347,7 @@ private fun CollectionListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val metaLine = buildString {
-                if (collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true)) {
-                    append(collection.author)
-                    if (collection.subtitle.isNotBlank()) append(" · ")
-                }
-                append(collection.subtitle)
+                append(collectionMetaLine(collection))
                 if (collection.tags.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
                     append(collection.tags)
@@ -403,10 +355,8 @@ private fun CollectionListRow(
             }
             Text(
                 metaLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -416,9 +366,7 @@ private fun CollectionListRow(
 @Composable
 private fun SubSectionTitle(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        text = text, style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }

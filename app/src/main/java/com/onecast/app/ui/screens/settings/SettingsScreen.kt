@@ -72,42 +72,24 @@ private enum class SettingsPage(val title: String) {
 
 @Composable
 fun SettingsScreen(
-    settings: AudioSettings,
-    streamCacheBytes: Long,
-    downloadCacheBytes: Long,
-    onBack: () -> Unit,
-    onOpenEqualizer: () -> Unit,
-    onOpenSleepTimer: () -> Unit,
-    onToggleLoudness: (Boolean) -> Unit,
-    onToggleDisableDrc: (Boolean) -> Unit,
-    onToggleSkipSilence: (Boolean) -> Unit,
-    onToggleWifiOnlyDownloads: (Boolean) -> Unit,
-    onTogglePodcastAutoDownload: (Boolean) -> Unit,
-    onSelectWifiQuality: (AudioQuality) -> Unit,
-    onSelectCellularQuality: (AudioQuality) -> Unit,
-    onSelectCacheLimit: (Long) -> Unit,
-    onClearStreamCache: () -> Unit,
-    onPickLocalFolder: () -> Unit,
-    onImportOpml: () -> Unit,
-    onExportOpml: () -> Unit,
-    onSelectTheme: (AppThemeMode) -> Unit,
-    onSelectCrossfade: (Int) -> Unit,
-    onToggleSponsorBlock: (Boolean) -> Unit,
-    onToggleNoAutoMix: (Boolean) -> Unit,
-    onToggleRememberRepeat: (Boolean) -> Unit,
-    onToggleRememberShuffle: (Boolean) -> Unit,
-    onTogglePauseWhenMuted: (Boolean) -> Unit,
-    onToggleDisableDucking: (Boolean) -> Unit,
-    onToggleMiniPrevNext: (Boolean) -> Unit,
-    onToggleSwipeDismissMini: (Boolean) -> Unit,
-    onToggleDisableSwipeTrack: (Boolean) -> Unit,
-    onToggleSmartDownloads: (Boolean) -> Unit,
-    onToggleForcePortrait: (Boolean) -> Unit,
-    onToggleAlwaysFullscreen: (Boolean) -> Unit,
-    onToggleKeepScreenLyrics: (Boolean) -> Unit,
-    onSelectStartTab: (StartTabOption) -> Unit,
-    onSelectPlaylistTapAction: (PlaylistTapAction) -> Unit,
-    onSaveListenBrainzToken: (String) -> Unit,
+    settings: AudioSettings, streamCacheBytes: Long,
+    downloadCacheBytes: Long, onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit, onOpenSleepTimer: () -> Unit,
+    onToggleLoudness: (Boolean) -> Unit, onToggleDisableDrc: (Boolean) -> Unit,
+    onToggleSkipSilence: (Boolean) -> Unit, onToggleWifiOnlyDownloads: (Boolean) -> Unit,
+    onTogglePodcastAutoDownload: (Boolean) -> Unit, onSelectWifiQuality: (AudioQuality) -> Unit,
+    onSelectCellularQuality: (AudioQuality) -> Unit, onSelectCacheLimit: (Long) -> Unit,
+    onClearStreamCache: () -> Unit, onPickLocalFolder: () -> Unit,
+    onImportOpml: () -> Unit, onExportOpml: () -> Unit,
+    onSelectTheme: (AppThemeMode) -> Unit, onSelectCrossfade: (Int) -> Unit,
+    onToggleSponsorBlock: (Boolean) -> Unit, onToggleNoAutoMix: (Boolean) -> Unit,
+    onToggleRememberRepeat: (Boolean) -> Unit, onToggleRememberShuffle: (Boolean) -> Unit,
+    onTogglePauseWhenMuted: (Boolean) -> Unit, onToggleDisableDucking: (Boolean) -> Unit,
+    onToggleMiniPrevNext: (Boolean) -> Unit, onToggleSwipeDismissMini: (Boolean) -> Unit,
+    onToggleDisableSwipeTrack: (Boolean) -> Unit, onToggleSmartDownloads: (Boolean) -> Unit,
+    onToggleForcePortrait: (Boolean) -> Unit, onToggleAlwaysFullscreen: (Boolean) -> Unit,
+    onToggleKeepScreenLyrics: (Boolean) -> Unit, onSelectStartTab: (StartTabOption) -> Unit,
+    onSelectPlaylistTapAction: (PlaylistTapAction) -> Unit, onSaveListenBrainzToken: (String) -> Unit,
     onGetDiagnosticDump: () -> String,
 ) {
     var activePage by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
@@ -121,9 +103,7 @@ fun SettingsScreen(
     var showLbDialog by remember { mutableStateOf(false) }
     var showDiagDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = activePage != SettingsPage.ROOT) {
-        activePage = SettingsPage.ROOT
-    }
+    BackHandler(enabled = activePage != SettingsPage.ROOT) { activePage = SettingsPage.ROOT }
 
     Column(
         modifier = Modifier
@@ -138,10 +118,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
-                onClick = {
-                    if (activePage == SettingsPage.ROOT) onBack() else activePage = SettingsPage.ROOT
-                },
-                modifier = Modifier.size(48.dp),
+                onClick = { if (activePage == SettingsPage.ROOT) onBack() else activePage = SettingsPage.ROOT }, modifier = Modifier.size(48.dp),
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
@@ -149,8 +126,7 @@ fun SettingsScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {
             when (activePage) {
                 SettingsPage.ROOT -> {
@@ -159,25 +135,14 @@ fun SettingsScreen(
                         SettingsCard {
                             val presetName = AudioEffectsController.PRESETS.getOrNull(settings.eqPresetIndex)?.name ?: "Custom"
                             SettingRow(
-                                title = "Equalizer, Speed & Pitch",
-                                subtitle = if (settings.eqEnabled) "$presetName preset active" else "24 built-in presets",
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = onOpenEqualizer,
+                                "Equalizer, Speed & Pitch",
+                                if (settings.eqEnabled) "$presetName preset active" else "24 built-in presets",
+                                chevron = true, onClick = onOpenEqualizer,
                             )
                             CardDivider()
-                            SettingRow(
-                                title = "Theme Mode",
-                                subtitle = settings.themeMode.label,
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = { showThemeDialog = true },
-                            )
+                            SettingRow("Theme Mode", settings.themeMode.label, chevron = true) { showThemeDialog = true }
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Always Fullscreen",
-                                subtitle = "Hide system bars for more screen space",
-                                checked = settings.alwaysFullscreen,
-                                onCheckedChange = onToggleAlwaysFullscreen,
-                            )
+                            SettingSwitchRow("Always Fullscreen", "Hide system bars for more screen space", settings.alwaysFullscreen, onToggleAlwaysFullscreen)
                         }
                         Spacer(Modifier.height(20.dp))
                     }
@@ -185,40 +150,15 @@ fun SettingsScreen(
                     item(key = "categories_sec") {
                         SectionLabel("Categories")
                         SettingsCard {
-                            CategoryRow(
-                                icon = Icons.Rounded.GraphicEq,
-                                title = "Audio & Playback",
-                                subtitle = "Loudness, skip silence, crossfade, focus, timer",
-                                onClick = { activePage = SettingsPage.AUDIO },
-                            )
+                            CategoryRow(Icons.Rounded.GraphicEq, "Audio & Playback", "Loudness, skip silence, crossfade, focus, timer") { activePage = SettingsPage.AUDIO }
                             CardDivider()
-                            CategoryRow(
-                                icon = Icons.Rounded.HighQuality,
-                                title = "Quality & Offline",
-                                subtitle = "${settings.wifiQuality.shortLabel} Wi-Fi · ${formatBytes(streamCacheBytes + downloadCacheBytes)} stored",
-                                onClick = { activePage = SettingsPage.OFFLINE },
-                            )
+                            CategoryRow(Icons.Rounded.HighQuality, "Quality & Offline", "${settings.wifiQuality.shortLabel} Wi-Fi · ${formatBytes(streamCacheBytes + downloadCacheBytes)} stored") { activePage = SettingsPage.OFFLINE }
                             CardDivider()
-                            CategoryRow(
-                                icon = Icons.Rounded.LibraryMusic,
-                                title = "Library & Backup",
-                                subtitle = "Local folders, podcast sync, OPML import & export",
-                                onClick = { activePage = SettingsPage.LIBRARY },
-                            )
+                            CategoryRow(Icons.Rounded.LibraryMusic, "Library & Backup", "Local folders, podcast sync, OPML import & export") { activePage = SettingsPage.LIBRARY }
                             CardDivider()
-                            CategoryRow(
-                                icon = Icons.Rounded.Palette,
-                                title = "Interface & Controls",
-                                subtitle = "Start page, mini-player gestures, orientation",
-                                onClick = { activePage = SettingsPage.INTERFACE },
-                            )
+                            CategoryRow(Icons.Rounded.Palette, "Interface & Controls", "Start page, mini-player gestures, orientation") { activePage = SettingsPage.INTERFACE }
                             CardDivider()
-                            CategoryRow(
-                                icon = Icons.Rounded.Tune,
-                                title = "Integrations & Logs",
-                                subtitle = "SponsorBlock, autoplay, ListenBrainz, logs",
-                                onClick = { activePage = SettingsPage.INTEGRATIONS },
-                            )
+                            CategoryRow(Icons.Rounded.Tune, "Integrations & Logs", "SponsorBlock, autoplay, ListenBrainz, logs") { activePage = SettingsPage.INTEGRATIONS }
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -229,60 +169,28 @@ fun SettingsScreen(
                         SettingsCard {
                             val presetName = AudioEffectsController.PRESETS.getOrNull(settings.eqPresetIndex)?.name ?: "Custom"
                             SettingRow(
-                                title = "Equalizer, Speed & Pitch",
-                                subtitle = if (settings.eqEnabled) "$presetName · ${AudioEffectsController.PRESETS.size} built-in profiles" else "Off · ${AudioEffectsController.PRESETS.size} profiles available",
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = onOpenEqualizer,
+                                "Equalizer, Speed & Pitch",
+                                if (settings.eqEnabled) "$presetName · ${AudioEffectsController.PRESETS.size} built-in profiles" else "Off · ${AudioEffectsController.PRESETS.size} profiles available",
+                                chevron = true, onClick = onOpenEqualizer,
                             )
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Smart Loudness Gain",
-                                subtitle = "Normalize & boost quiet tracks (${settings.loudnessGainMb / 100} dB)",
-                                checked = settings.loudnessNormalization,
-                                onCheckedChange = onToggleLoudness,
-                            )
+                            SettingSwitchRow("Smart Loudness Gain", "Normalize & boost quiet tracks (${settings.loudnessGainMb / 100} dB)", settings.loudnessNormalization, onToggleLoudness)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Disable DRC Compression",
-                                subtitle = "Keep full original dynamic range",
-                                checked = settings.disableDrcAudio,
-                                onCheckedChange = onToggleDisableDrc,
-                            )
+                            SettingSwitchRow("Disable DRC Compression", "Keep full original dynamic range", settings.disableDrcAudio, onToggleDisableDrc)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Skip Silence",
-                                subtitle = "Automatically skip pauses in podcasts & books",
-                                checked = settings.skipSilence,
-                                onCheckedChange = onToggleSkipSilence,
-                            )
+                            SettingSwitchRow("Skip Silence", "Automatically skip pauses in podcasts & books", settings.skipSilence, onToggleSkipSilence)
                             CardDivider()
                             SettingRow(
-                                title = "Crossfade",
-                                subtitle = if (settings.crossfadeSeconds == 0) "Off" else "${settings.crossfadeSeconds}s smooth fade between tracks",
+                                "Crossfade",
+                                if (settings.crossfadeSeconds == 0) "Off" else "${settings.crossfadeSeconds}s smooth fade between tracks",
                                 trailing = { Text(if (settings.crossfadeSeconds == 0) "Off" else "${settings.crossfadeSeconds}s", style = MonoTabularStyle, color = CrimsonPrimary) },
-                                onClick = { showCrossfadeDialog = true },
-                            )
+                            ) { showCrossfadeDialog = true }
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Disable Audio Ducking",
-                                subtitle = "Keep volume steady during notifications",
-                                checked = settings.disableAudioDucking,
-                                onCheckedChange = onToggleDisableDucking,
-                            )
+                            SettingSwitchRow("Disable Audio Ducking", "Keep volume steady during notifications", settings.disableAudioDucking, onToggleDisableDucking)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Pause When Muted",
-                                subtitle = "Pause on zero media volume and resume when raised",
-                                checked = settings.pauseWhenMuted,
-                                onCheckedChange = onTogglePauseWhenMuted,
-                            )
+                            SettingSwitchRow("Pause When Muted", "Pause on zero media volume and resume when raised", settings.pauseWhenMuted, onTogglePauseWhenMuted)
                             CardDivider()
-                            SettingRow(
-                                title = "Sleep Timer",
-                                subtitle = "Countdown with 15s fade-out or end of track",
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = onOpenSleepTimer,
-                            )
+                            SettingRow("Sleep Timer", "Countdown with 15s fade-out or end of track", chevron = true, onClick = onOpenSleepTimer)
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -292,51 +200,30 @@ fun SettingsScreen(
                     item(key = "sub_offline") {
                         SettingsCard {
                             SettingRow(
-                                title = "Wi-Fi Audio Quality",
-                                subtitle = settings.wifiQuality.label,
+                                "Wi-Fi Audio Quality",
+                                settings.wifiQuality.label,
                                 trailing = { Text(settings.wifiQuality.shortLabel, style = MonoTabularStyle, color = CrimsonPrimary) },
-                                onClick = { showWifiQualityDialog = true },
-                            )
+                            ) { showWifiQualityDialog = true }
                             CardDivider()
                             SettingRow(
-                                title = "Cellular Audio Quality",
-                                subtitle = settings.cellularQuality.label,
+                                "Cellular Audio Quality",
+                                settings.cellularQuality.label,
                                 trailing = { Text(settings.cellularQuality.shortLabel, style = MonoTabularStyle, color = CrimsonPrimary) },
-                                onClick = { showCellQualityDialog = true },
-                            )
+                            ) { showCellQualityDialog = true }
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Wi-Fi Only Offline Downloads",
-                                subtitle = "Pause downloads automatically on cellular",
-                                checked = settings.downloadWifiOnly,
-                                onCheckedChange = onToggleWifiOnlyDownloads,
-                            )
+                            SettingSwitchRow("Wi-Fi Only Offline Downloads", "Pause downloads automatically on cellular", settings.downloadWifiOnly, onToggleWifiOnlyDownloads)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Smart Downloads",
-                                subtitle = "Auto-download frequently replayed tracks",
-                                checked = settings.smartDownloadsEnabled,
-                                onCheckedChange = onToggleSmartDownloads,
-                            )
+                            SettingSwitchRow("Smart Downloads", "Auto-download frequently replayed tracks", settings.smartDownloadsEnabled, onToggleSmartDownloads)
                             CardDivider()
                             SettingRow(
-                                title = "Stream Cache Limit",
-                                subtitle = "${formatBytes(streamCacheBytes)} cached + ${formatBytes(downloadCacheBytes)} downloaded",
+                                "Stream Cache Limit",
+                                "${formatBytes(streamCacheBytes)} cached + ${formatBytes(downloadCacheBytes)} downloaded",
                                 trailing = { Text(formatCacheLimit(settings.cacheLimitBytes), style = MonoTabularStyle, color = CrimsonPrimary) },
-                                onClick = { showCacheLimitDialog = true },
-                            )
+                            ) { showCacheLimitDialog = true }
                             CardDivider()
-                            SettingRow(
-                                title = "Clear Streaming Cache",
-                                subtitle = "Free temporary cache without removing explicit downloads",
-                                onClick = onClearStreamCache,
-                            )
+                            SettingRow("Clear Streaming Cache", "Free temporary cache without removing explicit downloads", onClick = onClearStreamCache)
                             CardDivider()
-                            SettingRow(
-                                title = "Storage Locations",
-                                subtitle = "Recordings: Music/OneCast/Recordings/ · Offline cache: App offline storage (managed by OneCast)",
-                                onClick = {},
-                            )
+                            SettingRow("Storage Locations", "Recordings: Music/OneCast/Recordings/ · Offline cache: App offline storage (managed by OneCast)", onClick = {})
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -346,32 +233,16 @@ fun SettingsScreen(
                     item(key = "sub_library") {
                         SettingsCard {
                             SettingRow(
-                                title = "Local Audio Folders",
-                                subtitle = if (settings.localFolderUris.isEmpty()) "MediaStore + pick custom folder" else "${settings.localFolderUris.size} custom folder(s) linked",
-                                trailing = { Icon(Icons.Rounded.FolderOpen, null) },
-                                onClick = onPickLocalFolder,
+                                "Local Audio Folders",
+                                if (settings.localFolderUris.isEmpty()) "MediaStore + pick custom folder" else "${settings.localFolderUris.size} custom folder(s) linked",
+                                trailing = { Icon(Icons.Rounded.FolderOpen, null) }, onClick = onPickLocalFolder,
                             )
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Auto-Download New Podcast Episodes",
-                                subtitle = "Sync subscribed RSS feeds in background",
-                                checked = settings.podcastAutoDownload,
-                                onCheckedChange = onTogglePodcastAutoDownload,
-                            )
+                            SettingSwitchRow("Auto-Download New Podcast Episodes", "Sync subscribed RSS feeds in background", settings.podcastAutoDownload, onTogglePodcastAutoDownload)
                             CardDivider()
-                            SettingRow(
-                                title = "Import OPML Subscriptions",
-                                subtitle = "Bring shows from AntennaPod or any podcast app",
-                                trailing = { Icon(Icons.Rounded.UploadFile, null) },
-                                onClick = onImportOpml,
-                            )
+                            SettingRow("Import OPML Subscriptions", "Bring shows from AntennaPod or any podcast app", trailing = { Icon(Icons.Rounded.UploadFile, null) }, onClick = onImportOpml)
                             CardDivider()
-                            SettingRow(
-                                title = "Export OPML Backup",
-                                subtitle = "Save subscribed podcast feeds as OPML 2.0 XML",
-                                trailing = { Icon(Icons.Rounded.Download, null) },
-                                onClick = onExportOpml,
-                            )
+                            SettingRow("Export OPML Backup", "Save subscribed podcast feeds as OPML 2.0 XML", trailing = { Icon(Icons.Rounded.Download, null) }, onClick = onExportOpml)
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -380,61 +251,21 @@ fun SettingsScreen(
                 SettingsPage.INTERFACE -> {
                     item(key = "sub_interface") {
                         SettingsCard {
-                            SettingRow(
-                                title = "Theme Mode",
-                                subtitle = settings.themeMode.label,
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = { showThemeDialog = true },
-                            )
+                            SettingRow("Theme Mode", settings.themeMode.label, chevron = true) { showThemeDialog = true }
                             CardDivider()
-                            SettingRow(
-                                title = "Start Page",
-                                subtitle = settings.startTab.label,
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = { showStartTabDialog = true },
-                            )
+                            SettingRow("Start Page", settings.startTab.label, chevron = true) { showStartTabDialog = true }
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Always Fullscreen",
-                                subtitle = "Hide system status and navigation bars",
-                                checked = settings.alwaysFullscreen,
-                                onCheckedChange = onToggleAlwaysFullscreen,
-                            )
+                            SettingSwitchRow("Always Fullscreen", "Hide system status and navigation bars", settings.alwaysFullscreen, onToggleAlwaysFullscreen)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Force Portrait Orientation",
-                                subtitle = "Lock app screen to portrait",
-                                checked = settings.forcePortrait,
-                                onCheckedChange = onToggleForcePortrait,
-                            )
+                            SettingSwitchRow("Force Portrait Orientation", "Lock app screen to portrait", settings.forcePortrait, onToggleForcePortrait)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Keep Screen On in Lyrics / Notes",
-                                subtitle = "Prevent sleep while reading synced lyrics or notes",
-                                checked = settings.keepScreenOnLyrics,
-                                onCheckedChange = onToggleKeepScreenLyrics,
-                            )
+                            SettingSwitchRow("Keep Screen On in Lyrics / Notes", "Prevent sleep while reading synced lyrics or notes", settings.keepScreenOnLyrics, onToggleKeepScreenLyrics)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Mini-Player Prev / Next Buttons",
-                                subtitle = "Show skip controls directly inside mini-player",
-                                checked = settings.showMiniPlayerPrevNext,
-                                onCheckedChange = onToggleMiniPrevNext,
-                            )
+                            SettingSwitchRow("Mini-Player Prev / Next Buttons", "Show skip controls directly inside mini-player", settings.showMiniPlayerPrevNext, onToggleMiniPrevNext)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Swipe Down Mini-Player to Dismiss",
-                                subtitle = "Drag mini-player down to stop and clear it",
-                                checked = settings.swipeDownToDismissMiniPlayer,
-                                onCheckedChange = onToggleSwipeDismissMini,
-                            )
+                            SettingSwitchRow("Swipe Down Mini-Player to Dismiss", "Drag mini-player down to stop and clear it", settings.swipeDownToDismissMiniPlayer, onToggleSwipeDismissMini)
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Disable Swipe to Change Track",
-                                subtitle = "Prevent accidental horizontal skips on mini-player",
-                                checked = settings.disableSwipeToChangeTrack,
-                                onCheckedChange = onToggleDisableSwipeTrack,
-                            )
+                            SettingSwitchRow("Disable Swipe to Change Track", "Prevent accidental horizontal skips on mini-player", settings.disableSwipeToChangeTrack, onToggleDisableSwipeTrack)
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -443,47 +274,25 @@ fun SettingsScreen(
                 SettingsPage.INTEGRATIONS -> {
                     item(key = "sub_integrations") {
                         SettingsCard {
-                            SettingSwitchRow(
-                                title = "SponsorBlock Auto-Skip",
-                                subtitle = "Skip non-music intros, outros, and sponsor segments",
-                                checked = settings.sponsorBlockEnabled,
-                                onCheckedChange = onToggleSponsorBlock,
-                            )
+                            SettingSwitchRow("SponsorBlock Auto-Skip", "Skip non-music intros, outros, and sponsor segments", settings.sponsorBlockEnabled, onToggleSponsorBlock)
+                            CardDivider()
+                            SettingSwitchRow("No Automatic Mix", "Play single track without auto-filling radio mix", settings.noAutomaticMix, onToggleNoAutoMix)
+                            CardDivider()
+                            SettingRow("Playlist Track Tap Action", settings.playlistTapAction.label, chevron = true) { showTapActionDialog = true }
                             CardDivider()
                             SettingSwitchRow(
-                                title = "No Automatic Mix",
-                                subtitle = "Play single track without auto-filling radio mix",
-                                checked = settings.noAutomaticMix,
-                                onCheckedChange = onToggleNoAutoMix,
-                            )
+                                "Remember Repeat & Shuffle",
+                                "Restore repeat and shuffle state across tracks",
+                                settings.rememberRepeatMode && settings.rememberShuffleState,
+                            ) { onToggleRememberRepeat(it); onToggleRememberShuffle(it) }
                             CardDivider()
                             SettingRow(
-                                title = "Playlist Track Tap Action",
-                                subtitle = settings.playlistTapAction.label,
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = { showTapActionDialog = true },
-                            )
+                                "ListenBrainz Scrobbling",
+                                if (settings.listenBrainzToken.isBlank()) "Not linked — tap to add user token" else "Linked (auto-scrobbles after 30s)",
+                                chevron = true,
+                            ) { showLbDialog = true }
                             CardDivider()
-                            SettingSwitchRow(
-                                title = "Remember Repeat & Shuffle",
-                                subtitle = "Restore repeat and shuffle state across tracks",
-                                checked = settings.rememberRepeatMode && settings.rememberShuffleState,
-                                onCheckedChange = { onToggleRememberRepeat(it); onToggleRememberShuffle(it) },
-                            )
-                            CardDivider()
-                            SettingRow(
-                                title = "ListenBrainz Scrobbling",
-                                subtitle = if (settings.listenBrainzToken.isBlank()) "Not linked — tap to add user token" else "Linked (auto-scrobbles after 30s)",
-                                trailing = { Icon(Icons.Rounded.ChevronRight, null) },
-                                onClick = { showLbDialog = true },
-                            )
-                            CardDivider()
-                            SettingRow(
-                                title = "Playback Diagnostic Log",
-                                subtitle = "Inspect stream resolution and network logs",
-                                trailing = { Icon(Icons.Rounded.BugReport, null) },
-                                onClick = { showDiagDialog = true },
-                            )
+                            SettingRow("Playback Diagnostic Log", "Inspect stream resolution and network logs", trailing = { Icon(Icons.Rounded.BugReport, null) }) { showDiagDialog = true }
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -524,14 +333,11 @@ fun SettingsScreen(
     if (showLbDialog) {
         var token by remember { mutableStateOf(settings.listenBrainzToken) }
         AlertDialog(
-            onDismissRequest = { showLbDialog = false },
-            title = { Text("ListenBrainz User Token") },
+            onDismissRequest = { showLbDialog = false }, title = { Text("ListenBrainz User Token") },
             text = {
                 OutlinedTextField(
-                    value = token,
-                    onValueChange = { token = it },
-                    placeholder = { Text("Paste token from listenbrainz.org/settings") },
-                    singleLine = true,
+                    value = token, onValueChange = { token = it },
+                    placeholder = { Text("Paste token from listenbrainz.org/settings") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -543,11 +349,8 @@ fun SettingsScreen(
     }
     if (showDiagDialog) {
         AlertDialog(
-            onDismissRequest = { showDiagDialog = false },
-            title = { Text("Diagnostic Log") },
-            text = {
-                Text(onGetDiagnosticDump(), style = MonoTabularStyle)
-            },
+            onDismissRequest = { showDiagDialog = false }, title = { Text("Diagnostic Log") },
+            text = { Text(onGetDiagnosticDump(), style = MonoTabularStyle) },
             confirmButton = { TextButton(onClick = { showDiagDialog = false }) { Text("Close") } },
         )
     }
@@ -556,20 +359,16 @@ fun SettingsScreen(
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        text = text, style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
 }
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth(),
     ) {
         Column { content() }
     }
@@ -610,6 +409,7 @@ private fun CategoryRow(
 private fun SettingRow(
     title: String,
     subtitle: String,
+    chevron: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -625,9 +425,10 @@ private fun SettingRow(
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (trailing != null) {
+        if (chevron || trailing != null) {
             Spacer(Modifier.width(12.dp))
-            trailing()
+            if (chevron) Icon(Icons.Rounded.ChevronRight, null)
+            trailing?.invoke()
         }
     }
 }
@@ -666,8 +467,7 @@ private fun <T> RadioPickerDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
+        onDismissRequest = onDismiss, title = { Text(title) },
         text = {
             Column {
                 options.forEach { option ->

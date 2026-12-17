@@ -111,8 +111,7 @@ object InnerTubeParser {
             val mime = obj["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
             val itag = obj["itag"]?.jsonPrimitive?.intOrNull ?: 0
             val candidate = FormatCandidate(
-                url = url,
-                mimeType = mime,
+                url = url, mimeType = mime,
                 bitrate = obj["bitrate"]?.jsonPrimitive?.intOrNull ?: 128_000,
                 durationMs = obj["approxDurationMs"]?.jsonPrimitive?.longOrNull ?: videoDurationMs,
                 contentLength = obj["contentLength"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -124,16 +123,11 @@ object InnerTubeParser {
         }
 
         fun FormatCandidate.toResolved() = ResolvedStream(
-            url = url,
-            mimeType = mimeType.substringBefore(";").trim(),
-            bitrateKbps = (bitrate / 1000).coerceAtLeast(32),
-            userAgent = userAgent,
-            loudnessDb = loudnessDb,
-            durationMs = durationMs,
-            contentLengthBytes = contentLength,
-            author = author,
-            channelId = channelId,
-            isHls = false,
+            url = url, mimeType = mimeType.substringBefore(";").trim(),
+            bitrateKbps = (bitrate / 1000).coerceAtLeast(32), userAgent = userAgent,
+            loudnessDb = loudnessDb, durationMs = durationMs,
+            contentLengthBytes = contentLength, author = author,
+            channelId = channelId, isHls = false,
             expiresAtMs = expMs,
         )
 
@@ -150,16 +144,11 @@ object InnerTubeParser {
         val hlsList = if (hlsUrl != null) {
             listOf(
                 ResolvedStream(
-                    url = hlsUrl,
-                    mimeType = "application/x-mpegURL",
-                    bitrateKbps = 128,
-                    userAgent = userAgent,
-                    loudnessDb = loudnessDb,
-                    durationMs = videoDurationMs,
-                    author = author,
-                    channelId = channelId,
-                    isHls = true,
-                    expiresAtMs = expMs,
+                    url = hlsUrl, mimeType = "application/x-mpegURL",
+                    bitrateKbps = 128, userAgent = userAgent,
+                    loudnessDb = loudnessDb, durationMs = videoDurationMs,
+                    author = author, channelId = channelId,
+                    isHls = true, expiresAtMs = expMs,
                 ),
             )
         } else {
@@ -277,12 +266,9 @@ object InnerTubeParser {
         walkElements(root) { obj ->
             obj["musicResponsiveListItemRenderer"]?.jsonObject?.let { item ->
                 val parsed = parseResponsiveListItem(
-                    item = item,
-                    defaultCollectionId = collectionId,
-                    defaultCollectionTitle = headerTitle,
-                    defaultArtistId = headerArtistId,
-                    defaultArtistName = headerAlbumArtist,
-                    fallbackArt = headerArt,
+                    item = item, defaultCollectionId = collectionId,
+                    defaultCollectionTitle = headerTitle, defaultArtistId = headerArtistId,
+                    defaultArtistName = headerAlbumArtist, fallbackArt = headerArt,
                 )
                 if (parsed is ParsedItem.Track && seen.add(parsed.item.id)) {
                     tracks.add(parsed.item)
@@ -300,14 +286,10 @@ object InnerTubeParser {
             }
         }
         return MusicBrowseResult(
-            tracks = tracks,
-            collections = collections,
-            artists = artists,
-            title = headerTitle,
-            subtitle = headerSubtitle,
-            author = headerAlbumArtist.ifBlank { facepileOwner },
-            authorId = headerArtistId,
-            artworkUrl = headerArt,
+            tracks = tracks, collections = collections,
+            artists = artists, title = headerTitle,
+            subtitle = headerSubtitle, author = headerAlbumArtist.ifBlank { facepileOwner },
+            authorId = headerArtistId, artworkUrl = headerArt,
         )
     }
 
@@ -355,10 +337,8 @@ object InnerTubeParser {
             obj["musicShelfRenderer"]?.jsonObject?.get("contents")?.jsonArray.orEmpty().forEach { el ->
                 el.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject?.let { row ->
                     val parsed = parseResponsiveListItem(
-                        item = row,
-                        defaultArtistId = artistId,
-                        defaultArtistName = artistName,
-                        fallbackArt = artistArt,
+                        item = row, defaultArtistId = artistId,
+                        defaultArtistName = artistName, fallbackArt = artistArt,
                     )
                     if (parsed is ParsedItem.Track && seenSongs.add(parsed.item.id)) {
                         topSongs.add(parsed.item)
@@ -398,14 +378,10 @@ object InnerTubeParser {
         }
 
         return ArtistDetail(
-            id = artistId,
-            name = artistName.ifBlank { fallbackName.ifBlank { "Artist" } },
-            subtitle = artistSubtitle,
-            description = artistDescription,
-            artworkUrl = artistArt,
-            topSongs = topSongs,
-            albums = albums,
-            singles = singles,
+            id = artistId, name = artistName.ifBlank { fallbackName.ifBlank { "Artist" } },
+            subtitle = artistSubtitle, description = artistDescription,
+            artworkUrl = artistArt, topSongs = topSongs,
+            albums = albums, singles = singles,
             relatedArtists = relatedArtists,
         )
     }
@@ -428,23 +404,35 @@ object InnerTubeParser {
                 val durText = extractRunsText(row["lengthText"])
                 val art = extractBestThumb(row["thumbnail"])
                 tracks.add(
-                    AudioItem(
-                        id = "yt_$videoId",
-                        mediaType = MediaType.MUSIC,
-                        title = title,
-                        subtitle = "$artist${if (durText.isNotBlank()) " · $durText" else ""}",
-                        artistOrAuthor = artist,
-                        artistId = fromRuns.second,
-                        artworkUrl = upscaleThumb(art),
-                        streamUrl = "onecast://yt/$videoId",
-                        durationMs = parseDurationTextToMs(durText),
-                        codec = "Opus",
+                    ytTrack(
+                        videoId, title, "$artist${if (durText.isNotBlank()) " · $durText" else ""}", artist,
+                        artistId = fromRuns.second, art = upscaleThumb(art), durationMs = parseDurationTextToMs(durText),
                     ),
                 )
             }
         }
         return tracks
     }
+
+    /** Shared builder for the YouTube Music pseudo-track entries returned by every parser path. */
+    private fun ytTrack(
+        videoId: String,
+        title: String,
+        subtitle: String,
+        artist: String,
+        artistId: String = "",
+        art: String = "",
+        collectionId: String = "",
+        collectionTitle: String = "",
+        durationMs: Long = 0L,
+    ) = AudioItem(
+        id = "yt_$videoId", mediaType = MediaType.MUSIC,
+        title = title, subtitle = subtitle,
+        artistOrAuthor = artist, artistId = artistId,
+        collectionId = collectionId, collectionTitle = collectionTitle,
+        artworkUrl = art, streamUrl = "onecast://yt/$videoId",
+        durationMs = durationMs, codec = "Opus",
+    )
 
     private sealed interface ParsedItem {
         data class Track(val item: AudioItem) : ParsedItem
@@ -462,10 +450,8 @@ object InnerTubeParser {
         if (name.isBlank()) return null
         val subtitle = extractRunsText(card["subtitle"]).trim()
         return ArtistSummary(
-            id = browseId,
-            name = name,
-            subtitle = subtitle.ifBlank { "Artist" },
-            artworkUrl = upscaleThumb(extractBestThumb(card["thumbnail"])),
+            id = browseId, name = name,
+            subtitle = subtitle.ifBlank { "Artist" }, artworkUrl = upscaleThumb(extractBestThumb(card["thumbnail"])),
         )
     }
 
@@ -526,19 +512,9 @@ object InnerTubeParser {
 
         if (!videoId.isNullOrBlank()) {
             return ParsedItem.Track(
-                AudioItem(
-                    id = "yt_$videoId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = if (durationPart != null) "$artist · $durationPart" else artist,
-                    artistOrAuthor = artist,
-                    artistId = extractedArtistId,
-                    collectionId = defaultCollectionId,
-                    collectionTitle = defaultCollectionTitle,
-                    artworkUrl = art,
-                    streamUrl = "onecast://yt/$videoId",
-                    durationMs = parseDurationTextToMs(durationPart),
-                    codec = "Opus",
+                ytTrack(
+                    videoId, title, if (durationPart != null) "$artist · $durationPart" else artist, artist,
+                    extractedArtistId, art, defaultCollectionId, defaultCollectionTitle, parseDurationTextToMs(durationPart),
                 ),
             )
         }
@@ -546,10 +522,8 @@ object InnerTubeParser {
         if (!browseId.isNullOrBlank() && browseId.startsWith("UC")) {
             return ParsedItem.Artist(
                 ArtistSummary(
-                    id = browseId,
-                    name = title,
-                    subtitle = subLine.ifBlank { "Artist" },
-                    artworkUrl = art,
+                    id = browseId, name = title,
+                    subtitle = subLine.ifBlank { "Artist" }, artworkUrl = art,
                 ),
             )
         }
@@ -558,12 +532,9 @@ object InnerTubeParser {
             val colOwner = artistFromRuns.first.ifBlank { parsedArtistFromText }
             return ParsedItem.Col(
                 CollectionItem(
-                    id = "ytcol_$browseId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subLine.ifBlank { colOwner },
-                    author = colOwner,
-                    artworkUrl = art,
+                    id = "ytcol_$browseId", mediaType = MediaType.MUSIC,
+                    title = title, subtitle = subLine.ifBlank { colOwner },
+                    author = colOwner, artworkUrl = art,
                     sourceUrl = browseId,
                 ),
             )
@@ -584,27 +555,13 @@ object InnerTubeParser {
 
         if (!videoId.isNullOrBlank()) {
             val artist = subArtist.first.ifBlank { subParts.firstOrNull().orEmpty().ifBlank { "Music" } }
-            return ParsedItem.Track(
-                AudioItem(
-                    id = "yt_$videoId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subtitle.ifBlank { artist },
-                    artistOrAuthor = artist,
-                    artistId = subArtist.second,
-                    artworkUrl = art,
-                    streamUrl = "onecast://yt/$videoId",
-                    codec = "Opus",
-                ),
-            )
+            return ParsedItem.Track(ytTrack(videoId, title, subtitle.ifBlank { artist }, artist, subArtist.second, art))
         }
         if (!browseId.isNullOrBlank() && browseId.startsWith("UC")) {
             return ParsedItem.Artist(
                 ArtistSummary(
-                    id = browseId,
-                    name = title,
-                    subtitle = subtitle.ifBlank { "Artist" },
-                    artworkUrl = art,
+                    id = browseId, name = title,
+                    subtitle = subtitle.ifBlank { "Artist" }, artworkUrl = art,
                 ),
             )
         }
@@ -612,12 +569,9 @@ object InnerTubeParser {
             val owner = subArtist.first.ifBlank { firstNonLabelToken(subParts) }
             return ParsedItem.Col(
                 CollectionItem(
-                    id = "ytcol_$browseId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subtitle.ifBlank { "Playlist / Album" },
-                    author = owner,
-                    artworkUrl = art,
+                    id = "ytcol_$browseId", mediaType = MediaType.MUSIC,
+                    title = title, subtitle = subtitle.ifBlank { "Playlist / Album" },
+                    author = owner, artworkUrl = art,
                     sourceUrl = browseId,
                 ),
             )

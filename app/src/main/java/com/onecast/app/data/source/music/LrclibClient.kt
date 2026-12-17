@@ -8,7 +8,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 object LrcParser {
     private val TIMESTAMP_REGEX = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]")
@@ -84,35 +83,16 @@ class LrclibClient(private val httpClient: OkHttpClient) {
         executeSearch(searchUrl.toString())
     }
 
-    private fun executeSingle(url: String): LyricsResult? {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", NetworkModule.USER_AGENT)
-            .build()
-        return runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string() ?: return@use null
-                val dto = NetworkModule.json.decodeFromString<LrclibDto>(body)
-                dto.toResult()
-            }
-        }.getOrNull()
-    }
+    private fun <T> fetchParsed(url: String, parse: (String) -> T?): T? = runCatching {
+        NetworkModule.fetchText(httpClient, url)?.let(parse)
+    }.getOrNull()
 
-    private fun executeSearch(url: String): LyricsResult? {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", NetworkModule.USER_AGENT)
-            .build()
-        return runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string() ?: return@use null
-                val list = NetworkModule.json.decodeFromString<List<LrclibDto>>(body)
-                val best = list.firstOrNull { !it.syncedLyrics.isNullOrBlank() } ?: list.firstOrNull()
-                best?.toResult()
-            }
-        }.getOrNull()
+    private fun executeSingle(url: String): LyricsResult? =
+        fetchParsed(url) { NetworkModule.json.decodeFromString<LrclibDto>(it).toResult() }
+
+    private fun executeSearch(url: String): LyricsResult? = fetchParsed(url) { body ->
+        val list = NetworkModule.json.decodeFromString<List<LrclibDto>>(body)
+        (list.firstOrNull { !it.syncedLyrics.isNullOrBlank() } ?: list.firstOrNull())?.toResult()
     }
 
     private fun LrclibDto.toResult(): LyricsResult? {
@@ -120,10 +100,8 @@ class LrclibClient(private val httpClient: OkHttpClient) {
         val plain = plainLyrics.orEmpty().trim()
         if (synced.isEmpty() && plain.isBlank() && !instrumental) return null
         return LyricsResult(
-            syncedLines = synced,
-            plainText = plain,
-            source = "LRCLIB",
-            isInstrumental = instrumental,
+            syncedLines = synced, plainText = plain,
+            source = "LRCLIB", isInstrumental = instrumental,
         )
     }
 }

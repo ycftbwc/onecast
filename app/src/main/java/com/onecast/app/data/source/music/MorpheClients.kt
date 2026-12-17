@@ -47,14 +47,9 @@ class SponsorBlockClient(private val httpClient: OkHttpClient) {
         cache[cleanId]?.let { return it }
         return withContext(Dispatchers.IO) {
             val url = "https://sponsor.ajay.app/api/skipSegments?videoID=$cleanId&categories=[%22music_offtopic%22,%22sponsor%22,%22intro%22,%22outro%22,%22selfpromo%22,%22interaction%22]"
-            val req = Request.Builder().url(url).build()
-            val parsed = runCatching {
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use emptyList()
-                    val body = resp.body?.string() ?: return@use emptyList()
-                    SponsorBlockParser.parseSegments(body)
-                }
-            }.getOrDefault(emptyList())
+            val parsed = NetworkModule.fetchText(httpClient, url)
+                ?.let { SponsorBlockParser.parseSegments(it) }
+                .orEmpty()
             cache[cleanId] = parsed
             parsed
         }
@@ -121,12 +116,7 @@ object ExternalMusicLinkResolver {
     }
 
     suspend fun extractSearchQueryFromUrl(httpClient: OkHttpClient, url: String): String? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url).build()
-        val html = runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string()?.take(32768) else null
-            }
-        }.getOrNull() ?: return@withContext null
+        val html = NetworkModule.fetchText(httpClient, url)?.take(32768) ?: return@withContext null
 
         val ogTitle = Regex("<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)

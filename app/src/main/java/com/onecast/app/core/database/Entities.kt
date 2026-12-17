@@ -53,70 +53,27 @@ data class AudioItemEntity(
     val updatedAtMs: Long,
 )
 
+// Positional mapping: entity and model field order are kept intentionally parallel.
 fun AudioItemEntity.toModel(): AudioItem = AudioItem(
-    id = id,
-    mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
-    title = title,
-    subtitle = subtitle,
-    artistOrAuthor = artistOrAuthor,
-    artistId = artistId,
-    collectionId = collectionId,
-    collectionTitle = collectionTitle,
-    artworkUrl = artworkUrl,
-    streamUrl = streamUrl,
-    durationMs = durationMs,
-    positionMs = positionMs,
-    bitrateKbps = bitrateKbps,
-    codec = codec,
-    isLive = isLive,
-    isLiked = isLiked,
-    isPinned = isPinned,
-    isDownloaded = isDownloaded,
-    isPlayed = isPlayed,
-    localFilePath = localFilePath,
-    description = description,
-    publishedAtMs = publishedAtMs,
-    chapterIndex = chapterIndex,
-    chapterCount = chapterCount,
-    chaptersUrl = chaptersUrl,
-    transcriptUrl = transcriptUrl,
-    extraJson = extraJson,
+    id,
+    runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
+    title, subtitle, artistOrAuthor, artistId, collectionId, collectionTitle,
+    artworkUrl, streamUrl, durationMs, positionMs, bitrateKbps, codec,
+    isLive, isLiked, isPinned, isDownloaded, isPlayed, localFilePath,
+    description, publishedAtMs, chapterIndex, chapterCount, chaptersUrl,
+    transcriptUrl, extraJson,
 )
 
 fun AudioItem.toEntity(updatedAtMs: Long = System.currentTimeMillis()): AudioItemEntity = AudioItemEntity(
-    id = id,
-    mediaType = mediaType.name,
-    title = title,
-    subtitle = subtitle,
-    artistOrAuthor = artistOrAuthor,
-    artistId = artistId,
-    collectionId = collectionId,
-    collectionTitle = collectionTitle,
-    artworkUrl = artworkUrl,
-    streamUrl = streamUrl,
-    durationMs = durationMs,
-    positionMs = positionMs,
-    bitrateKbps = bitrateKbps,
-    codec = codec,
-    isLive = isLive,
-    isLiked = isLiked,
-    isPinned = isPinned,
-    isDownloaded = isDownloaded,
-    isPlayed = isPlayed,
-    localFilePath = localFilePath,
-    description = description,
-    publishedAtMs = publishedAtMs,
-    chapterIndex = chapterIndex,
-    chapterCount = chapterCount,
-    chaptersUrl = chaptersUrl,
-    transcriptUrl = transcriptUrl,
-    extraJson = extraJson,
-    updatedAtMs = updatedAtMs,
+    id, mediaType.name, title, subtitle, artistOrAuthor, artistId, collectionId,
+    collectionTitle, artworkUrl, streamUrl, durationMs, positionMs, bitrateKbps,
+    codec, isLive, isLiked, isPinned, isDownloaded, isPlayed, localFilePath,
+    description, publishedAtMs, chapterIndex, chapterCount, chaptersUrl,
+    transcriptUrl, extraJson, updatedAtMs,
 )
 
 @Entity(
-    tableName = "collections",
-    indices = [Index("mediaType"), Index("isSubscribed"), Index("updatedAtMs")],
+    tableName = "collections", indices = [Index("mediaType"), Index("isSubscribed"), Index("updatedAtMs")],
 )
 data class CollectionEntity(
     @PrimaryKey val id: String,
@@ -139,20 +96,10 @@ data class CollectionEntity(
 )
 
 fun CollectionEntity.toModel(): CollectionItem = CollectionItem(
-    id = id,
-    mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
-    title = title,
-    subtitle = subtitle,
-    author = author,
-    artworkUrl = artworkUrl,
-    sourceUrl = sourceUrl,
-    itemCount = itemCount,
-    year = year,
-    description = description,
-    isSubscribed = isSubscribed,
-    isPinned = isPinned,
-    totalDurationMs = totalDurationMs,
-    tags = tags,
+    id,
+    runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
+    title, subtitle, author, artworkUrl, sourceUrl, itemCount, year,
+    description, isSubscribed, isPinned, totalDurationMs, tags,
 )
 
 fun CollectionItem.toEntity(
@@ -160,28 +107,13 @@ fun CollectionItem.toEntity(
     lastModified: String? = null,
     updatedAtMs: Long = System.currentTimeMillis(),
 ): CollectionEntity = CollectionEntity(
-    id = id,
-    mediaType = mediaType.name,
-    title = title,
-    subtitle = subtitle,
-    author = author,
-    artworkUrl = artworkUrl,
-    sourceUrl = sourceUrl,
-    itemCount = itemCount,
-    year = year,
-    description = description,
-    isSubscribed = isSubscribed,
-    isPinned = isPinned,
-    totalDurationMs = totalDurationMs,
-    tags = tags,
-    etag = etag,
-    lastModified = lastModified,
-    updatedAtMs = updatedAtMs,
+    id, mediaType.name, title, subtitle, author, artworkUrl, sourceUrl, itemCount,
+    year, description, isSubscribed, isPinned, totalDurationMs, tags,
+    etag, lastModified, updatedAtMs,
 )
 
 @Entity(
-    tableName = "playlist_items",
-    primaryKeys = ["playlistId", "itemId"],
+    tableName = "playlist_items", primaryKeys = ["playlistId", "itemId"],
     indices = [Index("playlistId"), Index("sortOrder")],
 )
 data class PlaylistItemEntity(
@@ -192,8 +124,7 @@ data class PlaylistItemEntity(
 )
 
 @Entity(
-    tableName = "queue_items",
-    indices = [Index("sortOrder")],
+    tableName = "queue_items", indices = [Index("sortOrder")],
 )
 data class QueueItemEntity(
     @PrimaryKey val itemId: String,
@@ -202,8 +133,7 @@ data class QueueItemEntity(
 )
 
 @Entity(
-    tableName = "listening_history",
-    indices = [Index("playedAtMs"), Index("itemId"), Index("mediaType")],
+    tableName = "listening_history", indices = [Index("playedAtMs"), Index("itemId"), Index("mediaType")],
 )
 data class HistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -217,19 +147,13 @@ data class HistoryEntity(
 )
 
 fun HistoryEntity.toModel(): HistoryEntry = HistoryEntry(
-    id = id,
-    itemId = itemId,
-    title = title,
-    subtitle = subtitle,
-    mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
-    artworkUrl = artworkUrl,
-    playedAtMs = playedAtMs,
-    durationListenedMs = durationListenedMs,
+    id, itemId, title, subtitle,
+    runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
+    artworkUrl, playedAtMs, durationListenedMs,
 )
 
 @Entity(
-    tableName = "bookmarks",
-    indices = [Index("itemId"), Index("createdAtMs")],
+    tableName = "bookmarks", indices = [Index("itemId"), Index("createdAtMs")],
 )
 data class BookmarkEntity(
     @PrimaryKey val id: String,
@@ -242,18 +166,13 @@ data class BookmarkEntity(
 )
 
 fun BookmarkEntity.toModel(): Bookmark = Bookmark(
-    id = id,
-    itemId = itemId,
-    itemTitle = itemTitle,
-    mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.AUDIOBOOK),
-    positionMs = positionMs,
-    note = note,
-    createdAtMs = createdAtMs,
+    id, itemId, itemTitle,
+    runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.AUDIOBOOK),
+    positionMs, note, createdAtMs,
 )
 
 @Entity(
-    tableName = "downloads",
-    indices = [Index("state"), Index("updatedAtMs")],
+    tableName = "downloads", indices = [Index("state"), Index("updatedAtMs")],
 )
 data class DownloadEntity(
     @PrimaryKey val itemId: String,
@@ -271,18 +190,11 @@ data class DownloadEntity(
 )
 
 fun DownloadEntity.toModel(): DownloadRecord = DownloadRecord(
-    itemId = itemId,
-    title = title,
-    subtitle = subtitle,
-    mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
-    artworkUrl = artworkUrl,
-    streamUrl = streamUrl,
-    state = runCatching { DownloadState.valueOf(state) }.getOrDefault(DownloadState.QUEUED),
-    progressPercent = progressPercent,
-    bytesDownloaded = bytesDownloaded,
-    totalBytes = totalBytes,
-    localPath = localPath,
-    updatedAtMs = updatedAtMs,
+    itemId, title, subtitle,
+    runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MUSIC),
+    artworkUrl, streamUrl,
+    runCatching { DownloadState.valueOf(state) }.getOrDefault(DownloadState.QUEUED),
+    progressPercent, bytesDownloaded, totalBytes, localPath, updatedAtMs,
 )
 
 @Entity(tableName = "lyrics_cache")

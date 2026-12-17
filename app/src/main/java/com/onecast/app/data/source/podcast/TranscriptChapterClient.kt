@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 @Serializable
 internal data class JsonChaptersDoc(val chapters: List<JsonChapterDto> = emptyList())
@@ -37,10 +36,8 @@ object TranscriptParser {
         return doc.chapters.mapIndexed { idx, ch ->
             val nextStart = doc.chapters.getOrNull(idx + 1)?.startTime?.times(1000.0)?.toLong() ?: 0L
             Chapter(
-                title = ch.title.ifBlank { "Chapter ${idx + 1}" },
-                startMs = (ch.startTime * 1000.0).toLong(),
-                endMs = nextStart,
-                imageUrl = ch.img,
+                title = ch.title.ifBlank { "Chapter ${idx + 1}" }, startMs = (ch.startTime * 1000.0).toLong(),
+                endMs = nextStart, imageUrl = ch.img,
                 url = ch.url,
             )
         }
@@ -53,10 +50,8 @@ object TranscriptParser {
             if (doc != null && doc.segments.isNotEmpty()) {
                 return doc.segments.map {
                     TranscriptCue(
-                        startMs = (it.startTime * 1000.0).toLong(),
-                        endMs = (it.endTime * 1000.0).toLong(),
-                        text = it.body.trim(),
-                        speaker = it.speaker.trim(),
+                        startMs = (it.startTime * 1000.0).toLong(), endMs = (it.endTime * 1000.0).toLong(),
+                        text = it.body.trim(), speaker = it.speaker.trim(),
                     )
                 }.filter { it.text.isNotBlank() }
             }
@@ -110,9 +105,5 @@ class TranscriptChapterClient(private val httpClient: OkHttpClient) {
         TranscriptParser.parseTranscript(raw)
     }
 
-    private fun getText(url: String): String? = runCatching {
-        httpClient.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (r.isSuccessful) r.body?.string() else null
-        }
-    }.getOrNull()
+    private fun getText(url: String): String? = NetworkModule.fetchText(httpClient, url)
 }
