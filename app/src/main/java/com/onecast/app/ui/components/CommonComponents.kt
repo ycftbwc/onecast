@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -99,6 +102,32 @@ fun mediaTypeTint(type: MediaType): Color = when (type) {
     MediaType.RADIO, MediaType.RECORDING -> Color(0xFF9F1239)
     MediaType.PODCAST -> Color(0xFF065F46)
     MediaType.AUDIOBOOK -> Color(0xFF92400E)
+}
+
+fun collectionMetaLine(collection: CollectionItem): String = when {
+    collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
+        if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
+    else -> collection.subtitle.ifBlank { collection.author }
+}
+
+/** Registers a standard list of [AudioItemRow]s, deduplicating the boilerplate used by every screen. */
+fun LazyListScope.AudioItemRows(
+    items: List<AudioItem>,
+    keyPrefix: String,
+    activeItemId: String?,
+    isPlaying: Boolean,
+    onPlay: (AudioItem) -> Unit,
+    onMenu: ((AudioItem) -> Unit)? = null,
+    onDownload: ((AudioItem) -> Unit)? = null,
+) = items(items, key = { "$keyPrefix${it.id}" }) { item ->
+    AudioItemRow(
+        item = item,
+        isPlayingNow = isPlaying,
+        isActiveItem = item.id == activeItemId,
+        onClick = { onPlay(item) },
+        onMenuClick = onMenu?.let { m -> { m(item) } },
+        onDownloadClick = onDownload?.let { d -> { d(item) } },
+    )
 }
 
 @Composable

@@ -51,9 +51,10 @@ import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.SearchResults
 import com.onecast.app.ui.DirectoryState
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.AudioItemRows
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.collectionMetaLine
 import com.onecast.app.ui.screens.detail.ArtistChipCard
 import com.onecast.app.ui.screens.home.CollectionSquareCard
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -183,16 +184,15 @@ fun DiscoverScreen(
 
             if (searchTab in listOf(0, 1) && searchResults.music.isNotEmpty()) {
                 item(key = "sr_music_h") { SectionTitle("Music Tracks") }
-                items(searchResults.music, key = { "sm_${it.id}" }) { track ->
-                    AudioItemRow(
-                        item = track,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = track.id == activeItemId,
-                        onClick = { onPlayItem(track, searchResults.music) },
-                        onMenuClick = { onOpenMenu(track) },
-                        onDownloadClick = { onDownloadItem(track) },
-                    )
-                }
+                AudioItemRows(
+                    items = searchResults.music,
+                    keyPrefix = "sm_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, searchResults.music) },
+                    onMenu = onOpenMenu,
+                    onDownload = onDownloadItem,
+                )
             }
 
             if (searchTab in listOf(0, 1) && searchResults.musicCollections.isNotEmpty()) {
@@ -212,15 +212,14 @@ fun DiscoverScreen(
 
             if (searchTab in listOf(0, 2) && searchResults.radio.isNotEmpty()) {
                 item(key = "sr_radio_h") { SectionTitle("Live Radio Stations") }
-                items(searchResults.radio, key = { "sr_${it.id}" }) { station ->
-                    AudioItemRow(
-                        item = station,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = station.id == activeItemId,
-                        onClick = { onPlayItem(station, listOf(station)) },
-                        onMenuClick = { onOpenMenu(station) },
-                    )
-                }
+                AudioItemRows(
+                    items = searchResults.radio,
+                    keyPrefix = "sr_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, listOf(it)) },
+                    onMenu = onOpenMenu,
+                )
             }
 
             if (searchTab in listOf(0, 3) && searchResults.podcasts.isNotEmpty()) {
@@ -247,15 +246,14 @@ fun DiscoverScreen(
 
             if (searchTab in listOf(0, 5) && searchResults.local.isNotEmpty()) {
                 item(key = "sr_loc_h") { SectionTitle("On Device") }
-                items(searchResults.local, key = { "sl_${it.id}" }) { item ->
-                    AudioItemRow(
-                        item = item,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = item.id == activeItemId,
-                        onClick = { onPlayItem(item, searchResults.local) },
-                        onMenuClick = { onOpenMenu(item) },
-                    )
-                }
+                AudioItemRows(
+                    items = searchResults.local,
+                    keyPrefix = "sl_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, searchResults.local) },
+                    onMenu = onOpenMenu,
+                )
             }
         } else {
             // Pure on-demand open directory explorer — zero preloaded or hardcoded items
@@ -314,15 +312,14 @@ fun DiscoverScreen(
                 item(key = "dir_res_h") {
                     SectionTitle(directoryState.selectedCategoryLabel)
                 }
-                items(directoryState.radioStations, key = { "dr_${it.id}" }) { station ->
-                    AudioItemRow(
-                        item = station,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = station.id == activeItemId,
-                        onClick = { onPlayItem(station, listOf(station)) },
-                        onMenuClick = { onOpenMenu(station) },
-                    )
-                }
+                AudioItemRows(
+                    items = directoryState.radioStations,
+                    keyPrefix = "dr_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, listOf(it)) },
+                    onMenu = onOpenMenu,
+                )
                 items(directoryState.collections, key = { "dc_${it.id}" }) { col ->
                     CollectionDiscoverRow(
                         collection = col,
@@ -385,13 +382,8 @@ private fun CollectionDiscoverRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val rowMeta = when {
-                collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
-                    if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
-                else -> collection.subtitle.ifBlank { collection.author }
-            }
             Text(
-                rowMeta,
+                collectionMetaLine(collection),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

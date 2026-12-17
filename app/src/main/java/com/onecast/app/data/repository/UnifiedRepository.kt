@@ -154,33 +154,21 @@ class UnifiedRepository(
     suspend fun toggleLike(item: AudioItem): Boolean = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val nextLiked = !(existing?.isLiked ?: item.isLiked)
-        if (existing == null) {
-            audioDao.upsert(item.copy(isLiked = nextLiked).toEntity())
-        } else {
-            audioDao.setLiked(item.id, nextLiked)
-        }
+        if (existing == null) audioDao.upsert(item.copy(isLiked = nextLiked).toEntity()) else audioDao.setLiked(item.id, nextLiked)
         nextLiked
     }
 
     suspend fun togglePin(item: AudioItem): Boolean = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val nextPinned = !(existing?.isPinned ?: item.isPinned)
-        if (existing == null) {
-            audioDao.upsert(item.copy(isPinned = nextPinned).toEntity())
-        } else {
-            audioDao.setPinned(item.id, nextPinned)
-        }
+        if (existing == null) audioDao.upsert(item.copy(isPinned = nextPinned).toEntity()) else audioDao.setPinned(item.id, nextPinned)
         nextPinned
     }
 
     suspend fun toggleSubscribe(collection: CollectionItem): Boolean = withContext(Dispatchers.IO) {
         val existing = collectionDao.getById(collection.id)
         val nextSub = !(existing?.isSubscribed ?: collection.isSubscribed)
-        if (existing == null) {
-            collectionDao.upsert(collection.copy(isSubscribed = nextSub).toEntity())
-        } else {
-            collectionDao.setSubscribed(collection.id, nextSub)
-        }
+        if (existing == null) collectionDao.upsert(collection.copy(isSubscribed = nextSub).toEntity()) else collectionDao.setSubscribed(collection.id, nextSub)
         nextSub
     }
 
@@ -471,10 +459,7 @@ class UnifiedRepository(
                         items = mergedEps,
                         metadataChips = listOf("${mergedEps.size} episodes", "RSS 2.0"),
                     )
-                } else {
-                    val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached)
-                }
+                } else cachedDetail(collection)
             }
             MediaType.AUDIOBOOK -> {
                 val remote = libraVox.getBookDetail(collection.id)
@@ -493,17 +478,14 @@ class UnifiedRepository(
                     val rss = fetchAndParsePodcastFeed(collection.sourceUrl)
                     val items = rss?.episodes?.map { it.copy(mediaType = MediaType.AUDIOBOOK) }.orEmpty()
                     CollectionDetail(collection = collection, items = items)
-                } else {
-                    val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached)
-                }
+                } else cachedDetail(collection)
             }
-            else -> {
-                val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                CollectionDetail(collection = collection, items = cached)
-            }
+            else -> cachedDetail(collection)
         }
     }
+
+    private suspend fun cachedDetail(collection: CollectionItem): CollectionDetail =
+        CollectionDetail(collection = collection, items = audioDao.getByCollection(collection.id).map { it.toModel() })
 
     suspend fun fetchAndParsePodcastFeed(feedUrl: String) = withContext(Dispatchers.IO) {
         if (feedUrl.isBlank()) return@withContext null
@@ -590,20 +572,19 @@ class UnifiedRepository(
 
     suspend fun importOpml(xml: String): Int = withContext(Dispatchers.IO) {
         val entries = OpmlManager.parseOpml(xml)
-        var count = 0
-        for (entry in entries) {
-            val col = CollectionItem(
-                id = "pod_${entry.feedUrl.hashCode()}",
-                mediaType = MediaType.PODCAST,
-                title = entry.title,
-                subtitle = "Podcast RSS",
-                sourceUrl = entry.feedUrl,
-                isSubscribed = true,
+        entries.forEach { entry ->
+            collectionDao.upsert(
+                CollectionItem(
+                    id = "pod_${entry.feedUrl.hashCode()}",
+                    mediaType = MediaType.PODCAST,
+                    title = entry.title,
+                    subtitle = "Podcast RSS",
+                    sourceUrl = entry.feedUrl,
+                    isSubscribed = true,
+                ).toEntity(),
             )
-            collectionDao.upsert(col.toEntity())
-            count++
         }
-        count
+        entries.size
     }
 
     suspend fun exportOpmlString(): String = withContext(Dispatchers.IO) {

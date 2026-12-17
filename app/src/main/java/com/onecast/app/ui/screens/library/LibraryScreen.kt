@@ -54,9 +54,10 @@ import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.AudioItemRows
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.collectionMetaLine
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
 
@@ -226,43 +227,40 @@ fun LibraryScreen(
             }
             if (likedItems.isNotEmpty()) {
                 item(key = "liked_h") { SubSectionTitle("Saved & Liked Tracks") }
-                items(likedItems, key = { "lib_lk_${it.id}" }) { item ->
-                    AudioItemRow(
-                        item = item,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = item.id == activeItemId,
-                        onClick = { onPlayItem(item, likedItems) },
-                        onMenuClick = { onOpenMenu(item) },
-                        onDownloadClick = { onDownloadItem(item) },
-                    )
-                }
+                AudioItemRows(
+                    items = likedItems,
+                    keyPrefix = "lib_lk_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, likedItems) },
+                    onMenu = onOpenMenu,
+                    onDownload = onDownloadItem,
+                )
             }
         }
 
         if (selectedFilter in listOf(0, 2)) {
             if (savedStations.isNotEmpty()) {
                 item(key = "st_h") { SubSectionTitle("Saved Radio Stations") }
-                items(savedStations, key = { "lib_st_${it.id}" }) { st ->
-                    AudioItemRow(
-                        item = st,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = st.id == activeItemId,
-                        onClick = { onPlayItem(st, savedStations) },
-                        onMenuClick = { onOpenMenu(st) },
-                    )
-                }
+                AudioItemRows(
+                    items = savedStations,
+                    keyPrefix = "lib_st_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, savedStations) },
+                    onMenu = onOpenMenu,
+                )
             }
             if (recordings.isNotEmpty()) {
                 item(key = "rec_h") { SubSectionTitle("Recorded Radio") }
-                items(recordings, key = { "lib_rec_${it.id}" }) { rec ->
-                    AudioItemRow(
-                        item = rec,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = rec.id == activeItemId,
-                        onClick = { onPlayItem(rec, recordings) },
-                        onMenuClick = { onOpenMenu(rec) },
-                    )
-                }
+                AudioItemRows(
+                    items = recordings,
+                    keyPrefix = "lib_rec_",
+                    activeItemId = activeItemId,
+                    isPlaying = isPlaying,
+                    onPlay = { onPlayItem(it, recordings) },
+                    onMenu = onOpenMenu,
+                )
             }
         }
 
@@ -282,28 +280,26 @@ fun LibraryScreen(
 
         if (selectedFilter in listOf(0, 5) && downloadedItems.isNotEmpty()) {
             item(key = "dl_lib_h") { SubSectionTitle("Downloaded & Cached (${downloadedItems.size})") }
-            items(downloadedItems, key = { "lib_dl_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, downloadedItems) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            AudioItemRows(
+                items = downloadedItems,
+                keyPrefix = "lib_dl_",
+                activeItemId = activeItemId,
+                isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, downloadedItems) },
+                onMenu = onOpenMenu,
+            )
         }
 
         if (selectedFilter == 6 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
             item(key = "loc_h") { SubSectionTitle("Local Device Audio (${localAudio.size})") }
-            items(localAudio, key = { "lib_loc_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, localAudio) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            AudioItemRows(
+                items = localAudio,
+                keyPrefix = "lib_loc_",
+                activeItemId = activeItemId,
+                isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, localAudio) },
+                onMenu = onOpenMenu,
+            )
         }
     }
 }
@@ -391,11 +387,7 @@ private fun CollectionListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(collection.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val metaLine = buildString {
-                if (collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true)) {
-                    append(collection.author)
-                    if (collection.subtitle.isNotBlank()) append(" · ")
-                }
-                append(collection.subtitle)
+                append(collectionMetaLine(collection))
                 if (collection.tags.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
                     append(collection.tags)

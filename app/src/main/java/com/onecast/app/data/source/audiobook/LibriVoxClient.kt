@@ -138,59 +138,31 @@ object LibriVoxParser {
 }
 
 class LibriVoxClient(private val httpClient: OkHttpClient) {
+    private fun apiUrl(vararg params: Pair<String, String>): String = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
+        .addQueryParameter("format", "json")
+        .addQueryParameter("extended", "1")
+        .addQueryParameter("coverart", "1")
+        .apply { params.forEach { (k, v) -> addQueryParameter(k, v) } }
+        .build()
+        .toString()
+
     suspend fun browseRecent(limit: Int = 20, offset: Int = 0): List<CollectionDetail> = withContext(Dispatchers.IO) {
-        val url = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
-            .addQueryParameter("format", "json")
-            .addQueryParameter("extended", "1")
-            .addQueryParameter("coverart", "1")
-            .addQueryParameter("limit", limit.toString())
-            .addQueryParameter("offset", offset.toString())
-            .build()
-        fetchAndParse(url.toString())
+        fetchAndParse(apiUrl("limit" to limit.toString(), "offset" to offset.toString()))
     }
 
     suspend fun searchByTitleOrAuthor(query: String, limit: Int = 20): List<CollectionDetail> = withContext(Dispatchers.IO) {
         val clean = query.trim()
-        val byTitleUrl = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
-            .addQueryParameter("format", "json")
-            .addQueryParameter("extended", "1")
-            .addQueryParameter("coverart", "1")
-            .addQueryParameter("title", "^$clean")
-            .addQueryParameter("limit", limit.toString())
-            .build()
-        val titleHits = fetchAndParse(byTitleUrl.toString())
+        val titleHits = fetchAndParse(apiUrl("title" to "^$clean", "limit" to limit.toString()))
         if (titleHits.isNotEmpty()) return@withContext titleHits
-
-        val byAuthorUrl = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
-            .addQueryParameter("format", "json")
-            .addQueryParameter("extended", "1")
-            .addQueryParameter("coverart", "1")
-            .addQueryParameter("author", clean)
-            .addQueryParameter("limit", limit.toString())
-            .build()
-        fetchAndParse(byAuthorUrl.toString())
+        fetchAndParse(apiUrl("author" to clean, "limit" to limit.toString()))
     }
 
     suspend fun searchByGenre(genre: String, limit: Int = 20): List<CollectionDetail> = withContext(Dispatchers.IO) {
-        val url = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
-            .addQueryParameter("format", "json")
-            .addQueryParameter("extended", "1")
-            .addQueryParameter("coverart", "1")
-            .addQueryParameter("genre", genre)
-            .addQueryParameter("limit", limit.toString())
-            .build()
-        fetchAndParse(url.toString())
+        fetchAndParse(apiUrl("genre" to genre, "limit" to limit.toString()))
     }
 
     suspend fun getBookDetail(bookId: String): CollectionDetail? = withContext(Dispatchers.IO) {
-        val cleanId = bookId.removePrefix("lv_")
-        val url = "https://librivox.org/api/feed/audiobooks/".toHttpUrl().newBuilder()
-            .addQueryParameter("format", "json")
-            .addQueryParameter("extended", "1")
-            .addQueryParameter("coverart", "1")
-            .addQueryParameter("id", cleanId)
-            .build()
-        fetchAndParse(url.toString()).firstOrNull()
+        fetchAndParse(apiUrl("id" to bookId.removePrefix("lv_"))).firstOrNull()
     }
 
     private fun fetchAndParse(url: String): List<CollectionDetail> {

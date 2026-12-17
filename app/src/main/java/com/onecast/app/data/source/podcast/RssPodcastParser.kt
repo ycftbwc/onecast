@@ -169,30 +169,17 @@ object RssPodcastParser {
         return if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
     }
 
-    private fun childElement(parent: Element?, name: String): Element? {
-        if (parent == null) return null
-        val nodes = parent.childNodes
-        for (i in 0 until nodes.length) {
-            val n = nodes.item(i)
-            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) {
-                return n
-            }
-        }
-        return null
-    }
-
     private fun childElements(parent: Element?, name: String): List<Element> {
-        if (parent == null) return emptyList()
+        val nodes = parent?.childNodes ?: return emptyList()
         val list = mutableListOf<Element>()
-        val nodes = parent.childNodes
         for (i in 0 until nodes.length) {
             val n = nodes.item(i)
-            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) {
-                list.add(n)
-            }
+            if (n.nodeType == Node.ELEMENT_NODE && (n as Element).tagName.equals(name, ignoreCase = true)) list.add(n)
         }
         return list
     }
+
+    private fun childElement(parent: Element?, name: String): Element? = childElements(parent, name).firstOrNull()
 
     private fun childText(parent: Element?, name: String): String =
         childElement(parent, name)?.textContent?.trim().orEmpty()

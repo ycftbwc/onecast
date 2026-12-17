@@ -220,30 +220,21 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _directoryState.value = DirectoryState(selectedCategoryLabel = filterLabel, isLoading = true)
             when (kind) {
-                "radio" -> {
-                    val stations = repo.queryRadioDirectoryByTag(filterLabel)
-                    _directoryState.value = DirectoryState(
-                        selectedCategoryLabel = "Radio · $filterLabel",
-                        radioStations = stations,
-                        isLoading = false,
-                    )
-                }
-                "books" -> {
-                    val books = repo.queryAudiobookDirectoryByGenre(filterLabel)
-                    _directoryState.value = DirectoryState(
-                        selectedCategoryLabel = "Audiobooks · $filterLabel",
-                        collections = books,
-                        isLoading = false,
-                    )
-                }
-                "podcasts" -> {
-                    val shows = repo.queryPodcastDirectory(filterLabel)
-                    _directoryState.value = DirectoryState(
-                        selectedCategoryLabel = "Podcasts · $filterLabel",
-                        collections = shows,
-                        isLoading = false,
-                    )
-                }
+                "radio" -> _directoryState.value = DirectoryState(
+                    "Radio · $filterLabel",
+                    radioStations = repo.queryRadioDirectoryByTag(filterLabel),
+                    isLoading = false,
+                )
+                "books" -> _directoryState.value = DirectoryState(
+                    "Audiobooks · $filterLabel",
+                    collections = repo.queryAudiobookDirectoryByGenre(filterLabel),
+                    isLoading = false,
+                )
+                "podcasts" -> _directoryState.value = DirectoryState(
+                    "Podcasts · $filterLabel",
+                    collections = repo.queryPodcastDirectory(filterLabel),
+                    isLoading = false,
+                )
             }
         }
     }
@@ -281,25 +272,14 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun getItemById(itemId: String): AudioItem? = repo.getItemById(itemId)
 
-    fun playItemById(itemId: String) {
+    fun playItemById(itemId: String) = playStoredItem(itemId) { "Item not available for playback" }
+
+    fun playHistoryEntry(entry: HistoryEntry) = playStoredItem(entry.itemId) { "Playback link unavailable for '${entry.title}'" }
+
+    private fun playStoredItem(itemId: String, missingMessage: () -> String) {
         viewModelScope.launch {
             val found = repo.getItemById(itemId)
-            if (found != null) {
-                playItem(found)
-            } else {
-                _snackbarMessage.value = "Item not available for playback"
-            }
-        }
-    }
-
-    fun playHistoryEntry(entry: HistoryEntry) {
-        viewModelScope.launch {
-            val found = repo.getItemById(entry.itemId)
-            if (found != null) {
-                playItem(found)
-            } else {
-                _snackbarMessage.value = "Playback link unavailable for '${entry.title}'"
-            }
+            if (found != null) playItem(found) else _snackbarMessage.value = missingMessage()
         }
     }
 

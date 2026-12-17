@@ -52,9 +52,10 @@ import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.HomeUiState
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.AudioItemRows
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.collectionMetaLine
 import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -267,16 +268,15 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(6.dp))
             }
-            items(recent, key = { "rec_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, recent) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            AudioItemRows(
+                items = recent,
+                keyPrefix = "rec_",
+                activeItemId = activeItemId,
+                isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, recent) },
+                onMenu = onOpenMenu,
+                onDownload = onDownloadItem,
+            )
         }
 
         if (liked.isNotEmpty()) {
@@ -289,16 +289,15 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            items(liked.take(12), key = { "lk_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, liked) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            AudioItemRows(
+                items = liked.take(12),
+                keyPrefix = "lk_",
+                activeItemId = activeItemId,
+                isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, liked) },
+                onMenu = onOpenMenu,
+                onDownload = onDownloadItem,
+            )
         }
     }
 }
@@ -417,13 +416,8 @@ fun CollectionSquareCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val cardMeta = when {
-            collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
-                if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
-            else -> collection.subtitle.ifBlank { collection.author }
-        }
         Text(
-            text = cardMeta,
+            text = collectionMetaLine(collection),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

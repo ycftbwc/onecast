@@ -408,61 +408,36 @@ fun NowPlayingSheet(
                         ) {
                             when (item.mediaType) {
                                 MediaType.PODCAST, MediaType.AUDIOBOOK -> {
-                                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.SkipPrevious, "Previous", tint = iconFg, modifier = Modifier.size(30.dp))
-                                    }
-                                    IconButton(onClick = { onSkipBy(-10_000L) }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.Replay10, "Back 10s", tint = iconFg, modifier = Modifier.size(32.dp))
-                                    }
+                                    TransportBtn(Icons.Rounded.SkipPrevious, "Previous", iconFg, 30) { onSkipPrevious() }
+                                    TransportBtn(Icons.Rounded.Replay10, "Back 10s", iconFg, 32) { onSkipBy(-10_000L) }
                                     PlayPauseFab(state.isPlaying, onTogglePlay)
-                                    IconButton(onClick = { onSkipBy(30_000L) }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.Forward30, "Forward 30s", tint = iconFg, modifier = Modifier.size(32.dp))
-                                    }
-                                    IconButton(onClick = onOpenBookmark, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.BookmarkAdd, "Bookmark", tint = iconFg, modifier = Modifier.size(26.dp))
-                                    }
+                                    TransportBtn(Icons.Rounded.Forward30, "Forward 30s", iconFg, 32) { onSkipBy(30_000L) }
+                                    TransportBtn(Icons.Rounded.BookmarkAdd, "Bookmark", iconFg, 26) { onOpenBookmark() }
                                 }
 
                                 MediaType.RADIO -> {
-                                    IconButton(onClick = onToggleRecordRadio, modifier = Modifier.size(48.dp)) {
-                                        Icon(
-                                            imageVector = if (state.isRecordingRadio) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
-                                            contentDescription = "Record Radio",
-                                            tint = CrimsonPrimary,
-                                            modifier = Modifier.size(28.dp),
-                                        )
-                                    }
-                                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.SkipPrevious, "Previous", tint = iconFg, modifier = Modifier.size(34.dp))
-                                    }
+                                    TransportBtn(
+                                        if (state.isRecordingRadio) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
+                                        "Record Radio", CrimsonPrimary, 28,
+                                    ) { onToggleRecordRadio() }
+                                    TransportBtn(Icons.Rounded.SkipPrevious, "Previous", iconFg, 34) { onSkipPrevious() }
                                     PlayPauseFab(state.isPlaying, onTogglePlay)
-                                    IconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.SkipNext, "Next", tint = iconFg, modifier = Modifier.size(34.dp))
-                                    }
+                                    TransportBtn(Icons.Rounded.SkipNext, "Next", iconFg, 34) { onSkipNext() }
                                 }
 
                                 else -> {
-                                    IconButton(onClick = onToggleShuffle, modifier = Modifier.size(48.dp)) {
-                                        Icon(
-                                            Icons.Rounded.Shuffle,
-                                            "Shuffle",
-                                            tint = if (state.shuffleEnabled) CrimsonPrimary else iconFg,
-                                        )
-                                    }
-                                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.SkipPrevious, "Previous", tint = iconFg, modifier = Modifier.size(36.dp))
-                                    }
+                                    TransportBtn(
+                                        Icons.Rounded.Shuffle, "Shuffle",
+                                        if (state.shuffleEnabled) CrimsonPrimary else iconFg, 24,
+                                    ) { onToggleShuffle() }
+                                    TransportBtn(Icons.Rounded.SkipPrevious, "Previous", iconFg, 36) { onSkipPrevious() }
                                     PlayPauseFab(state.isPlaying, onTogglePlay)
-                                    IconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.SkipNext, "Next", tint = iconFg, modifier = Modifier.size(36.dp))
-                                    }
-                                    IconButton(onClick = onCycleRepeat, modifier = Modifier.size(48.dp)) {
-                                        Icon(
-                                            imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                            contentDescription = "Repeat",
-                                            tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) CrimsonPrimary else iconFg,
-                                        )
-                                    }
+                                    TransportBtn(Icons.Rounded.SkipNext, "Next", iconFg, 36) { onSkipNext() }
+                                    TransportBtn(
+                                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                        "Repeat",
+                                        if (state.repeatMode != Player.REPEAT_MODE_OFF) CrimsonPrimary else iconFg, 24,
+                                    ) { onCycleRepeat() }
                                 }
                             }
                         }
@@ -511,6 +486,13 @@ fun NowPlayingSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TransportBtn(icon: ImageVector, desc: String, tint: Color, iconSize: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(icon, desc, tint = tint, modifier = Modifier.size(iconSize.dp))
     }
 }
 

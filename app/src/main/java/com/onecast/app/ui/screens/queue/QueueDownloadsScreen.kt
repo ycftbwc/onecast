@@ -48,7 +48,7 @@ import com.onecast.app.core.model.DownloadState
 import com.onecast.app.core.model.HistoryEntry
 import com.onecast.app.core.model.ListeningStats
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
+import com.onecast.app.ui.components.AudioItemRows
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
 import com.onecast.app.ui.components.formatDuration
@@ -176,15 +176,14 @@ fun QueueDownloadsScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
-                    items(downloadedItems, key = { "off_${it.id}" }) { item ->
-                        AudioItemRow(
-                            item = item,
-                            isPlayingNow = isPlaying,
-                            isActiveItem = item.id == activeItemId,
-                            onClick = { onPlayItem(item, downloadedItems) },
-                            onMenuClick = { onOpenMenu(item) },
-                        )
-                    }
+                    AudioItemRows(
+                        items = downloadedItems,
+                        keyPrefix = "off_",
+                        activeItemId = activeItemId,
+                        isPlaying = isPlaying,
+                        onPlay = { onPlayItem(it, downloadedItems) },
+                        onMenu = onOpenMenu,
+                    )
                 } else if (downloads.isEmpty()) {
                     item(key = "empty_offline") {
                         Text(

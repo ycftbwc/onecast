@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -203,48 +204,8 @@ fun ArtistDetailScreen(
             }
         }
 
-        if (artist.albums.isNotEmpty()) {
-            item(key = "artist_albums_h") {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "Albums",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item(key = "artist_albums_row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(artist.albums, key = { "aa_${it.id}" }) { album ->
-                        CollectionSquareCard(album, onClick = { onOpenCollection(album) })
-                    }
-                }
-            }
-        }
-
-        if (artist.singles.isNotEmpty()) {
-            item(key = "artist_singles_h") {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "Singles & EPs",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item(key = "artist_singles_row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(artist.singles, key = { "asg_${it.id}" }) { single ->
-                        CollectionSquareCard(single, onClick = { onOpenCollection(single) })
-                    }
-                }
-            }
-        }
-
+        collectionRowSection("Albums", "aa_", artist.albums, onOpen = onOpenCollection)
+        collectionRowSection("Singles & EPs", "asg_", artist.singles, onOpen = onOpenCollection)
         if (artist.relatedArtists.isNotEmpty()) {
             item(key = "artist_rel_h") {
                 Spacer(Modifier.height(14.dp))
@@ -274,6 +235,34 @@ fun ArtistDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
+            }
+        }
+    }
+}
+
+/** A titled, horizontally scrolling row of collection cards (albums / singles & EPs). */
+private fun LazyListScope.collectionRowSection(
+    title: String,
+    keyPrefix: String,
+    collections: List<CollectionItem>,
+    onOpen: (CollectionItem) -> Unit,
+) {
+    if (collections.isEmpty()) return
+    item(key = "${keyPrefix}h") {
+        Spacer(Modifier.height(14.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    item(key = "${keyPrefix}r") {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(collections, key = { "$keyPrefix${it.id}" }) { col ->
+                CollectionSquareCard(col, onClick = { onOpen(col) })
             }
         }
     }

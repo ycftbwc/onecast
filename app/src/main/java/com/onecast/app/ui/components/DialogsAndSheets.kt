@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -62,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioSettings
@@ -223,36 +225,14 @@ fun SleepTimerSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(5, 10, 15, 30, 45, 60, 90).forEach { mins ->
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.clickable {
-                            onSelectMinutes(mins)
-                            onDismiss()
-                        },
-                    ) {
-                        Text(
-                            "$mins min",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        )
+                    TimerChip("$mins min") {
+                        onSelectMinutes(mins)
+                        onDismiss()
                     }
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.clickable {
-                        onSelectEndOfTrack()
-                        onDismiss()
-                    },
-                ) {
-                    Text(
-                        "End of track",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
+                TimerChip("End of track") {
+                    onSelectEndOfTrack()
+                    onDismiss()
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -318,37 +298,10 @@ fun AudioEffectsSheet(
             Text("Audio Engine & Equalizer", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Playback Speed", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text("%.2fx".format(currentSpeed), style = MonoTabularStyle, color = CrimsonPrimary)
-            }
-            Slider(
-                value = currentSpeed,
-                onValueChange = { onSpeedAndPitchChange(it, currentPitch) },
-                valueRange = 0.25f..3.0f,
-                colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pitch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text("%.2fx".format(currentPitch), style = MonoTabularStyle, color = CrimsonPrimary)
-            }
-            Slider(
-                value = currentPitch,
-                onValueChange = { onSpeedAndPitchChange(currentSpeed, it) },
-                valueRange = 0.5f..2.0f,
-                colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Skip Silence", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = settings.skipSilence, onCheckedChange = onToggleSkipSilence)
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Smart Loudness Gain", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = settings.loudnessNormalization, onCheckedChange = onToggleLoudness)
-            }
+            LabeledSlider("Playback Speed", "%.2fx".format(currentSpeed), currentSpeed, 0.25f..3.0f) { onSpeedAndPitchChange(it, currentPitch) }
+            LabeledSlider("Pitch", "%.2fx".format(currentPitch), currentPitch, 0.5f..2.0f) { onSpeedAndPitchChange(currentSpeed, it) }
+            ToggleRow("Skip Silence", settings.skipSilence, onToggleSkipSilence)
+            ToggleRow("Smart Loudness Gain", settings.loudnessNormalization, onToggleLoudness)
             if (settings.loudnessNormalization && !settings.disableDrcAudio) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Target Boost", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 54.dp))
@@ -362,15 +315,8 @@ fun AudioEffectsSheet(
                     Text("+${settings.loudnessGainMb / 100} dB", style = MonoTabularStyle)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Disable DRC Compression", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = settings.disableDrcAudio, onCheckedChange = onToggleDisableDrc)
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("5-Band Equalizer (${AudioEffectsController.PRESETS.size} profiles)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = settings.eqEnabled, onCheckedChange = onToggleEq)
-            }
+            ToggleRow("Disable DRC Compression", settings.disableDrcAudio, onToggleDisableDrc)
+            ToggleRow("5-Band Equalizer (${AudioEffectsController.PRESETS.size} profiles)", settings.eqEnabled, onToggleEq)
 
             if (settings.eqEnabled) {
                 Spacer(Modifier.height(8.dp))
@@ -410,26 +356,8 @@ fun AudioEffectsSheet(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Bass", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
-                    Slider(
-                        value = settings.bassBoostStrength.toFloat(),
-                        onValueChange = { onBassBoostChange(it.toInt()) },
-                        valueRange = 0f..1000f,
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wide", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
-                    Slider(
-                        value = settings.virtualizerStrength.toFloat(),
-                        onValueChange = { onVirtualizerChange(it.toInt()) },
-                        valueRange = 0f..1000f,
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
-                    )
-                }
+                MonoSlider("Bass", settings.bassBoostStrength.toFloat(), 0f..1000f) { onBassBoostChange(it.toInt()) }
+                MonoSlider("Wide", settings.virtualizerStrength.toFloat(), 0f..1000f) { onVirtualizerChange(it.toInt()) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -471,25 +399,10 @@ fun AudioItemActionSheet(
             }
             val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
             if (onOpenArtist != null && !item.isLive && item.artistOrAuthor.isNotBlank()) {
-                ListItem(
-                    headlineContent = { Text("Go to artist (${item.artistOrAuthor})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Icon(Icons.Rounded.Person, null) },
-                    colors = itemColors,
-                    modifier = Modifier.clickable { onOpenArtist(); onDismiss() },
-                )
+                ActionRow("Go to artist (${item.artistOrAuthor})", Icons.Rounded.Person, itemColors) { onOpenArtist(); onDismiss() }
             }
-            ListItem(
-                headlineContent = { Text("Play next") },
-                leadingContent = { Icon(Icons.Rounded.QueuePlayNext, null) },
-                colors = itemColors,
-                modifier = Modifier.clickable { onPlayNext(); onDismiss() },
-            )
-            ListItem(
-                headlineContent = { Text("Add to queue") },
-                leadingContent = { Icon(Icons.Rounded.PlaylistAdd, null) },
-                colors = itemColors,
-                modifier = Modifier.clickable { onAddToQueue(); onDismiss() },
-            )
+            ActionRow("Play next", Icons.Rounded.QueuePlayNext, itemColors) { onPlayNext(); onDismiss() }
+            ActionRow("Add to queue", Icons.Rounded.PlaylistAdd, itemColors) { onAddToQueue(); onDismiss() }
             ListItem(
                 headlineContent = { Text(if (item.isPinned) "Unpin from Home" else "Pin to Home") },
                 leadingContent = {
@@ -511,27 +424,12 @@ fun AudioItemActionSheet(
                 modifier = Modifier.clickable { onToggleLike(); onDismiss() },
             )
             if (!item.isLive && !item.isDownloaded) {
-                ListItem(
-                    headlineContent = { Text("Download for offline") },
-                    leadingContent = { Icon(Icons.Rounded.Download, null) },
-                    colors = itemColors,
-                    modifier = Modifier.clickable { onDownload(); onDismiss() },
-                )
+                ActionRow("Download for offline", Icons.Rounded.Download, itemColors) { onDownload(); onDismiss() }
             }
             playlists.filter { it.id.startsWith("pl_") }.forEach { pl ->
-                ListItem(
-                    headlineContent = { Text("Add to \"${pl.title}\"") },
-                    leadingContent = { Icon(Icons.Rounded.BookmarkAdd, null) },
-                    colors = itemColors,
-                    modifier = Modifier.clickable { onAddToPlaylist(pl.id); onDismiss() },
-                )
+                ActionRow("Add to \"${pl.title}\"", Icons.Rounded.BookmarkAdd, itemColors) { onAddToPlaylist(pl.id); onDismiss() }
             }
-            ListItem(
-                headlineContent = { Text("Share link") },
-                leadingContent = { Icon(Icons.Rounded.Share, null) },
-                colors = itemColors,
-                modifier = Modifier.clickable { onShare(); onDismiss() },
-            )
+            ActionRow("Share link", Icons.Rounded.Share, itemColors) { onShare(); onDismiss() }
         }
     }
 }
@@ -633,5 +531,78 @@ fun QueueBottomSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, icon: ImageVector, colors: ListItemColors, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingContent = { Icon(icon, null) },
+        colors = colors,
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun TimerChip(label: String, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun LabeledSlider(
+    label: String,
+    display: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(display, style = MonoTabularStyle, color = CrimsonPrimary)
+    }
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
+    )
+}
+
+@Composable
+private fun MonoSlider(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
+        )
     }
 }
