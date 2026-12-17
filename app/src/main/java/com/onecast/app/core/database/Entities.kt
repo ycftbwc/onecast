@@ -73,8 +73,7 @@ fun AudioItem.toEntity(updatedAtMs: Long = System.currentTimeMillis()): AudioIte
 )
 
 @Entity(
-    tableName = "collections",
-    indices = [Index("mediaType"), Index("isSubscribed"), Index("updatedAtMs")],
+    tableName = "collections", indices = [Index("mediaType"), Index("isSubscribed"), Index("updatedAtMs")],
 )
 data class CollectionEntity(
     @PrimaryKey val id: String,
@@ -114,8 +113,7 @@ fun CollectionItem.toEntity(
 )
 
 @Entity(
-    tableName = "playlist_items",
-    primaryKeys = ["playlistId", "itemId"],
+    tableName = "playlist_items", primaryKeys = ["playlistId", "itemId"],
     indices = [Index("playlistId"), Index("sortOrder")],
 )
 data class PlaylistItemEntity(
@@ -126,8 +124,7 @@ data class PlaylistItemEntity(
 )
 
 @Entity(
-    tableName = "queue_items",
-    indices = [Index("sortOrder")],
+    tableName = "queue_items", indices = [Index("sortOrder")],
 )
 data class QueueItemEntity(
     @PrimaryKey val itemId: String,
@@ -136,8 +133,7 @@ data class QueueItemEntity(
 )
 
 @Entity(
-    tableName = "listening_history",
-    indices = [Index("playedAtMs"), Index("itemId"), Index("mediaType")],
+    tableName = "listening_history", indices = [Index("playedAtMs"), Index("itemId"), Index("mediaType")],
 )
 data class HistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -157,8 +153,7 @@ fun HistoryEntity.toModel(): HistoryEntry = HistoryEntry(
 )
 
 @Entity(
-    tableName = "bookmarks",
-    indices = [Index("itemId"), Index("createdAtMs")],
+    tableName = "bookmarks", indices = [Index("itemId"), Index("createdAtMs")],
 )
 data class BookmarkEntity(
     @PrimaryKey val id: String,
@@ -177,8 +172,7 @@ fun BookmarkEntity.toModel(): Bookmark = Bookmark(
 )
 
 @Entity(
-    tableName = "downloads",
-    indices = [Index("state"), Index("updatedAtMs")],
+    tableName = "downloads", indices = [Index("state"), Index("updatedAtMs")],
 )
 data class DownloadEntity(
     @PrimaryKey val itemId: String,

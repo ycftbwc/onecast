@@ -96,8 +96,7 @@ fun LyricsNotesChaptersSheet(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.fillMaxSize(),
     ) {
         Column(
@@ -122,8 +121,7 @@ fun LyricsNotesChaptersSheet(
             }
 
             FilterChipStrip(
-                options = TABS,
-                selectedIndex = selectedTab,
+                options = TABS, selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
             )
             Spacer(Modifier.height(12.dp))
@@ -141,16 +139,14 @@ fun LyricsNotesChaptersSheet(
                                 ) {
                                     Text(
                                         "Source: ${lyrics?.source.orEmpty()} · Sync ${syncOffsetMs / 1000.0}s",
-                                        style = MonoTabularStyle,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
                                     )
                                     TextButton(onClick = { syncOffsetMs -= 200L }) { Text("-0.2s") }
                                     TextButton(onClick = { syncOffsetMs += 200L }) { Text("+0.2s") }
                                 }
                                 LazyColumn(
-                                    state = listState,
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                    state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     itemsIndexed(syncedLines, key = { idx, l -> "${idx}_${l.timeMs}" }) { idx, line ->
@@ -168,8 +164,7 @@ fun LyricsNotesChaptersSheet(
                             }
                         } else if (transcript.isNotEmpty()) {
                             LazyColumn(
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 items(transcript, key = { "${it.startMs}_${it.text.hashCode()}" }) { cue ->
                                     Column(
@@ -179,8 +174,7 @@ fun LyricsNotesChaptersSheet(
                                     ) {
                                         Text(
                                             "${formatDuration(cue.startMs)}${if (cue.speaker.isNotBlank()) " · ${cue.speaker}" else ""}",
-                                            style = MonoTabularStyle,
-                                            color = CrimsonPrimary,
+                                            style = MonoTabularStyle, color = CrimsonPrimary,
                                         )
                                         Text(cue.text, style = MaterialTheme.typography.bodyMedium)
                                     }
@@ -191,10 +185,8 @@ fun LyricsNotesChaptersSheet(
                                 if (lyrics?.isInstrumental == true) "Instrumental track" else "No synced lyrics found for this item yet."
                             }
                             Text(
-                                text = plain,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp),
+                                text = plain, style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp),
                             )
                         }
                     }
@@ -202,8 +194,7 @@ fun LyricsNotesChaptersSheet(
                     1 -> {
                         val formatted = remember(item.description) { ShowNotesFormatter.format(item.description) }
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item(key = "notes_header") {
                                 Text("Episode & track notes", style = MaterialTheme.typography.headlineSmall)
@@ -213,15 +204,13 @@ fun LyricsNotesChaptersSheet(
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         formatted.timestamps.forEach { ts ->
                                             Surface(
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape,
                                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                                 modifier = Modifier.clickable { onSeekTo(ts.positionMs) },
                                             ) {
                                                 Text(
                                                     ts.label,
-                                                    style = MonoTabularStyle,
-                                                    color = CrimsonPrimary,
+                                                    style = MonoTabularStyle, color = CrimsonPrimary,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                                 )
                                             }
@@ -231,8 +220,7 @@ fun LyricsNotesChaptersSheet(
                             }
                             item(key = "notes_body") {
                                 Text(
-                                    text = formatted.cleanText.ifBlank { "No show notes provided." },
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = formatted.cleanText.ifBlank { "No show notes provided." }, style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -243,8 +231,7 @@ fun LyricsNotesChaptersSheet(
                         if (chapters.isEmpty()) {
                             Text(
                                 "No embedded or Podcasting 2.0 chapters for this item.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(20.dp),
                             )
                         } else {
@@ -259,8 +246,7 @@ fun LyricsNotesChaptersSheet(
                                     ) {
                                         Text(
                                             "%02d · %s".format(idx + 1, ch.title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
                                         )
                                         Text(formatDuration(ch.startMs), style = MonoTabularStyle, color = CrimsonPrimary)
                                     }
@@ -273,8 +259,7 @@ fun LyricsNotesChaptersSheet(
                         if (bookmarks.isEmpty()) {
                             Text(
                                 "No bookmarks yet. Tap Bookmark on Now Playing to save timestamps.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(20.dp),
                             )
                         } else {
@@ -303,19 +288,16 @@ fun LyricsNotesChaptersSheet(
             }
 
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(38.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
-                        style = MonoTabularStyle,
+                        text = "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}", style = MonoTabularStyle,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onTogglePlay) {

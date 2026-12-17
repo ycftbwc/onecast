@@ -100,10 +100,8 @@ class LrclibClient(private val httpClient: OkHttpClient) {
         val plain = plainLyrics.orEmpty().trim()
         if (synced.isEmpty() && plain.isBlank() && !instrumental) return null
         return LyricsResult(
-            syncedLines = synced,
-            plainText = plain,
-            source = "LRCLIB",
-            isInstrumental = instrumental,
+            syncedLines = synced, plainText = plain,
+            source = "LRCLIB", isInstrumental = instrumental,
         )
     }
 }

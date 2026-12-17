@@ -82,18 +82,12 @@ class DownloadRepository(
             audioDao.upsert(item.toEntity())
             downloadDao.upsert(
                 DownloadEntity(
-                    itemId = item.id,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    mediaType = item.mediaType.name,
-                    artworkUrl = item.artworkUrl,
-                    streamUrl = item.streamUrl,
-                    state = DownloadState.QUEUED.name,
-                    progressPercent = 0f,
-                    bytesDownloaded = 0L,
-                    totalBytes = 0L,
-                    localPath = null,
-                    updatedAtMs = System.currentTimeMillis(),
+                    itemId = item.id, title = item.title,
+                    subtitle = item.subtitle, mediaType = item.mediaType.name,
+                    artworkUrl = item.artworkUrl, streamUrl = item.streamUrl,
+                    state = DownloadState.QUEUED.name, progressPercent = 0f,
+                    bytesDownloaded = 0L, totalBytes = 0L,
+                    localPath = null, updatedAtMs = System.currentTimeMillis(),
                 ),
             )
         }
@@ -133,10 +127,8 @@ class DownloadRepository(
         val pct = download.percentDownloaded.takeIf { it >= 0f } ?: 0f
         downloadDao.upsert(
             existing.copy(
-                state = mappedState.name,
-                progressPercent = pct,
-                bytesDownloaded = download.bytesDownloaded,
-                totalBytes = download.contentLength.coerceAtLeast(0L),
+                state = mappedState.name, progressPercent = pct,
+                bytesDownloaded = download.bytesDownloaded, totalBytes = download.contentLength.coerceAtLeast(0L),
                 updatedAtMs = System.currentTimeMillis(),
             ),
         )

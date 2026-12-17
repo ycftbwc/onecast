@@ -19,8 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LyricsCacheEntity::class,
         ChapterCacheEntity::class,
     ],
-    version = 4,
-    exportSchema = false,
+    version = 4, exportSchema = false,
 )
 abstract class OneCastDatabase : RoomDatabase() {
     abstract fun audioItemDao(): AudioItemDao

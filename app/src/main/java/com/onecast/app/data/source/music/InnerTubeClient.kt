@@ -74,21 +74,15 @@ class InnerTubeClient(
         private const val COOLDOWN_MS = 5 * 60_000L
 
         val WEB_REMIX = InnerTubeProfile(
-            profileId = "WEB_REMIX",
-            clientName = "WEB_REMIX",
-            clientVersion = "1.20260707.12.00",
-            clientId = "67",
-            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
-            isWebClient = true,
+            profileId = "WEB_REMIX", clientName = "WEB_REMIX",
+            clientVersion = "1.20260707.12.00", clientId = "67",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", isWebClient = true,
         )
 
         val WEB_DESKTOP = InnerTubeProfile(
-            profileId = "WEB_DESKTOP",
-            clientName = "WEB",
-            clientVersion = "2.20260708.00.00",
-            clientId = "1",
-            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
-            isWebClient = true,
+            profileId = "WEB_DESKTOP", clientName = "WEB",
+            clientVersion = "2.20260708.00.00", clientId = "1",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", isWebClient = true,
         )
 
         // Direct YouTube InnerTube player clients only (zero third-party proxies), ranked per innertubex 2026 benchmarks.
@@ -232,11 +226,9 @@ class InnerTubeClient(
             MusicBrowseResult(emptyList(), emptyList())
         }
         ArtistDetail(
-            id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
-            name = artistName.ifBlank { "Artist" },
+            id = artistId.ifBlank { "artist_${artistName.hashCode()}" }, name = artistName.ifBlank { "Artist" },
             subtitle = if (searchRes.tracks.isNotEmpty()) "${searchRes.tracks.size} tracks found" else "",
-            artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(),
-            topSongs = searchRes.tracks,
+            artworkUrl = searchRes.tracks.firstOrNull()?.artworkUrl.orEmpty(), topSongs = searchRes.tracks,
             albums = searchRes.collections,
         )
     }

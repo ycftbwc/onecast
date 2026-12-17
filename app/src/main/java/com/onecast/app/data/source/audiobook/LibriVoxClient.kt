@@ -88,37 +88,27 @@ object LibriVoxParser {
             val chNum = sec.sectionNumber.toIntOrNull() ?: (idx + 1)
             val durSec = sec.playtime.toLongOrNull() ?: 0L
             AudioItem(
-                id = "lv_${id}_ch_${sec.id.ifBlank { chNum.toString() }}",
-                mediaType = MediaType.AUDIOBOOK,
-                title = sec.title.ifBlank { "Chapter $chNum" },
-                subtitle = "$authorName · Ch. $chNum of $chapterTotal",
-                artistOrAuthor = authorName,
-                collectionId = colId,
-                collectionTitle = title,
-                artworkUrl = art,
-                streamUrl = sec.listenUrl,
-                durationMs = durSec * 1000L,
-                chapterIndex = chNum,
-                chapterCount = chapterTotal,
+                id = "lv_${id}_ch_${sec.id.ifBlank { chNum.toString() }}", mediaType = MediaType.AUDIOBOOK,
+                title = sec.title.ifBlank { "Chapter $chNum" }, subtitle = "$authorName · Ch. $chNum of $chapterTotal",
+                artistOrAuthor = authorName, collectionId = colId,
+                collectionTitle = title, artworkUrl = art,
+                streamUrl = sec.listenUrl, durationMs = durSec * 1000L,
+                chapterIndex = chNum, chapterCount = chapterTotal,
                 codec = "MP3",
             )
         }
 
         val col = CollectionItem(
-            id = colId,
-            mediaType = MediaType.AUDIOBOOK,
+            id = colId, mediaType = MediaType.AUDIOBOOK,
             title = title,
             subtitle = listOfNotNull(
                 authorName,
                 "$chapterTotal chapters".takeIf { chapterTotal > 0 },
                 totaltime.takeIf { it.isNotBlank() },
             ).joinToString(" · "),
-            author = authorName,
-            artworkUrl = art,
-            sourceUrl = urlRss.ifBlank { "https://librivox.org/api/feed/audiobooks/?id=$id&extended=1&format=json" },
-            itemCount = chapterTotal,
-            year = copyrightYear,
-            description = cleanDesc,
+            author = authorName, artworkUrl = art,
+            sourceUrl = urlRss.ifBlank { "https://librivox.org/api/feed/audiobooks/?id=$id&extended=1&format=json" }, itemCount = chapterTotal,
+            year = copyrightYear, description = cleanDesc,
             totalDurationMs = totaltimesecs * 1000L,
         )
 
@@ -129,8 +119,7 @@ object LibriVoxParser {
         )
 
         return CollectionDetail(
-            collection = col,
-            items = chapters,
+            collection = col, items = chapters,
             metadataChips = chips,
         )
     }

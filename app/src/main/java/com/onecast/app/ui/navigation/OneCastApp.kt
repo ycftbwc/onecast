@@ -244,13 +244,10 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     ) {
                         AppTab.entries.forEach { tab ->
                             NavigationRailItem(
-                                selected = isTabSelected(tab),
-                                onClick = { onSelectTab(tab) },
-                                icon = { Icon(tab.icon, tab.label) },
-                                label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                selected = isTabSelected(tab), onClick = { onSelectTab(tab) },
+                                icon = { Icon(tab.icon, tab.label) }, label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = CrimsonPrimary,
-                                    selectedTextColor = CrimsonPrimary,
+                                    selectedIconColor = CrimsonPrimary, selectedTextColor = CrimsonPrimary,
                                     indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 ),
                             )
@@ -259,8 +256,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 }
 
                 Scaffold(
-                    modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.weight(1f), containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = if (settings.alwaysFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
@@ -269,18 +265,12 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                 val activeItem = playback.currentItem
                                 if (activeItem != null) {
                                     MiniPlayerBar(
-                                        item = activeItem,
-                                        isPlaying = playback.isPlaying,
-                                        positionMs = playback.positionMs,
-                                        durationMs = playback.durationMs,
-                                        icyTitle = playback.icyTitle,
-                                        showPrevNext = settings.showMiniPlayerPrevNext,
-                                        swipeDownToDismiss = settings.swipeDownToDismissMiniPlayer,
-                                        disableSwipeToSkip = settings.disableSwipeToChangeTrack,
-                                        onTogglePlay = { viewModel.player.togglePlayPause() },
-                                        onSkipNext = { viewModel.player.skipNext() },
-                                        onSkipPrevious = { viewModel.player.skipPrevious() },
-                                        onDismissMiniPlayer = { viewModel.player.dismissMiniPlayer() },
+                                        item = activeItem, isPlaying = playback.isPlaying,
+                                        positionMs = playback.positionMs, durationMs = playback.durationMs,
+                                        icyTitle = playback.icyTitle, showPrevNext = settings.showMiniPlayerPrevNext,
+                                        swipeDownToDismiss = settings.swipeDownToDismissMiniPlayer, disableSwipeToSkip = settings.disableSwipeToChangeTrack,
+                                        onTogglePlay = { viewModel.player.togglePlayPause() }, onSkipNext = { viewModel.player.skipNext() },
+                                        onSkipPrevious = { viewModel.player.skipPrevious() }, onDismissMiniPlayer = { viewModel.player.dismissMiniPlayer() },
                                         onOpenNowPlaying = {
                                             viewModel.loadCompanionMetadata(activeItem)
                                             showNowPlaying = true
@@ -295,13 +285,11 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     ) {
                                         AppTab.entries.forEach { tab ->
                                             NavigationBarItem(
-                                                selected = isTabSelected(tab),
-                                                onClick = { onSelectTab(tab) },
+                                                selected = isTabSelected(tab), onClick = { onSelectTab(tab) },
                                                 icon = { Icon(tab.icon, tab.label) },
                                                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                                 colors = NavigationBarItemDefaults.colors(
-                                                    selectedIconColor = CrimsonPrimary,
-                                                    selectedTextColor = CrimsonPrimary,
+                                                    selectedIconColor = CrimsonPrimary, selectedTextColor = CrimsonPrimary,
                                                     indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -322,12 +310,9 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                         when {
                             showSettings -> {
                                 SettingsScreen(
-                                    settings = settings,
-                                    streamCacheBytes = streamCacheBytes,
-                                    downloadCacheBytes = downloadCacheBytes,
-                                    onBack = { showSettings = false },
-                                    onOpenEqualizer = { showEffectsSheet = true },
-                                    onOpenSleepTimer = { showSleepSheet = true },
+                                    settings = settings, streamCacheBytes = streamCacheBytes,
+                                    downloadCacheBytes = downloadCacheBytes, onBack = { showSettings = false },
+                                    onOpenEqualizer = { showEffectsSheet = true }, onOpenSleepTimer = { showSleepSheet = true },
                                     onToggleLoudness = viewModel::setLoudnessNorm, onToggleDisableDrc = viewModel::setDisableDrc,
                                     onToggleSkipSilence = viewModel::setSkipSilence, onToggleWifiOnlyDownloads = viewModel::setDownloadWifiOnly,
                                     onTogglePodcastAutoDownload = viewModel::setPodcastAutoDownload, onSelectWifiQuality = viewModel::setWifiQuality,
@@ -349,118 +334,78 @@ fun OneCastApp(viewModel: OneCastViewModel) {
 
                             showCollectionDetail -> {
                                 CollectionDetailScreen(
-                                    detail = activeCollection,
-                                    isLoading = isCollectionLoading,
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    onBack = { showCollectionDetail = false },
-                                    onPlayAll = { items -> viewModel.playItem(items.first(), items) },
-                                    onTrackTap = viewModel::handleCollectionTrackTap,
-                                    onOpenMenu = { menuItem = it },
-                                    onOpenArtist = { name -> openArtist(name, "") },
-                                    onDownloadAll = viewModel::downloadCollectionAll,
-                                    onDownloadItem = viewModel::downloadItem,
-                                    onToggleSubscribe = viewModel::toggleSubscribe,
+                                    detail = activeCollection, isLoading = isCollectionLoading,
+                                    activeItemId = playback.currentItem?.id, isPlaying = playback.isPlaying,
+                                    onBack = { showCollectionDetail = false }, onPlayAll = { items -> viewModel.playItem(items.first(), items) },
+                                    onTrackTap = viewModel::handleCollectionTrackTap, onOpenMenu = { menuItem = it },
+                                    onOpenArtist = { name -> openArtist(name, "") }, onDownloadAll = viewModel::downloadCollectionAll,
+                                    onDownloadItem = viewModel::downloadItem, onToggleSubscribe = viewModel::toggleSubscribe,
                                 )
                             }
 
                             showArtistDetail -> {
                                 ArtistDetailScreen(
-                                    detail = activeArtist,
-                                    isLoading = isArtistLoading,
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    onBack = { showArtistDetail = false },
-                                    onPlaySong = viewModel::playItem,
+                                    detail = activeArtist, isLoading = isArtistLoading,
+                                    activeItemId = playback.currentItem?.id, isPlaying = playback.isPlaying,
+                                    onBack = { showArtistDetail = false }, onPlaySong = viewModel::playItem,
                                     onShufflePlay = { songs ->
                                         val shuffled = songs.shuffled()
                                         if (shuffled.isNotEmpty()) viewModel.playItem(shuffled.first(), shuffled)
                                     },
-                                    onOpenCollection = openCol,
-                                    onOpenArtist = { summary -> openArtist(summary.name, summary.id) },
-                                    onOpenMenu = { menuItem = it },
-                                    onDownloadItem = viewModel::downloadItem,
+                                    onOpenCollection = openCol, onOpenArtist = { summary -> openArtist(summary.name, summary.id) },
+                                    onOpenMenu = { menuItem = it }, onDownloadItem = viewModel::downloadItem,
                                 )
                             }
 
                             else -> when (currentTab) {
                                 AppTab.HOME -> HomeScreen(
-                                    state = homeState,
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    onSearchClick = { currentTab = AppTab.DISCOVER },
-                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                    onOpenAddUrl = { showAddUrlDialog = true },
-                                    onOpenLocalFolders = { folderPicker.launch(null) },
-                                    onPlayItem = viewModel::playItem,
-                                    onOpenMenu = { menuItem = it },
-                                    onDownloadItem = viewModel::downloadItem,
+                                    state = homeState, activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying, onSearchClick = { currentTab = AppTab.DISCOVER },
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true }, onOpenAddUrl = { showAddUrlDialog = true },
+                                    onOpenLocalFolders = { folderPicker.launch(null) }, onPlayItem = viewModel::playItem,
+                                    onOpenMenu = { menuItem = it }, onDownloadItem = viewModel::downloadItem,
                                     onNavigateDirectory = { currentTab = AppTab.DISCOVER },
                                 )
 
                                 AppTab.DISCOVER -> DiscoverScreen(
-                                    query = searchQuery,
-                                    searchResults = searchResults,
-                                    directoryState = directoryState,
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    onQueryChange = viewModel::onSearchQueryChanged,
-                                    onBrowseDirectory = viewModel::browseDirectory,
-                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                    onOpenAddUrl = { showAddUrlDialog = true },
-                                    onPlayItem = viewModel::playItem,
-                                    onOpenArtist = { artist -> openArtist(artist.name, artist.id) },
-                                    onOpenCollection = openCol,
-                                    onToggleSubscribe = viewModel::toggleSubscribe,
-                                    onOpenMenu = { menuItem = it },
+                                    query = searchQuery, searchResults = searchResults,
+                                    directoryState = directoryState, activeItemId = playback.currentItem?.id,
+                                    isPlaying = playback.isPlaying, onQueryChange = viewModel::onSearchQueryChanged,
+                                    onBrowseDirectory = viewModel::browseDirectory, onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onOpenAddUrl = { showAddUrlDialog = true }, onPlayItem = viewModel::playItem,
+                                    onOpenArtist = { artist -> openArtist(artist.name, artist.id) }, onOpenCollection = openCol,
+                                    onToggleSubscribe = viewModel::toggleSubscribe, onOpenMenu = { menuItem = it },
                                     onDownloadItem = viewModel::downloadItem,
                                 )
 
                                 AppTab.LIBRARY -> LibraryScreen(
-                                    likedItems = likedItems,
-                                    savedStations = savedStations,
-                                    subscribedCollections = subscribedCollections,
-                                    downloadedItems = downloadedItems,
-                                    recordings = recordings,
-                                    localAudio = localAudio,
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    onSearchClick = { currentTab = AppTab.DISCOVER },
-                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                    onOpenAddUrl = { showAddUrlDialog = true },
-                                    onOpenLocalFolderPicker = { folderPicker.launch(null) },
-                                    onOpenCreatePlaylist = { showCreatePlaylistDialog = true },
-                                    onPlayItem = viewModel::playItem,
-                                    onOpenCollection = openCol,
-                                    onOpenMenu = { menuItem = it },
+                                    likedItems = likedItems, savedStations = savedStations,
+                                    subscribedCollections = subscribedCollections, downloadedItems = downloadedItems,
+                                    recordings = recordings, localAudio = localAudio,
+                                    activeItemId = playback.currentItem?.id, isPlaying = playback.isPlaying,
+                                    onSearchClick = { currentTab = AppTab.DISCOVER }, onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
+                                    onOpenAddUrl = { showAddUrlDialog = true }, onOpenLocalFolderPicker = { folderPicker.launch(null) },
+                                    onOpenCreatePlaylist = { showCreatePlaylistDialog = true }, onPlayItem = viewModel::playItem,
+                                    onOpenCollection = openCol, onOpenMenu = { menuItem = it },
                                     onDownloadItem = viewModel::downloadItem,
                                 )
 
                                 AppTab.OFFLINE -> QueueDownloadsScreen(
-                                    activeItemId = playback.currentItem?.id,
-                                    isPlaying = playback.isPlaying,
-                                    downloads = downloadRecords,
-                                    downloadedItems = downloadedItems,
-                                    history = history,
-                                    stats = stats,
-                                    settings = settings,
-                                    streamCacheBytes = streamCacheBytes,
-                                    downloadCacheBytes = downloadCacheBytes,
-                                    onSearchClick = { currentTab = AppTab.DISCOVER },
-                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true },
-                                    onPlayItem = viewModel::playItem,
-                                    onPlayById = viewModel::playItemById,
-                                    onPlayHistoryItem = viewModel::playHistoryEntry,
+                                    activeItemId = playback.currentItem?.id, isPlaying = playback.isPlaying,
+                                    downloads = downloadRecords, downloadedItems = downloadedItems,
+                                    history = history, stats = stats,
+                                    settings = settings, streamCacheBytes = streamCacheBytes,
+                                    downloadCacheBytes = downloadCacheBytes, onSearchClick = { currentTab = AppTab.DISCOVER },
+                                    onSettingsClick = { viewModel.refreshCacheSizes(); showSettings = true }, onPlayItem = viewModel::playItem,
+                                    onPlayById = viewModel::playItemById, onPlayHistoryItem = viewModel::playHistoryEntry,
                                     onOpenMenu = { menuItem = it },
                                     onLongPressById = { itemId ->
                                         scope.launch {
                                             viewModel.getItemById(itemId)?.let { menuItem = it }
                                         }
                                     },
-                                    onPauseDownload = viewModel.downloads::pauseDownload,
-                                    onResumeDownload = viewModel.downloads::resumeDownload,
-                                    onRemoveDownload = viewModel.downloads::removeDownload,
-                                    onClearStreamCache = viewModel::clearStreamingCache,
+                                    onPauseDownload = viewModel.downloads::pauseDownload, onResumeDownload = viewModel.downloads::resumeDownload,
+                                    onRemoveDownload = viewModel.downloads::removeDownload, onClearStreamCache = viewModel::clearStreamingCache,
                                 )
                             }
                         }
@@ -470,55 +415,36 @@ fun OneCastApp(viewModel: OneCastViewModel) {
 
             if (showNowPlaying && playback.currentItem != null) {
                 NowPlayingSheet(
-                    state = playback,
-                    alwaysFullscreen = settings.alwaysFullscreen,
-                    onDismiss = { showNowPlaying = false },
-                    onTogglePlay = { viewModel.player.togglePlayPause() },
-                    onSkipNext = { viewModel.player.skipNext() },
-                    onSkipPrevious = { viewModel.player.skipPrevious() },
-                    onSeekTo = { viewModel.player.seekTo(it) },
-                    onSkipBy = { viewModel.player.skipBy(it) },
-                    onToggleShuffle = { viewModel.player.toggleShuffle() },
-                    onCycleRepeat = { viewModel.player.cycleRepeatMode() },
-                    onToggleLike = viewModel::toggleLike,
-                    onTogglePin = viewModel::togglePin,
-                    onToggleRecordRadio = { viewModel.player.toggleRadioRecording() },
-                    onOpenQueue = { showQueueSheet = true },
-                    onOpenLyricsNotes = { showLyricsNotes = true },
-                    onOpenSleepTimer = { showSleepSheet = true },
-                    onOpenEffects = { showEffectsSheet = true },
-                    onOpenBookmark = { showBookmarkDialog = true },
-                    onOpenArtist = openArtist,
-                    onOpenMenu = { menuItem = it },
+                    state = playback, alwaysFullscreen = settings.alwaysFullscreen,
+                    onDismiss = { showNowPlaying = false }, onTogglePlay = { viewModel.player.togglePlayPause() },
+                    onSkipNext = { viewModel.player.skipNext() }, onSkipPrevious = { viewModel.player.skipPrevious() },
+                    onSeekTo = { viewModel.player.seekTo(it) }, onSkipBy = { viewModel.player.skipBy(it) },
+                    onToggleShuffle = { viewModel.player.toggleShuffle() }, onCycleRepeat = { viewModel.player.cycleRepeatMode() },
+                    onToggleLike = viewModel::toggleLike, onTogglePin = viewModel::togglePin,
+                    onToggleRecordRadio = { viewModel.player.toggleRadioRecording() }, onOpenQueue = { showQueueSheet = true },
+                    onOpenLyricsNotes = { showLyricsNotes = true }, onOpenSleepTimer = { showSleepSheet = true },
+                    onOpenEffects = { showEffectsSheet = true }, onOpenBookmark = { showBookmarkDialog = true },
+                    onOpenArtist = openArtist, onOpenMenu = { menuItem = it },
                 )
             }
 
             if (showLyricsNotes && playback.currentItem != null) {
                 LyricsNotesChaptersSheet(
-                    playback = playback,
-                    lyrics = lyrics,
-                    chapters = chapters,
-                    transcript = transcript,
-                    bookmarks = bookmarks,
-                    keepScreenOn = settings.keepScreenOnLyrics,
-                    onSeekTo = { viewModel.player.seekTo(it) },
-                    onTogglePlay = { viewModel.player.togglePlayPause() },
-                    onDeleteBookmark = viewModel::deleteBookmark,
-                    onDismiss = { showLyricsNotes = false },
+                    playback = playback, lyrics = lyrics,
+                    chapters = chapters, transcript = transcript,
+                    bookmarks = bookmarks, keepScreenOn = settings.keepScreenOnLyrics,
+                    onSeekTo = { viewModel.player.seekTo(it) }, onTogglePlay = { viewModel.player.togglePlayPause() },
+                    onDeleteBookmark = viewModel::deleteBookmark, onDismiss = { showLyricsNotes = false },
                 )
             }
         }
 
         if (showQueueSheet) {
             QueueBottomSheet(
-                queue = playback.queue,
-                currentIndex = playback.currentIndex,
-                autoplayEnabled = settings.autoplayEnabled,
-                onToggleAutoplay = viewModel::setAutoplay,
-                onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) },
-                onMoveQueueItem = viewModel.player::moveQueueItem,
-                onRemoveQueueItem = viewModel.player::removeFromQueue,
-                onDismiss = { showQueueSheet = false },
+                queue = playback.queue, currentIndex = playback.currentIndex,
+                autoplayEnabled = settings.autoplayEnabled, onToggleAutoplay = viewModel::setAutoplay,
+                onPlayQueueItem = { item -> viewModel.playItem(item, playback.queue) }, onMoveQueueItem = viewModel.player::moveQueueItem,
+                onRemoveQueueItem = viewModel.player::removeFromQueue, onDismiss = { showQueueSheet = false },
             )
         }
 
@@ -544,8 +470,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
 
         if (showBookmarkDialog && playback.currentItem != null) {
             BookmarkDialog(
-                positionMs = playback.positionMs,
-                onDismiss = { showBookmarkDialog = false },
+                positionMs = playback.positionMs, onDismiss = { showBookmarkDialog = false },
                 onSave = { note ->
                     viewModel.addBookmark(playback.currentItem!!, playback.positionMs, note)
                     showBookmarkDialog = false
@@ -555,53 +480,38 @@ fun OneCastApp(viewModel: OneCastViewModel) {
 
         if (showSleepSheet) {
             SleepTimerSheet(
-                state = sleepTimer,
-                shakeEnabled = settings.shakeToExtendSleep,
-                onSelectMinutes = viewModel::startSleepTimer,
-                onSelectEndOfTrack = viewModel::startSleepEndOfTrack,
-                onToggleShake = viewModel::setShakeToExtendSleep,
-                onCancelTimer = viewModel::cancelSleepTimer,
+                state = sleepTimer, shakeEnabled = settings.shakeToExtendSleep,
+                onSelectMinutes = viewModel::startSleepTimer, onSelectEndOfTrack = viewModel::startSleepEndOfTrack,
+                onToggleShake = viewModel::setShakeToExtendSleep, onCancelTimer = viewModel::cancelSleepTimer,
                 onDismiss = { showSleepSheet = false },
             )
         }
 
         if (showEffectsSheet) {
             AudioEffectsSheet(
-                settings = settings,
-                currentSpeed = playback.speed,
-                currentPitch = playback.pitch,
-                onSpeedAndPitchChange = { sp, pi -> viewModel.player.setSpeedAndPitch(sp, pi) },
-                onToggleSkipSilence = viewModel::setSkipSilence,
-                onToggleEq = viewModel::setEqEnabled,
-                onSelectPreset = viewModel::setEqPreset,
-                onBandChange = viewModel::setEqBand,
-                onBassBoostChange = viewModel::setBassBoost,
-                onVirtualizerChange = viewModel::setVirtualizer,
-                onLoudnessGainChange = viewModel::setLoudnessGain,
-                onToggleLoudness = viewModel::setLoudnessNorm,
-                onToggleDisableDrc = viewModel::setDisableDrc,
-                onDismiss = { showEffectsSheet = false },
+                settings = settings, currentSpeed = playback.speed,
+                currentPitch = playback.pitch, onSpeedAndPitchChange = { sp, pi -> viewModel.player.setSpeedAndPitch(sp, pi) },
+                onToggleSkipSilence = viewModel::setSkipSilence, onToggleEq = viewModel::setEqEnabled,
+                onSelectPreset = viewModel::setEqPreset, onBandChange = viewModel::setEqBand,
+                onBassBoostChange = viewModel::setBassBoost, onVirtualizerChange = viewModel::setVirtualizer,
+                onLoudnessGainChange = viewModel::setLoudnessGain, onToggleLoudness = viewModel::setLoudnessNorm,
+                onToggleDisableDrc = viewModel::setDisableDrc, onDismiss = { showEffectsSheet = false },
             )
         }
 
         val activeMenu = menuItem
         if (activeMenu != null) {
             AudioItemActionSheet(
-                item = activeMenu,
-                playlists = subscribedCollections,
-                onPlayNext = { viewModel.player.addToQueueNext(activeMenu) },
-                onAddToQueue = { viewModel.player.addToQueueEnd(activeMenu) },
-                onToggleLike = { viewModel.toggleLike(activeMenu) },
-                onTogglePin = { viewModel.togglePin(activeMenu) },
-                onDownload = { viewModel.downloadItem(activeMenu) },
-                onAddToPlaylist = { pid -> viewModel.addToPlaylist(pid, activeMenu) },
+                item = activeMenu, playlists = subscribedCollections,
+                onPlayNext = { viewModel.player.addToQueueNext(activeMenu) }, onAddToQueue = { viewModel.player.addToQueueEnd(activeMenu) },
+                onToggleLike = { viewModel.toggleLike(activeMenu) }, onTogglePin = { viewModel.togglePin(activeMenu) },
+                onDownload = { viewModel.downloadItem(activeMenu) }, onAddToPlaylist = { pid -> viewModel.addToPlaylist(pid, activeMenu) },
                 onOpenArtist = if (!activeMenu.isLive && activeMenu.artistOrAuthor.isNotBlank()) {
                     { openArtist(activeMenu.artistOrAuthor, activeMenu.artistId) }
                 } else {
                     null
                 },
-                onShare = { shareItem(activeMenu) },
-                onDismiss = { menuItem = null },
+                onShare = { shareItem(activeMenu) }, onDismiss = { menuItem = null },
             )
         }
     }

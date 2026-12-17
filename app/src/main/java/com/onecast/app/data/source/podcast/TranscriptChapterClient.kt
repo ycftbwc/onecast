@@ -36,10 +36,8 @@ object TranscriptParser {
         return doc.chapters.mapIndexed { idx, ch ->
             val nextStart = doc.chapters.getOrNull(idx + 1)?.startTime?.times(1000.0)?.toLong() ?: 0L
             Chapter(
-                title = ch.title.ifBlank { "Chapter ${idx + 1}" },
-                startMs = (ch.startTime * 1000.0).toLong(),
-                endMs = nextStart,
-                imageUrl = ch.img,
+                title = ch.title.ifBlank { "Chapter ${idx + 1}" }, startMs = (ch.startTime * 1000.0).toLong(),
+                endMs = nextStart, imageUrl = ch.img,
                 url = ch.url,
             )
         }
@@ -52,10 +50,8 @@ object TranscriptParser {
             if (doc != null && doc.segments.isNotEmpty()) {
                 return doc.segments.map {
                     TranscriptCue(
-                        startMs = (it.startTime * 1000.0).toLong(),
-                        endMs = (it.endTime * 1000.0).toLong(),
-                        text = it.body.trim(),
-                        speaker = it.speaker.trim(),
+                        startMs = (it.startTime * 1000.0).toLong(), endMs = (it.endTime * 1000.0).toLong(),
+                        text = it.body.trim(), speaker = it.speaker.trim(),
                     )
                 }.filter { it.text.isNotBlank() }
             }

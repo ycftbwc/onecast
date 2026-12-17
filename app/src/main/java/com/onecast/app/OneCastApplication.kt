@@ -49,34 +49,24 @@ class AppContainer(application: Application) {
     val radioRecorder = RadioRecorder(application, streamingHttpClient)
 
     val dataSourceFactory = SmartRoutingDataSourceFactory(
-        context = application,
-        streamingHttpClient = streamingHttpClient,
-        cacheManager = cacheManager,
-        innerTubeClient = innerTubeClient,
+        context = application, streamingHttpClient = streamingHttpClient,
+        cacheManager = cacheManager, innerTubeClient = innerTubeClient,
         settingsRepository = settingsRepository,
     )
 
     val repository = UnifiedRepository(
-        context = application,
-        db = database,
-        httpClient = httpClient,
-        cacheManager = cacheManager,
-        innerTube = innerTubeClient,
-        lrclib = lrclibClient,
-        localScanner = localScanner,
-        radioClient = radioBrowserClient,
-        podcastClient = itunesPodcastClient,
-        transcriptClient = transcriptChapterClient,
-        libraVox = libriVoxClient,
-        sponsorBlock = sponsorBlockClient,
+        context = application, db = database,
+        httpClient = httpClient, cacheManager = cacheManager,
+        innerTube = innerTubeClient, lrclib = lrclibClient,
+        localScanner = localScanner, radioClient = radioBrowserClient,
+        podcastClient = itunesPodcastClient, transcriptClient = transcriptChapterClient,
+        libraVox = libriVoxClient, sponsorBlock = sponsorBlockClient,
         scrobbler = listenBrainzScrobbler,
     )
 
     val downloadRepository = DownloadRepository(
-        context = application,
-        db = database,
-        cacheManager = cacheManager,
-        dataSourceFactory = dataSourceFactory,
+        context = application, db = database,
+        cacheManager = cacheManager, dataSourceFactory = dataSourceFactory,
     )
 
     val effectsController = AudioEffectsController()
@@ -85,21 +75,16 @@ class AppContainer(application: Application) {
         private set
 
     val sleepTimerController: SleepTimerController = SleepTimerController(
-        context = application,
-        onVolumeChange = { vol -> if (::playerController.isInitialized) playerController.setPlayerVolume(vol) },
+        context = application, onVolumeChange = { vol -> if (::playerController.isInitialized) playerController.setPlayerVolume(vol) },
         onTimerExpired = { if (::playerController.isInitialized) playerController.pausePlayback() },
     )
 
     init {
         playerController = PlayerController(
-            context = application,
-            repository = repository,
-            settingsRepository = settingsRepository,
-            sleepTimerController = sleepTimerController,
-            effectsController = effectsController,
-            radioRecorder = radioRecorder,
-            cacheManager = cacheManager,
-            dataSourceFactory = dataSourceFactory,
+            context = application, repository = repository,
+            settingsRepository = settingsRepository, sleepTimerController = sleepTimerController,
+            effectsController = effectsController, radioRecorder = radioRecorder,
+            cacheManager = cacheManager, dataSourceFactory = dataSourceFactory,
         )
     }
 }

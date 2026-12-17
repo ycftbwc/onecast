@@ -55,8 +55,7 @@ object PlaylistParser {
             .filter { it.value.startsWith("http://") || it.value.startsWith("https://") }
             .map { (idx, url) ->
                 ParsedStreamEntry(
-                    title = titles[idx]?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                    streamUrl = url,
+                    title = titles[idx]?.takeIf { it.isNotBlank() } ?: fallbackTitle, streamUrl = url,
                 )
             }
     }

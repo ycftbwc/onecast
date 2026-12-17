@@ -77,32 +77,8 @@ class SmartRoutingDataSourceFactory(
 
     // ResolvingDataSource wraps ONLY the upstream network leg so CacheDataSource hits local
     // disk cache first (allowing 100% cached / downloaded YT tracks to play offline immediately).
-    private val resolvingUpstreamFactory: ResolvingDataSource.Factory = ResolvingDataSource.Factory(ytOkHttpFactory) { spec ->
-        val uriStr = spec.uri.toString()
-        if (uriStr.startsWith("onecast://yt/")) {
-            val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
-            val quality = currentPreferredQuality()
-            val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, quality) }
-                ?: throw IOException("Unable to resolve YouTube Music audio stream for $videoId")
-            if (resolved.author.isNotBlank() || resolved.channelId.isNotBlank() || resolved.durationMs > 0L) {
-                onYtMetadataResolved?.invoke(videoId, resolved.author, resolved.channelId, resolved.durationMs)
-            }
-            val headers = HashMap(spec.httpRequestHeaders)
-            headers["User-Agent"] = resolved.userAgent
-            spec.buildUpon()
-                .setUri(Uri.parse(resolved.url))
-                .setKey("yt_$videoId")
-                .setHttpRequestHeaders(headers)
-                .build()
-        } else {
-            val headers = HashMap(spec.httpRequestHeaders)
-            headers.putIfAbsent("User-Agent", NetworkModule.STREAMING_USER_AGENT)
-            spec.buildUpon()
-                .setKey(spec.key ?: uriStr)
-                .setHttpRequestHeaders(headers)
-                .build()
-        }
-    }
+    private val resolvingUpstreamFactory: ResolvingDataSource.Factory =
+        createResolvingFactory({ currentPreferredQuality() }, notifyMetadata = true, errorLabel = "YouTube Music audio stream")
 
     private val streamingCacheSinkFactory = CacheDataSink.Factory()
         .setCache(cacheManager.streamingCache)
@@ -123,10 +99,8 @@ class SmartRoutingDataSourceFactory(
     private val localFactory = DefaultDataSource.Factory(context, okHttpFactory)
 
     override fun createDataSource(): DataSource = RouterDataSource(
-        cachedDelegate = tieredCacheFactory.createDataSource(),
-        liveDelegate = liveOkHttpFactory.createDataSource(),
-        localDelegate = localFactory.createDataSource(),
-        isLivePlayback = { isCurrentPlaybackLive },
+        cachedDelegate = tieredCacheFactory.createDataSource(), liveDelegate = liveOkHttpFactory.createDataSource(),
+        localDelegate = localFactory.createDataSource(), isLivePlayback = { isCurrentPlaybackLive },
     )
 
     private fun currentPreferredQuality(): AudioQuality {
@@ -140,26 +114,29 @@ class SmartRoutingDataSourceFactory(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    fun createDownloadUpstreamFactory(): DataSource.Factory = ResolvingDataSource.Factory(ytOkHttpFactory) { spec ->
+    fun createDownloadUpstreamFactory(): DataSource.Factory =
+        createResolvingFactory({ AudioQuality.LOSSLESS_HIGH }, notifyMetadata = false, errorLabel = "download stream")
+
+    private fun createResolvingFactory(
+        quality: () -> AudioQuality,
+        notifyMetadata: Boolean,
+        errorLabel: String,
+    ): ResolvingDataSource.Factory = ResolvingDataSource.Factory(ytOkHttpFactory) { spec ->
         val uriStr = spec.uri.toString()
         if (uriStr.startsWith("onecast://yt/")) {
             val videoId = uriStr.removePrefix("onecast://yt/").substringBefore("?")
-            val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, AudioQuality.LOSSLESS_HIGH) }
-                ?: throw IOException("Unable to resolve download stream for $videoId")
+            val resolved = runBlocking { innerTubeClient.resolveAudioStream(videoId, quality()) }
+                ?: throw IOException("Unable to resolve $errorLabel for $videoId")
+            if (notifyMetadata && (resolved.author.isNotBlank() || resolved.channelId.isNotBlank() || resolved.durationMs > 0L)) {
+                onYtMetadataResolved?.invoke(videoId, resolved.author, resolved.channelId, resolved.durationMs)
+            }
             val headers = HashMap(spec.httpRequestHeaders)
             headers["User-Agent"] = resolved.userAgent
-            spec.buildUpon()
-                .setUri(Uri.parse(resolved.url))
-                .setKey("yt_$videoId")
-                .setHttpRequestHeaders(headers)
-                .build()
+            spec.buildUpon().setUri(Uri.parse(resolved.url)).setKey("yt_$videoId").setHttpRequestHeaders(headers).build()
         } else {
             val headers = HashMap(spec.httpRequestHeaders)
             headers.putIfAbsent("User-Agent", NetworkModule.STREAMING_USER_AGENT)
-            spec.buildUpon()
-                .setKey(spec.key ?: uriStr)
-                .setHttpRequestHeaders(headers)
-                .build()
+            spec.buildUpon().setKey(spec.key ?: uriStr).setHttpRequestHeaders(headers).build()
         }
     }
 

@@ -96,17 +96,14 @@ fun HomeScreen(
     ) {
         item(key = "topbar") {
             OneCastTopBar(
-                title = "onecast",
-                showBrandMark = true,
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
+                title = "onecast", showBrandMark = true,
+                onSearchClick = onSearchClick, onSettingsClick = onSettingsClick,
             )
         }
 
         item(key = "filters") {
             FilterChipStrip(
-                options = HOME_FILTERS,
-                selectedIndex = selectedFilter,
+                options = HOME_FILTERS, selectedIndex = selectedFilter,
                 onSelect = { selectedFilter = it },
             )
             Spacer(Modifier.height(18.dp))
@@ -115,8 +112,7 @@ fun HomeScreen(
         if (!hasAnyContent) {
             item(key = "empty_curate") {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -127,13 +123,11 @@ fun HomeScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             "Nothing is pre-loaded or pushed here. Search music, browse live radio or audiobooks, paste a feed URL, or scan local folders — everything you play or pin stays yours.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(16.dp))
                         Button(
-                            onClick = onNavigateDirectory,
-                            colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
+                            onClick = onNavigateDirectory, colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             Icon(Icons.Rounded.Explore, null, tint = Color.White)
@@ -143,16 +137,14 @@ fun HomeScreen(
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
-                                onClick = onOpenAddUrl,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                onClick = onOpenAddUrl, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             ) {
                                 Icon(Icons.Rounded.AddLink, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Add URL", maxLines = 1)
                             }
                             OutlinedButton(
-                                onClick = onOpenLocalFolders,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                onClick = onOpenLocalFolders, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             ) {
                                 Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -180,20 +172,16 @@ fun HomeScreen(
             }
             item(key = "pinned_grid") {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     pinned.chunked(2).forEach { pair ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             pair.forEach { item ->
                                 PinnedShelfTile(
-                                    item = item,
-                                    isActive = item.id == activeItemId,
-                                    onClick = { onPlayItem(item, pinned) },
-                                    onLongClick = { onOpenMenu(item) },
+                                    item = item, isActive = item.id == activeItemId,
+                                    onClick = { onPlayItem(item, pinned) }, onLongClick = { onOpenMenu(item) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -209,20 +197,17 @@ fun HomeScreen(
             item(key = "continue_header") {
                 Text(
                     "Continue listening",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Spacer(Modifier.height(10.dp))
             }
             item(key = "continue_strip") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(inProgress, key = { "cont_${it.id}" }) { item ->
                         ContinueCard(
-                            item = item,
-                            onClick = { onPlayItem(item, inProgress) },
+                            item = item, onClick = { onPlayItem(item, inProgress) },
                             onLongClick = { onOpenMenu(item) },
                         )
                     }
@@ -241,18 +226,15 @@ fun HomeScreen(
                 ) {
                     Text(
                         "Recently played",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f),
                     )
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.clickable { onPlayItem(recent.first(), recent) },
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
@@ -263,12 +245,9 @@ fun HomeScreen(
                 Spacer(Modifier.height(6.dp))
             }
             AudioItemRows(
-                items = recent,
-                keyPrefix = "rec_",
-                activeItemId = activeItemId,
-                isPlaying = isPlaying,
-                onPlay = { onPlayItem(it, recent) },
-                onMenu = onOpenMenu,
+                items = recent, keyPrefix = "rec_",
+                activeItemId = activeItemId, isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, recent) }, onMenu = onOpenMenu,
                 onDownload = onDownloadItem,
             )
         }
@@ -278,18 +257,14 @@ fun HomeScreen(
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "Saved & liked",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Spacer(Modifier.height(6.dp))
             }
             AudioItemRows(
-                items = liked.take(12),
-                keyPrefix = "lk_",
-                activeItemId = activeItemId,
-                isPlaying = isPlaying,
-                onPlay = { onPlayItem(it, liked) },
-                onMenu = onOpenMenu,
+                items = liked.take(12), keyPrefix = "lk_",
+                activeItemId = activeItemId, isPlaying = isPlaying,
+                onPlay = { onPlayItem(it, liked) }, onMenu = onOpenMenu,
                 onDownload = onDownloadItem,
             )
         }
@@ -306,8 +281,7 @@ private fun PinnedShelfTile(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .heightIn(min = 64.dp)
@@ -315,24 +289,19 @@ private fun PinnedShelfTile(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtworkImage(item.artworkUrl, item.mediaType, item.title, modifier = Modifier.size(46.dp))
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
+                    text = item.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = item.artistOrAuthor.ifBlank { item.subtitle },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    text = item.artistOrAuthor.ifBlank { item.subtitle }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -349,8 +318,7 @@ private fun ContinueCard(
 ) {
     val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .width(248.dp)
@@ -365,15 +333,13 @@ private fun ContinueCard(
                     Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}",
-                        style = MonoTabularStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { progress },
-                color = CrimsonContainer,
+                progress = { progress }, color = CrimsonContainer,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -397,24 +363,18 @@ fun CollectionSquareCard(
             .clickable(onClick = onClick),
     ) {
         ArtworkImage(
-            url = collection.artworkUrl,
-            mediaType = collection.mediaType,
-            contentDescription = collection.title,
-            modifier = Modifier.size(146.dp),
+            url = collection.artworkUrl, mediaType = collection.mediaType,
+            contentDescription = collection.title, modifier = Modifier.size(146.dp),
             cornerRadius = 10.dp,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = collection.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            text = collection.title, style = MaterialTheme.typography.titleSmall,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = collectionMetaLine(collection),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            text = collectionMetaLine(collection), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

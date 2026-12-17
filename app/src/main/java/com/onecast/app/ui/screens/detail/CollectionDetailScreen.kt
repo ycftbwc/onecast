@@ -79,17 +79,14 @@ fun CollectionDetailScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
             Text(
-                text = col?.title ?: "Collection",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = col?.title ?: "Collection", style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (col != null) {
                 IconButton(onClick = { onToggleSubscribe(col) }, modifier = Modifier.size(48.dp)) {
                     Icon(
-                        imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                        contentDescription = "Subscribe or Save",
+                        imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Subscribe or Save",
                         tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -97,8 +94,7 @@ fun CollectionDetailScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             if (col != null) {
                 item(key = "hero") {
@@ -109,27 +105,21 @@ fun CollectionDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ArtworkImage(
-                            url = col.artworkUrl,
-                            mediaType = col.mediaType,
-                            contentDescription = col.title,
-                            modifier = Modifier.size(188.dp),
+                            url = col.artworkUrl, mediaType = col.mediaType,
+                            contentDescription = col.title, modifier = Modifier.size(188.dp),
                             cornerRadius = 14.dp,
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = col.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            text = col.title, style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(4.dp))
                         if (col.author.isNotBlank()) {
                             val canOpenOwner = col.mediaType == com.onecast.app.core.model.MediaType.MUSIC && onOpenArtist != null
                             Text(
-                                text = col.author,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (canOpenOwner) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                text = col.author, style = MaterialTheme.typography.titleSmall,
+                                color = if (canOpenOwner) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = if (canOpenOwner) {
                                     Modifier.clickable { onOpenArtist?.invoke(col.author) }
@@ -141,64 +131,50 @@ fun CollectionDetailScreen(
                         if (col.subtitle.isNotBlank() && !col.subtitle.equals(col.author, ignoreCase = true)) {
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = col.subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                text = col.subtitle, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         if (col.description.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = col.description.replace(Regex("<[^>]+>"), "").trim(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
+                                text = col.description.replace(Regex("<[^>]+>"), "").trim(), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Spacer(Modifier.height(16.dp))
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(48.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = CircleShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(48.dp),
                                 onClick = { if (detail != null) onDownloadAll(detail) },
                             ) {
                                 Icon(Icons.Rounded.Download, "Download all", modifier = Modifier.padding(12.dp))
                             }
                             Button(
-                                onClick = { if (items.isNotEmpty()) onPlayAll(items) },
-                                enabled = items.isNotEmpty(),
+                                onClick = { if (items.isNotEmpty()) onPlayAll(items) }, enabled = items.isNotEmpty(),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary,
+                                    containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp), modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("Play", style = MaterialTheme.typography.labelLarge)
                             }
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(48.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = CircleShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(48.dp),
                                 onClick = { onToggleSubscribe(col) },
                             ) {
                                 Icon(
-                                    imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                                    contentDescription = "Save",
-                                    tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(12.dp),
+                                    imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Save",
+                                    tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(12.dp),
                                 )
                             }
                         }
@@ -221,8 +197,7 @@ fun CollectionDetailScreen(
                 item(key = "tracks_h") {
                     Text(
                         "Tracks & Chapters (${items.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
                 itemsIndexed(items, key = { idx, it -> "${idx}_${it.id}" }) { idx, item ->
@@ -232,24 +207,19 @@ fun CollectionDetailScreen(
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
                             .combinedClickable(
-                                onClick = { onTrackTap(item, items) },
-                                onLongClick = { onOpenMenu(item) },
+                                onClick = { onTrackTap(item, items) }, onLongClick = { onOpenMenu(item) },
                             )
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "%02d".format(idx + 1),
-                            style = MonoTabularStyle,
-                            color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(32.dp),
+                            text = "%02d".format(idx + 1), style = MonoTabularStyle,
+                            color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                text = item.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val meta = buildString {
@@ -270,10 +240,8 @@ fun CollectionDetailScreen(
                             }
                             if (meta.isNotBlank()) {
                                 Text(
-                                    text = meta,
-                                    style = MonoTabularStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                                    text = meta, style = MonoTabularStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }

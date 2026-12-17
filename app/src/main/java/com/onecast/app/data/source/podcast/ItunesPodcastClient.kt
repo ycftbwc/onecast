@@ -39,14 +39,11 @@ class ItunesPodcastClient(private val httpClient: OkHttpClient) {
             .filter { it.feedUrl.isNotBlank() && it.collectionName.isNotBlank() }
             .map { dto ->
                 CollectionItem(
-                    id = "pod_${dto.feedUrl.hashCode()}",
-                    mediaType = MediaType.PODCAST,
+                    id = "pod_${dto.feedUrl.hashCode()}", mediaType = MediaType.PODCAST,
                     title = dto.collectionName,
                     subtitle = listOfNotNull(dto.artistName.takeIf { it.isNotBlank() }, dto.primaryGenreName.takeIf { it.isNotBlank() }).joinToString(" · "),
-                    author = dto.artistName,
-                    artworkUrl = dto.artworkUrl600.ifBlank { dto.artworkUrl100 },
-                    sourceUrl = dto.feedUrl,
-                    itemCount = dto.trackCount,
+                    author = dto.artistName, artworkUrl = dto.artworkUrl600.ifBlank { dto.artworkUrl100 },
+                    sourceUrl = dto.feedUrl, itemCount = dto.trackCount,
                 )
             }
     }

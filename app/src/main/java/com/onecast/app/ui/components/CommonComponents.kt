@@ -121,12 +121,9 @@ fun LazyListScope.AudioItemRows(
     onDownload: ((AudioItem) -> Unit)? = null,
 ) = items(items, key = { "$keyPrefix${it.id}" }) { item ->
     AudioItemRow(
-        item = item,
-        isPlayingNow = isPlaying,
-        isActiveItem = item.id == activeItemId,
-        onClick = { onPlay(item) },
-        onMenuClick = onMenu?.let { m -> { m(item) } },
-        onDownloadClick = onDownload?.let { d -> { d(item) } },
+        item = item, isPlayingNow = isPlaying,
+        isActiveItem = item.id == activeItemId, onClick = { onPlay(item) },
+        onMenuClick = onMenu?.let { m -> { m(item) } }, onDownloadClick = onDownload?.let { d -> { d(item) } },
     )
 }
 
@@ -154,10 +151,8 @@ fun ArtworkImage(
         if (url.isBlank() || !imageLoaded) {
             val fallbackIconSize = (minOf(maxWidth, maxHeight) * 0.44f).coerceIn(20.dp, 148.dp)
             Icon(
-                imageVector = mediaTypeIcon(mediaType),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.72f),
-                modifier = Modifier.size(fallbackIconSize),
+                imageVector = mediaTypeIcon(mediaType), contentDescription = null,
+                tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(fallbackIconSize),
             )
         }
         if (url.isNotBlank()) {
@@ -165,10 +160,8 @@ fun ArtworkImage(
                 model = ImageRequest.Builder(context)
                     .data(url)
                     .build(),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false },
+                contentDescription = contentDescription, contentScale = ContentScale.Crop,
+                onSuccess = { imageLoaded = true }, onError = { imageLoaded = false },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -220,33 +213,26 @@ fun OneCastTopBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Rounded.PlayArrow, contentDescription = null,
+                    tint = Color.White, modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            text = title, style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         IconButton(onClick = onSearchClick, modifier = Modifier.size(48.dp)) {
             Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Search",
+                imageVector = Icons.Rounded.Search, contentDescription = "Search",
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
         IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) {
             Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
+                imageVector = Icons.Rounded.Settings, contentDescription = "Settings",
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -261,8 +247,7 @@ fun FilterChipStrip(
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(options.size) { index ->
@@ -270,8 +255,7 @@ fun FilterChipStrip(
             val bg = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainer
             val fg = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface
             Surface(
-                shape = CircleShape,
-                color = bg,
+                shape = CircleShape, color = bg,
                 border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .heightIn(min = 38.dp)
@@ -280,10 +264,8 @@ fun FilterChipStrip(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = options[index],
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = fg,
-                        maxLines = 1,
+                        text = options[index], style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = fg, maxLines = 1,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                     )
                 }
@@ -308,18 +290,15 @@ fun AudioItemRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onMenuClick,
+                onClick = onClick, onLongClick = onMenuClick,
             )
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(52.dp)) {
             ArtworkImage(
-                url = item.artworkUrl,
-                mediaType = item.mediaType,
-                contentDescription = item.title,
-                modifier = Modifier.fillMaxSize(),
+                url = item.artworkUrl, mediaType = item.mediaType,
+                contentDescription = item.title, modifier = Modifier.fillMaxSize(),
             )
             if (item.isLive) {
                 Box(
@@ -335,18 +314,14 @@ fun AudioItemRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isActiveItem) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                text = item.title, style = MaterialTheme.typography.titleMedium,
+                color = if (isActiveItem) CrimsonPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = item.subtitle.ifBlank { item.artistOrAuthor },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                text = item.subtitle.ifBlank { item.artistOrAuthor }, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -356,8 +331,7 @@ fun AudioItemRow(
         }
         if (item.isDownloaded) {
             Icon(
-                imageVector = Icons.Rounded.OfflinePin,
-                contentDescription = "Downloaded",
+                imageVector = Icons.Rounded.OfflinePin, contentDescription = "Downloaded",
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier
                     .padding(start = 6.dp)
@@ -366,20 +340,16 @@ fun AudioItemRow(
         } else if (onDownloadClick != null && !item.isLive) {
             IconButton(onClick = onDownloadClick, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = "Download",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Rounded.Download, contentDescription = "Download",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp),
                 )
             }
         }
         if (onMenuClick != null) {
             IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    imageVector = Icons.Rounded.MoreVert, contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -402,10 +372,8 @@ fun MiniPlayerBar(
     val barColor = CrimsonContainer
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -451,19 +419,15 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkImage(
-                    url = item.artworkUrl,
-                    mediaType = item.mediaType,
-                    contentDescription = item.title,
-                    modifier = Modifier.size(42.dp),
+                    url = item.artworkUrl, mediaType = item.mediaType,
+                    contentDescription = item.title, modifier = Modifier.size(42.dp),
                     cornerRadius = 6.dp,
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        text = item.title, style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     val sub = when {
@@ -473,10 +437,8 @@ fun MiniPlayerBar(
                         else -> item.subtitle
                     }
                     Text(
-                        text = sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        text = sub, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -487,8 +449,7 @@ fun MiniPlayerBar(
                 }
                 IconButton(onClick = onTogglePlay, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }

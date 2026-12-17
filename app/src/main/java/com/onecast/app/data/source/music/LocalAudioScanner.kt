@@ -228,8 +228,7 @@ class LocalAudioScanner(private val context: Context) {
                 out.add(
                     buildLocalItem(
                         id = "saf_${uriStr.hashCode()}", type = inferredType, title = title, artist = artist, album = album,
-                        art = "", streamUrl = uriStr, durationMs = durationMs,
-                        codec = ext.uppercase(), localPath = uriStr,
+                        art = "", streamUrl = uriStr, durationMs = durationMs, codec = ext.uppercase(), localPath = uriStr,
                     ),
                 )
             }
@@ -259,18 +258,12 @@ class LocalAudioScanner(private val context: Context) {
         codec: String,
         localPath: String,
     ) = AudioItem(
-        id = id,
-        mediaType = type,
-        title = title,
-        subtitle = if (album.isNotBlank()) "$artist · $album" else artist,
-        artistOrAuthor = artist,
-        collectionTitle = album,
-        artworkUrl = art,
-        streamUrl = streamUrl,
-        durationMs = durationMs,
-        codec = codec,
-        isDownloaded = true,
-        localFilePath = localPath,
+        id = id, mediaType = type,
+        title = title, subtitle = if (album.isNotBlank()) "$artist · $album" else artist,
+        artistOrAuthor = artist, collectionTitle = album,
+        artworkUrl = art, streamUrl = streamUrl,
+        durationMs = durationMs, codec = codec,
+        isDownloaded = true, localFilePath = localPath,
     )
 
     private fun classifyPath(path: String?, durationMs: Long): MediaType {

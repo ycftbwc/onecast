@@ -76,10 +76,8 @@ object StatsCalculator {
         }
 
         return ListeningStats(
-            weekDurationMs = weekMs,
-            streakDays = streak,
-            totalPlays = entries.size,
-            byTypeMs = byType,
+            weekDurationMs = weekMs, streakDays = streak,
+            totalPlays = entries.size, byTypeMs = byType,
         )
     }
 }
@@ -131,12 +129,9 @@ class UnifiedRepository(
         val existing = audioDao.getById(item.id)
         val merged = if (existing != null) {
             item.copy(
-                artistId = item.artistId.ifBlank { existing.artistId },
-                isLiked = item.isLiked || existing.isLiked,
-                isPinned = item.isPinned || existing.isPinned,
-                isDownloaded = item.isDownloaded || existing.isDownloaded,
-                localFilePath = item.localFilePath ?: existing.localFilePath,
-                positionMs = maxOf(item.positionMs, existing.positionMs),
+                artistId = item.artistId.ifBlank { existing.artistId }, isLiked = item.isLiked || existing.isLiked,
+                isPinned = item.isPinned || existing.isPinned, isDownloaded = item.isDownloaded || existing.isDownloaded,
+                localFilePath = item.localFilePath ?: existing.localFilePath, positionMs = maxOf(item.positionMs, existing.positionMs),
                 isPlayed = item.isPlayed || existing.isPlayed,
             )
         } else item
@@ -171,14 +166,10 @@ class UnifiedRepository(
     suspend fun createPlaylist(title: String, tags: String = "", initialItems: List<AudioItem> = emptyList()): CollectionItem = withContext(Dispatchers.IO) {
         val id = "pl_${UUID.randomUUID().toString().take(8)}"
         val col = CollectionItem(
-            id = id,
-            mediaType = MediaType.MUSIC,
-            title = title.trim(),
-            subtitle = "Playlist · ${initialItems.size} items",
-            author = "You",
-            itemCount = initialItems.size,
-            isSubscribed = true,
-            tags = tags.trim(),
+            id = id, mediaType = MediaType.MUSIC,
+            title = title.trim(), subtitle = "Playlist · ${initialItems.size} items",
+            author = "You", itemCount = initialItems.size,
+            isSubscribed = true, tags = tags.trim(),
         )
         collectionDao.upsert(col.toEntity())
         initialItems.forEachIndexed { index, audioItem ->
@@ -238,12 +229,9 @@ class UnifiedRepository(
         saveAudioItem(item)
         historyDao.insert(
             HistoryEntity(
-                itemId = item.id,
-                title = item.title,
-                subtitle = item.subtitle,
-                mediaType = item.mediaType.name,
-                artworkUrl = item.artworkUrl,
-                playedAtMs = System.currentTimeMillis(),
+                itemId = item.id, title = item.title,
+                subtitle = item.subtitle, mediaType = item.mediaType.name,
+                artworkUrl = item.artworkUrl, playedAtMs = System.currentTimeMillis(),
                 durationListenedMs = listenedMs.coerceAtLeast(1000L),
             ),
         )
@@ -256,12 +244,9 @@ class UnifiedRepository(
     suspend fun addBookmark(item: AudioItem, positionMs: Long, note: String) = withContext(Dispatchers.IO) {
         bookmarkDao.upsert(
             BookmarkEntity(
-                id = UUID.randomUUID().toString(),
-                itemId = item.id,
-                itemTitle = item.title,
-                mediaType = item.mediaType.name,
-                positionMs = positionMs,
-                note = note.ifBlank { "Bookmark" },
+                id = UUID.randomUUID().toString(), itemId = item.id,
+                itemTitle = item.title, mediaType = item.mediaType.name,
+                positionMs = positionMs, note = note.ifBlank { "Bookmark" },
                 createdAtMs = System.currentTimeMillis(),
             ),
         )
@@ -290,10 +275,8 @@ class UnifiedRepository(
         cacheDao.getLyrics(item.id)?.let { cached ->
             val lines = LrcParser.parse(cached.syncedLrc)
             return@withContext LyricsResult(
-                syncedLines = lines,
-                plainText = cached.plainLyrics,
-                source = cached.source,
-                isInstrumental = cached.isInstrumental,
+                syncedLines = lines, plainText = cached.plainLyrics,
+                source = cached.source, isInstrumental = cached.isInstrumental,
             )
         }
         val remote = lrclib.fetchLyrics(item.title, item.artistOrAuthor, (item.durationMs / 1000L).toInt())
@@ -305,12 +288,9 @@ class UnifiedRepository(
             }
             cacheDao.putLyrics(
                 LyricsCacheEntity(
-                    itemId = item.id,
-                    syncedLrc = lrcSerialized,
-                    plainLyrics = remote.plainText,
-                    source = remote.source,
-                    isInstrumental = remote.isInstrumental,
-                    fetchedAtMs = System.currentTimeMillis(),
+                    itemId = item.id, syncedLrc = lrcSerialized,
+                    plainLyrics = remote.plainText, source = remote.source,
+                    isInstrumental = remote.isInstrumental, fetchedAtMs = System.currentTimeMillis(),
                 ),
             )
         }
@@ -326,8 +306,7 @@ class UnifiedRepository(
         if (fetched.isNotEmpty()) {
             cacheDao.putChapters(
                 ChapterCacheEntity(
-                    itemId = item.id,
-                    chaptersJson = NetworkModule.json.encodeToString(ListSerializer(Chapter.serializer()), fetched),
+                    itemId = item.id, chaptersJson = NetworkModule.json.encodeToString(ListSerializer(Chapter.serializer()), fetched),
                     fetchedAtMs = System.currentTimeMillis(),
                 ),
             )
@@ -352,14 +331,10 @@ class UnifiedRepository(
 
         val musicRes = musicDef.await()
         SearchResults(
-            query = q,
-            music = musicRes?.tracks.orEmpty(),
-            artists = musicRes?.artists.orEmpty(),
-            musicCollections = musicRes?.collections.orEmpty(),
-            radio = radioDef.await(),
-            podcasts = podDef.await(),
-            audiobooks = bookDef.await(),
-            local = localDef.await(),
+            query = q, music = musicRes?.tracks.orEmpty(),
+            artists = musicRes?.artists.orEmpty(), musicCollections = musicRes?.collections.orEmpty(),
+            radio = radioDef.await(), podcasts = podDef.await(),
+            audiobooks = bookDef.await(), local = localDef.await(),
             isLoading = false,
         )
     }
@@ -375,16 +350,13 @@ class UnifiedRepository(
             val mergedSongs = (remote.topSongs + localMatches).distinctBy { it.id }
             val art = remote.artworkUrl.ifBlank { localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty() }
             remote.copy(
-                artworkUrl = art,
-                topSongs = mergedSongs,
+                artworkUrl = art, topSongs = mergedSongs,
             )
         } else {
             ArtistDetail(
-                id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
-                name = artistName.ifBlank { "Artist" },
+                id = artistId.ifBlank { "artist_${artistName.hashCode()}" }, name = artistName.ifBlank { "Artist" },
                 subtitle = if (localMatches.isNotEmpty()) "${localMatches.size} tracks in library" else "",
-                artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(),
-                topSongs = localMatches,
+                artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(), topSongs = localMatches,
             )
         }
     }
@@ -419,18 +391,14 @@ class UnifiedRepository(
                 }
                 val res = innerTube.getCollectionDetail(collection.sourceUrl.ifBlank { collection.id })
                 val updatedCol = collection.copy(
-                    title = res.title.ifBlank { collection.title },
-                    subtitle = res.subtitle.ifBlank { collection.subtitle },
-                    author = res.author.ifBlank { collection.author },
-                    artworkUrl = res.artworkUrl.ifBlank { collection.artworkUrl },
-                    itemCount = res.tracks.size,
-                    totalDurationMs = res.tracks.sumOf { it.durationMs },
+                    title = res.title.ifBlank { collection.title }, subtitle = res.subtitle.ifBlank { collection.subtitle },
+                    author = res.author.ifBlank { collection.author }, artworkUrl = res.artworkUrl.ifBlank { collection.artworkUrl },
+                    itemCount = res.tracks.size, totalDurationMs = res.tracks.sumOf { it.durationMs },
                 )
                 collectionDao.upsert(updatedCol.toEntity())
                 audioDao.upsertAll(res.tracks.map { it.toEntity() })
                 CollectionDetail(
-                    collection = updatedCol,
-                    items = res.tracks,
+                    collection = updatedCol, items = res.tracks,
                     metadataChips = listOfNotNull("${res.tracks.size} tracks".takeIf { res.tracks.isNotEmpty() }, "Music"),
                 )
             }
@@ -447,8 +415,7 @@ class UnifiedRepository(
                     }
                     audioDao.upsertAll(mergedEps.map { it.toEntity() })
                     CollectionDetail(
-                        collection = finalShow,
-                        items = mergedEps,
+                        collection = finalShow, items = mergedEps,
                         metadataChips = listOf("${mergedEps.size} episodes", "RSS 2.0"),
                     )
                 } else cachedDetail(collection)
@@ -502,26 +469,19 @@ class UnifiedRepository(
         when (detected) {
             is DetectedUrl.YouTubeMusicTrack -> {
                 val item = AudioItem(
-                    id = "yt_${detected.videoId}",
-                    mediaType = MediaType.MUSIC,
-                    title = "YouTube Track (${detected.videoId})",
-                    subtitle = "YouTube Music · Imported",
-                    artistOrAuthor = "YouTube Music",
-                    streamUrl = "onecast://yt/${detected.videoId}",
-                    isLiked = true,
-                    codec = "Opus",
+                    id = "yt_${detected.videoId}", mediaType = MediaType.MUSIC,
+                    title = "YouTube Track (${detected.videoId})", subtitle = "YouTube Music · Imported",
+                    artistOrAuthor = "YouTube Music", streamUrl = "onecast://yt/${detected.videoId}",
+                    isLiked = true, codec = "Opus",
                 )
                 saveAudioItem(item)
                 Result.success("Added music track to Saved & Liked")
             }
             is DetectedUrl.YouTubeMusicPlaylist -> {
                 val col = CollectionItem(
-                    id = "ytcol_VL${detected.playlistId}",
-                    mediaType = MediaType.MUSIC,
-                    title = "Imported Playlist",
-                    subtitle = "YouTube Music",
-                    sourceUrl = "VL${detected.playlistId}",
-                    isSubscribed = true,
+                    id = "ytcol_VL${detected.playlistId}", mediaType = MediaType.MUSIC,
+                    title = "Imported Playlist", subtitle = "YouTube Music",
+                    sourceUrl = "VL${detected.playlistId}", isSubscribed = true,
                 )
                 collectionDao.upsert(col.toEntity())
                 Result.success("Added playlist to Library")
@@ -564,12 +524,9 @@ class UnifiedRepository(
         entries.forEach { entry ->
             collectionDao.upsert(
                 CollectionItem(
-                    id = "pod_${entry.feedUrl.hashCode()}",
-                    mediaType = MediaType.PODCAST,
-                    title = entry.title,
-                    subtitle = "Podcast RSS",
-                    sourceUrl = entry.feedUrl,
-                    isSubscribed = true,
+                    id = "pod_${entry.feedUrl.hashCode()}", mediaType = MediaType.PODCAST,
+                    title = entry.title, subtitle = "Podcast RSS",
+                    sourceUrl = entry.feedUrl, isSubscribed = true,
                 ).toEntity(),
             )
         }

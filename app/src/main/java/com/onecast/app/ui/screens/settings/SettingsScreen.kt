@@ -118,8 +118,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
-                onClick = { if (activePage == SettingsPage.ROOT) onBack() else activePage = SettingsPage.ROOT },
-                modifier = Modifier.size(48.dp),
+                onClick = { if (activePage == SettingsPage.ROOT) onBack() else activePage = SettingsPage.ROOT }, modifier = Modifier.size(48.dp),
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
@@ -127,8 +126,7 @@ fun SettingsScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {
             when (activePage) {
                 SettingsPage.ROOT -> {
@@ -139,8 +137,7 @@ fun SettingsScreen(
                             SettingRow(
                                 "Equalizer, Speed & Pitch",
                                 if (settings.eqEnabled) "$presetName preset active" else "24 built-in presets",
-                                chevron = true,
-                                onClick = onOpenEqualizer,
+                                chevron = true, onClick = onOpenEqualizer,
                             )
                             CardDivider()
                             SettingRow("Theme Mode", settings.themeMode.label, chevron = true) { showThemeDialog = true }
@@ -174,8 +171,7 @@ fun SettingsScreen(
                             SettingRow(
                                 "Equalizer, Speed & Pitch",
                                 if (settings.eqEnabled) "$presetName · ${AudioEffectsController.PRESETS.size} built-in profiles" else "Off · ${AudioEffectsController.PRESETS.size} profiles available",
-                                chevron = true,
-                                onClick = onOpenEqualizer,
+                                chevron = true, onClick = onOpenEqualizer,
                             )
                             CardDivider()
                             SettingSwitchRow("Smart Loudness Gain", "Normalize & boost quiet tracks (${settings.loudnessGainMb / 100} dB)", settings.loudnessNormalization, onToggleLoudness)
@@ -239,8 +235,7 @@ fun SettingsScreen(
                             SettingRow(
                                 "Local Audio Folders",
                                 if (settings.localFolderUris.isEmpty()) "MediaStore + pick custom folder" else "${settings.localFolderUris.size} custom folder(s) linked",
-                                trailing = { Icon(Icons.Rounded.FolderOpen, null) },
-                                onClick = onPickLocalFolder,
+                                trailing = { Icon(Icons.Rounded.FolderOpen, null) }, onClick = onPickLocalFolder,
                             )
                             CardDivider()
                             SettingSwitchRow("Auto-Download New Podcast Episodes", "Sync subscribed RSS feeds in background", settings.podcastAutoDownload, onTogglePodcastAutoDownload)
@@ -338,14 +333,11 @@ fun SettingsScreen(
     if (showLbDialog) {
         var token by remember { mutableStateOf(settings.listenBrainzToken) }
         AlertDialog(
-            onDismissRequest = { showLbDialog = false },
-            title = { Text("ListenBrainz User Token") },
+            onDismissRequest = { showLbDialog = false }, title = { Text("ListenBrainz User Token") },
             text = {
                 OutlinedTextField(
-                    value = token,
-                    onValueChange = { token = it },
-                    placeholder = { Text("Paste token from listenbrainz.org/settings") },
-                    singleLine = true,
+                    value = token, onValueChange = { token = it },
+                    placeholder = { Text("Paste token from listenbrainz.org/settings") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -357,8 +349,7 @@ fun SettingsScreen(
     }
     if (showDiagDialog) {
         AlertDialog(
-            onDismissRequest = { showDiagDialog = false },
-            title = { Text("Diagnostic Log") },
+            onDismissRequest = { showDiagDialog = false }, title = { Text("Diagnostic Log") },
             text = { Text(onGetDiagnosticDump(), style = MonoTabularStyle) },
             confirmButton = { TextButton(onClick = { showDiagDialog = false }) { Text("Close") } },
         )
@@ -368,20 +359,16 @@ fun SettingsScreen(
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        text = text, style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
 }
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth(),
     ) {
         Column { content() }
     }
@@ -480,8 +467,7 @@ private fun <T> RadioPickerDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
+        onDismissRequest = onDismiss, title = { Text(title) },
         text = {
             Column {
                 options.forEach { option ->

@@ -57,8 +57,7 @@ class RadioRecorder(
             val outFile = File(dir, "${safeName}_${stamp}.$ext")
             val startedAt = System.currentTimeMillis()
             _status.value = RecordingStatus(
-                isRecording = true,
-                stationTitle = station.title,
+                isRecording = true, stationTitle = station.title,
                 outputPath = outFile.absolutePath,
             )
 
@@ -83,8 +82,7 @@ class RadioRecorder(
                                 fos.write(buf, 0, read)
                                 totalWritten += read
                                 _status.value = _status.value.copy(
-                                    elapsedMs = System.currentTimeMillis() - startedAt,
-                                    bytesWritten = totalWritten,
+                                    elapsedMs = System.currentTimeMillis() - startedAt, bytesWritten = totalWritten,
                                 )
                             }
                         }
@@ -113,18 +111,13 @@ class RadioRecorder(
                     outFile.absolutePath
                 }
                 val recordedItem = AudioItem(
-                    id = "rec_${outFile.name.hashCode()}",
-                    mediaType = MediaType.RECORDING,
+                    id = "rec_${outFile.name.hashCode()}", mediaType = MediaType.RECORDING,
                     title = "${station.title} ($stamp)",
                     subtitle = "Saved in ${if (exportedUri != null) "Music/OneCast/Recordings" else "App storage"} · ${totalWritten / 1024} KB",
-                    artistOrAuthor = station.title,
-                    artworkUrl = station.artworkUrl,
-                    streamUrl = finalStreamUrl,
-                    durationMs = elapsed,
-                    codec = ext.uppercase(),
-                    isDownloaded = true,
-                    localFilePath = finalPathLabel,
-                    publishedAtMs = startedAt,
+                    artistOrAuthor = station.title, artworkUrl = station.artworkUrl,
+                    streamUrl = finalStreamUrl, durationMs = elapsed,
+                    codec = ext.uppercase(), isDownloaded = true,
+                    localFilePath = finalPathLabel, publishedAtMs = startedAt,
                 )
                 onCompleted(recordedItem)
             } else {
@@ -199,17 +192,13 @@ class RadioRecorder(
                 val metaStr = String(metaBuf, Charsets.UTF_8).trimEnd('\u0000')
                 val streamTitle = Regex("StreamTitle='([^']*)'").find(metaStr)?.groupValues?.get(1).orEmpty()
                 _status.value = RecordingStatus(
-                    isRecording = true,
-                    stationTitle = stationTitle,
-                    icyTrackTitle = streamTitle,
-                    elapsedMs = System.currentTimeMillis() - startedAt,
-                    bytesWritten = total,
-                    outputPath = outPath,
+                    isRecording = true, stationTitle = stationTitle,
+                    icyTrackTitle = streamTitle, elapsedMs = System.currentTimeMillis() - startedAt,
+                    bytesWritten = total, outputPath = outPath,
                 )
             } else {
                 _status.value = _status.value.copy(
-                    elapsedMs = System.currentTimeMillis() - startedAt,
-                    bytesWritten = total,
+                    elapsedMs = System.currentTimeMillis() - startedAt, bytesWritten = total,
                 )
             }
         }

@@ -103,10 +103,8 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         likedItems,
     ) { pinned, inProgress, recent, liked ->
         HomeUiState(
-            pinnedItems = pinned,
-            continueListening = inProgress,
-            recentItems = recent,
-            likedItems = liked,
+            pinnedItems = pinned, continueListening = inProgress,
+            recentItems = recent, likedItems = liked,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
@@ -222,18 +220,15 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
             when (kind) {
                 "radio" -> _directoryState.value = DirectoryState(
                     "Radio · $filterLabel",
-                    radioStations = repo.queryRadioDirectoryByTag(filterLabel),
-                    isLoading = false,
+                    radioStations = repo.queryRadioDirectoryByTag(filterLabel), isLoading = false,
                 )
                 "books" -> _directoryState.value = DirectoryState(
                     "Audiobooks · $filterLabel",
-                    collections = repo.queryAudiobookDirectoryByGenre(filterLabel),
-                    isLoading = false,
+                    collections = repo.queryAudiobookDirectoryByGenre(filterLabel), isLoading = false,
                 )
                 "podcasts" -> _directoryState.value = DirectoryState(
                     "Podcasts · $filterLabel",
-                    collections = repo.queryPodcastDirectory(filterLabel),
-                    isLoading = false,
+                    collections = repo.queryPodcastDirectory(filterLabel), isLoading = false,
                 )
             }
         }
@@ -257,8 +252,7 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _isArtistLoading.value = true
             _activeArtist.value = ArtistDetail(
-                id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
-                name = artistName.ifBlank { "Artist" },
+                id = artistId.ifBlank { "artist_${artistName.hashCode()}" }, name = artistName.ifBlank { "Artist" },
             )
             val detail = repo.loadArtistDetail(artistName, artistId)
             _activeArtist.value = detail
@@ -479,12 +473,9 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             if (rawUri.startsWith("content://") || rawUri.startsWith("file://")) {
                 val item = AudioItem(
-                    id = "intent_${rawUri.hashCode()}",
-                    mediaType = MediaType.LOCAL,
-                    title = titleHint,
-                    subtitle = "External Audio",
-                    streamUrl = rawUri,
-                    isDownloaded = true,
+                    id = "intent_${rawUri.hashCode()}", mediaType = MediaType.LOCAL,
+                    title = titleHint, subtitle = "External Audio",
+                    streamUrl = rawUri, isDownloaded = true,
                 )
                 playItem(item)
             } else {

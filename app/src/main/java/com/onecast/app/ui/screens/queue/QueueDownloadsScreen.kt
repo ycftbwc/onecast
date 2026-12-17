@@ -81,16 +81,14 @@ fun QueueDownloadsScreen(
     ) {
         item(key = "topbar") {
             OneCastTopBar(
-                title = "Offline",
-                onSearchClick = onSearchClick,
+                title = "Offline", onSearchClick = onSearchClick,
                 onSettingsClick = onSettingsClick,
             )
         }
 
         item(key = "tabs") {
             FilterChipStrip(
-                options = OFFLINE_TABS,
-                selectedIndex = selectedTab,
+                options = OFFLINE_TABS, selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
             )
             Spacer(Modifier.height(14.dp))
@@ -100,8 +98,7 @@ fun QueueDownloadsScreen(
             0 -> {
                 item(key = "cache_summary") {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -113,28 +110,24 @@ fun QueueDownloadsScreen(
                                     Text("Offline Cache & Downloads", style = MaterialTheme.typography.titleMedium)
                                     Text(
                                         "Wi-Fi: ${settings.wifiQuality.shortLabel} · Cellular: ${settings.cellularQuality.shortLabel}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Text(
                                     formatBytes(streamCacheBytes + downloadCacheBytes),
-                                    style = MonoTabularStyle.copy(fontWeight = FontWeight.Bold),
-                                    color = CrimsonPrimary,
+                                    style = MonoTabularStyle.copy(fontWeight = FontWeight.Bold), color = CrimsonPrimary,
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "100% cached audio is auto-saved offline. Recordings: Music/OneCast/Recordings/ · Downloads: App offline storage.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Stream cache: ${formatBytes(streamCacheBytes)} / ${formatCacheLimit(settings.cacheLimitBytes)}",
-                                    style = MonoTabularStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(onClick = onClearStreamCache) {
@@ -148,12 +141,9 @@ fun QueueDownloadsScreen(
 
                 items(downloads, key = { "dl_${it.itemId}" }) { rec ->
                     DownloadRecordRow(
-                        record = rec,
-                        onOpen = { onPlayById(rec.itemId) },
-                        onLongPress = { onLongPressById(rec.itemId) },
-                        onPause = { onPauseDownload(rec.itemId) },
-                        onResume = { onResumeDownload(rec.itemId) },
-                        onRemove = { onRemoveDownload(rec.itemId) },
+                        record = rec, onOpen = { onPlayById(rec.itemId) },
+                        onLongPress = { onLongPressById(rec.itemId) }, onPause = { onPauseDownload(rec.itemId) },
+                        onResume = { onResumeDownload(rec.itemId) }, onRemove = { onRemoveDownload(rec.itemId) },
                     )
                 }
 
@@ -161,24 +151,19 @@ fun QueueDownloadsScreen(
                     item(key = "dl_offline_h") {
                         Text(
                             "Offline Library (${downloadedItems.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
                     AudioItemRows(
-                        items = downloadedItems,
-                        keyPrefix = "off_",
-                        activeItemId = activeItemId,
-                        isPlaying = isPlaying,
-                        onPlay = { onPlayItem(it, downloadedItems) },
-                        onMenu = onOpenMenu,
+                        items = downloadedItems, keyPrefix = "off_",
+                        activeItemId = activeItemId, isPlaying = isPlaying,
+                        onPlay = { onPlayItem(it, downloadedItems) }, onMenu = onOpenMenu,
                     )
                 } else if (downloads.isEmpty()) {
                     item(key = "empty_offline") {
                         Text(
                             "Downloaded and 100% cached audio will appear here for offline playback.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
@@ -206,8 +191,7 @@ fun QueueDownloadsScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .combinedClickable(
-                                onClick = { onPlayHistoryItem(h) },
-                                onLongClick = { onLongPressById(h.itemId) },
+                                onClick = { onPlayHistoryItem(h) }, onLongClick = { onLongPressById(h.itemId) },
                             )
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -220,8 +204,7 @@ fun QueueDownloadsScreen(
                         }
                         Text(
                             h.mediaType.name.lowercase().replaceFirstChar { it.uppercase() },
-                            style = MonoTabularStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -244,8 +227,7 @@ private fun DownloadRecordRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = onOpen,
-                onLongClick = onLongPress,
+                onClick = onOpen, onLongClick = onLongPress,
             )
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
@@ -276,8 +258,7 @@ private fun DownloadRecordRow(
         if (record.state == DownloadState.DOWNLOADING || record.state == DownloadState.QUEUED) {
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(
-                progress = { (record.progressPercent / 100f).coerceIn(0f, 1f) },
-                color = CrimsonContainer,
+                progress = { (record.progressPercent / 100f).coerceIn(0f, 1f) }, color = CrimsonContainer,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -291,10 +272,8 @@ private fun DownloadRecordRow(
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.heightIn(min = 68.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = modifier.heightIn(min = 68.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

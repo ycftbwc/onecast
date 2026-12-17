@@ -93,14 +93,10 @@ class RadioBrowserClient(private val httpClient: OkHttpClient) {
         } ?: return@withContext null
 
         AudioItem(
-            id = "radio_${finalStream.streamUrl.hashCode()}",
-            mediaType = MediaType.RADIO,
-            title = finalStream.title,
-            subtitle = "Live stream · Custom URL",
-            artistOrAuthor = "Internet Radio",
-            streamUrl = finalStream.streamUrl,
-            isLive = true,
-            codec = "STREAM",
+            id = "radio_${finalStream.streamUrl.hashCode()}", mediaType = MediaType.RADIO,
+            title = finalStream.title, subtitle = "Live stream · Custom URL",
+            artistOrAuthor = "Internet Radio", streamUrl = finalStream.streamUrl,
+            isLive = true, codec = "STREAM",
         )
     }
 
@@ -127,16 +123,11 @@ class RadioBrowserClient(private val httpClient: OkHttpClient) {
             tagSummary.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
         return AudioItem(
-            id = "radio_${stationuuid.ifBlank { stream.hashCode().toString() }}",
-            mediaType = MediaType.RADIO,
-            title = name.trim(),
-            subtitle = sub,
-            artistOrAuthor = "$cc · ${codec.ifBlank { "Radio" }}",
-            artworkUrl = favicon.takeIf { it.startsWith("http") }.orEmpty(),
-            streamUrl = stream,
-            bitrateKbps = bitrate,
-            codec = codec.ifBlank { "MP3" },
-            isLive = true,
+            id = "radio_${stationuuid.ifBlank { stream.hashCode().toString() }}", mediaType = MediaType.RADIO,
+            title = name.trim(), subtitle = sub,
+            artistOrAuthor = "$cc · ${codec.ifBlank { "Radio" }}", artworkUrl = favicon.takeIf { it.startsWith("http") }.orEmpty(),
+            streamUrl = stream, bitrateKbps = bitrate,
+            codec = codec.ifBlank { "MP3" }, isLive = true,
         )
     }
 }

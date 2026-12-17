@@ -81,30 +81,25 @@ fun AddUrlDialog(
 ) {
     var text by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text("Add Stream, RSS, or Track") },
         text = {
             Column {
                 Text(
                     "Paste a YouTube Music, Spotify, Apple Music, TIDAL, podcast RSS, radio M3U/PLS, or LibriVox URL.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text("https://...") },
-                    singleLine = true,
+                    value = text, onValueChange = { text = it },
+                    placeholder = { Text("https://...") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
             Button(
-                onClick = { if (text.isNotBlank()) onSubmit(text.trim()) },
-                colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
+                onClick = { if (text.isNotBlank()) onSubmit(text.trim()) }, colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer),
             ) {
                 Text("Add", color = Color.White)
             }
@@ -123,27 +118,20 @@ fun CreatePlaylistDialog(
     var name by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text("New Playlist") },
         text = {
             Column {
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    placeholder = { Text("Late Night Focus") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Name") }, placeholder = { Text("Late Night Focus") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
-                    value = tags,
-                    onValueChange = { tags = it },
-                    label = { Text("Tags (comma-separated, optional)") },
-                    placeholder = { Text("ambient, focus") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    value = tags, onValueChange = { tags = it },
+                    label = { Text("Tags (comma-separated, optional)") }, placeholder = { Text("ambient, focus") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
@@ -169,15 +157,12 @@ fun BookmarkDialog(
 ) {
     var note by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text("Add Bookmark at ${formatDuration(positionMs)}") },
         text = {
             OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                placeholder = { Text("Key quote or chapter highlight") },
-                modifier = Modifier.fillMaxWidth(),
+                value = note, onValueChange = { note = it },
+                placeholder = { Text("Key quote or chapter highlight") }, modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
@@ -198,8 +183,7 @@ fun SleepTimerSheet(
     onToggleShake: (Boolean) -> Unit, onCancelTimer: () -> Unit,
     onDismiss: () -> Unit,) {
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -211,14 +195,12 @@ fun SleepTimerSheet(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (state.endOfTrackMode) "Stops after current track / chapter" else "Remaining: ${formatDuration(state.remainingMs)} (15s fade-out)",
-                    style = MonoTabularStyle,
-                    color = CrimsonPrimary,
+                    style = MonoTabularStyle, color = CrimsonPrimary,
                 )
             }
             Spacer(Modifier.height(16.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(5, 10, 15, 30, 45, 60, 90).forEach { mins ->
                     TimerChip("$mins min") {
@@ -233,15 +215,13 @@ fun SleepTimerSheet(
             }
             Spacer(Modifier.height(16.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Shake to extend +10m", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Gently shake device during countdown to add 10 minutes",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Switch(checked = shakeEnabled, onCheckedChange = onToggleShake)
@@ -275,8 +255,7 @@ fun AudioEffectsSheet(
     onToggleDisableDrc: (Boolean) -> Unit, onDismiss: () -> Unit,) {
     val freqLabels = listOf("60Hz", "230Hz", "910Hz", "3.6k", "14k")
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -294,10 +273,8 @@ fun AudioEffectsSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Target Boost", style = MonoTabularStyle, modifier = Modifier.widthIn(min = 54.dp))
                     Slider(
-                        value = settings.loudnessGainMb.toFloat(),
-                        onValueChange = { onLoudnessGainChange(it.toInt()) },
-                        valueRange = 0f..1500f,
-                        modifier = Modifier.weight(1f),
+                        value = settings.loudnessGainMb.toFloat(), onValueChange = { onLoudnessGainChange(it.toInt()) },
+                        valueRange = 0f..1500f, modifier = Modifier.weight(1f),
                         colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
                     )
                     Text("+${settings.loudnessGainMb / 100} dB", style = MonoTabularStyle)
@@ -309,21 +286,18 @@ fun AudioEffectsSheet(
             if (settings.eqEnabled) {
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     AudioEffectsController.PRESETS.forEachIndexed { idx, preset ->
                         val active = settings.eqPresetIndex == idx
                         Surface(
-                            shape = CircleShape,
-                            color = if (active) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = CircleShape, color = if (active) CrimsonContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.clickable { onSelectPreset(idx, preset.bandOffsetsMb) },
                         ) {
                             Text(
                                 preset.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.labelSmall, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             )
                         }
@@ -335,10 +309,8 @@ fun AudioEffectsSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(freqLabels.getOrElse(idx) { "" }, style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
                         Slider(
-                            value = sliderVal,
-                            onValueChange = { sliderVal = it },
-                            onValueChangeFinished = { onBandChange(idx, sliderVal.toInt()) },
-                            valueRange = -1000f..1000f,
+                            value = sliderVal, onValueChange = { sliderVal = it },
+                            onValueChangeFinished = { onBandChange(idx, sliderVal.toInt()) }, valueRange = -1000f..1000f,
                             modifier = Modifier.weight(1f),
                             colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
                         )
@@ -362,8 +334,7 @@ fun AudioItemActionSheet(
     onOpenArtist: (() -> Unit)? = null, onShare: () -> Unit,
     onDismiss: () -> Unit,) {
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(modifier = Modifier.padding(bottom = 24.dp)) {
             Row(
@@ -389,21 +360,18 @@ fun AudioItemActionSheet(
                 headlineContent = { Text(if (item.isPinned) "Unpin from Home" else "Pin to Home") },
                 leadingContent = {
                     Icon(
-                        imageVector = if (item.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                        contentDescription = null,
+                        imageVector = if (item.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, contentDescription = null,
                         tint = if (item.isPinned) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
                     )
                 },
-                colors = itemColors,
-                modifier = Modifier.clickable { onTogglePin(); onDismiss() },
+                colors = itemColors, modifier = Modifier.clickable { onTogglePin(); onDismiss() },
             )
             ListItem(
                 headlineContent = { Text(if (item.isLiked) "Remove from Saved & Liked" else "Save to Liked") },
                 leadingContent = {
                     Icon(if (item.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (item.isLiked) CrimsonPrimary else MaterialTheme.colorScheme.onSurface)
                 },
-                colors = itemColors,
-                modifier = Modifier.clickable { onToggleLike(); onDismiss() },
+                colors = itemColors, modifier = Modifier.clickable { onToggleLike(); onDismiss() },
             )
             if (!item.isLive && !item.isDownloaded) {
                 ActionRow("Download for offline", Icons.Rounded.Download, itemColors) { onDownload(); onDismiss() }
@@ -424,8 +392,7 @@ fun QueueBottomSheet(
     onPlayQueueItem: (AudioItem) -> Unit, onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueItem: (Int) -> Unit, onDismiss: () -> Unit,) {
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -444,8 +411,7 @@ fun QueueBottomSheet(
                     Text("Up Next", style = MaterialTheme.typography.headlineSmall)
                     Text(
                         "${queue.size} items · ${formatDuration(totalDur)}",
-                        style = MonoTabularStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text("Autoplay", style = MaterialTheme.typography.labelSmall)
@@ -456,8 +422,7 @@ fun QueueBottomSheet(
             if (queue.isEmpty()) {
                 Text(
                     "Queue is empty.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
             } else {
@@ -477,17 +442,13 @@ fun QueueBottomSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     item.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (isCurrent) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.titleSmall, color = if (isCurrent) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     item.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             if (index > 0) {
@@ -514,25 +475,20 @@ fun QueueBottomSheet(
 @Composable
 private fun ActionRow(label: String, icon: ImageVector, colors: ListItemColors, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { Icon(icon, null) },
-        colors = colors,
-        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingContent = { Icon(icon, null) },
+        colors = colors, modifier = Modifier.clickable(onClick = onClick),
     )
 }
 
 @Composable
 private fun TimerChip(label: String, onClick: () -> Unit) {
     Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.clickable(onClick = onClick),
+        shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.clickable(onClick = onClick),
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }
@@ -558,10 +514,8 @@ private fun LabeledSlider(
         Text(display, style = MonoTabularStyle, color = CrimsonPrimary)
     }
     Slider(
-        value = value,
-        onValueChange = onValueChange,
-        valueRange = valueRange,
-        colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
+        value = value, onValueChange = onValueChange,
+        valueRange = valueRange, colors = SliderDefaults.colors(thumbColor = CrimsonPrimary, activeTrackColor = CrimsonContainer),
     )
 }
 
@@ -575,10 +529,8 @@ private fun MonoSlider(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MonoTabularStyle, modifier = Modifier.widthIn(min = 52.dp))
         Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            modifier = Modifier.weight(1f),
+            value = value, onValueChange = onValueChange,
+            valueRange = valueRange, modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface, activeTrackColor = CrimsonPrimary),
         )
     }
