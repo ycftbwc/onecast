@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -226,43 +227,18 @@ fun LibraryScreen(
             }
             if (likedItems.isNotEmpty()) {
                 item(key = "liked_h") { SubSectionTitle("Saved & Liked Tracks") }
-                items(likedItems, key = { "lib_lk_${it.id}" }) { item ->
-                    AudioItemRow(
-                        item = item,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = item.id == activeItemId,
-                        onClick = { onPlayItem(item, likedItems) },
-                        onMenuClick = { onOpenMenu(item) },
-                        onDownloadClick = { onDownloadItem(item) },
-                    )
-                }
+                libraryAudioRows(likedItems, "lib_lk_", activeItemId, isPlaying, onPlayItem, onOpenMenu, onDownloadItem)
             }
         }
 
         if (selectedFilter in listOf(0, 2)) {
             if (savedStations.isNotEmpty()) {
                 item(key = "st_h") { SubSectionTitle("Saved Radio Stations") }
-                items(savedStations, key = { "lib_st_${it.id}" }) { st ->
-                    AudioItemRow(
-                        item = st,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = st.id == activeItemId,
-                        onClick = { onPlayItem(st, savedStations) },
-                        onMenuClick = { onOpenMenu(st) },
-                    )
-                }
+                libraryAudioRows(savedStations, "lib_st_", activeItemId, isPlaying, onPlayItem, onOpenMenu)
             }
             if (recordings.isNotEmpty()) {
                 item(key = "rec_h") { SubSectionTitle("Recorded Radio") }
-                items(recordings, key = { "lib_rec_${it.id}" }) { rec ->
-                    AudioItemRow(
-                        item = rec,
-                        isPlayingNow = isPlaying,
-                        isActiveItem = rec.id == activeItemId,
-                        onClick = { onPlayItem(rec, recordings) },
-                        onMenuClick = { onOpenMenu(rec) },
-                    )
-                }
+                libraryAudioRows(recordings, "lib_rec_", activeItemId, isPlaying, onPlayItem, onOpenMenu)
             }
         }
 
@@ -282,29 +258,34 @@ fun LibraryScreen(
 
         if (selectedFilter in listOf(0, 5) && downloadedItems.isNotEmpty()) {
             item(key = "dl_lib_h") { SubSectionTitle("Downloaded & Cached (${downloadedItems.size})") }
-            items(downloadedItems, key = { "lib_dl_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, downloadedItems) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            libraryAudioRows(downloadedItems, "lib_dl_", activeItemId, isPlaying, onPlayItem, onOpenMenu)
         }
 
         if (selectedFilter == 6 || (selectedFilter == 0 && localAudio.isNotEmpty())) {
             item(key = "loc_h") { SubSectionTitle("Local Device Audio (${localAudio.size})") }
-            items(localAudio, key = { "lib_loc_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, localAudio) },
-                    onMenuClick = { onOpenMenu(item) },
-                )
-            }
+            libraryAudioRows(localAudio, "lib_loc_", activeItemId, isPlaying, onPlayItem, onOpenMenu)
         }
+    }
+}
+
+private fun LazyListScope.libraryAudioRows(
+    entries: List<AudioItem>,
+    keyPrefix: String,
+    activeItemId: String?,
+    isPlaying: Boolean,
+    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: ((AudioItem) -> Unit)? = null,
+) {
+    items(entries, key = { "$keyPrefix${it.id}" }) { item ->
+        AudioItemRow(
+            item = item,
+            isPlayingNow = isPlaying,
+            isActiveItem = item.id == activeItemId,
+            onClick = { onPlayItem(item, entries) },
+            onMenuClick = { onOpenMenu(item) },
+            onDownloadClick = onDownloadItem?.let { download -> { download(item) } },
+        )
     }
 }
 

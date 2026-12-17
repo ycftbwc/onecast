@@ -84,22 +84,17 @@ class LrclibClient(private val httpClient: OkHttpClient) {
         executeSearch(searchUrl.toString())
     }
 
-    private fun executeSingle(url: String): LyricsResult? {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", NetworkModule.USER_AGENT)
-            .build()
-        return runCatching {
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string() ?: return@use null
-                val dto = NetworkModule.json.decodeFromString<LrclibDto>(body)
-                dto.toResult()
-            }
-        }.getOrNull()
+    private fun executeSingle(url: String): LyricsResult? = execute(url) { body ->
+        NetworkModule.json.decodeFromString<LrclibDto>(body).toResult()
     }
 
-    private fun executeSearch(url: String): LyricsResult? {
+    private fun executeSearch(url: String): LyricsResult? = execute(url) { body ->
+        val list = NetworkModule.json.decodeFromString<List<LrclibDto>>(body)
+        val best = list.firstOrNull { !it.syncedLyrics.isNullOrBlank() } ?: list.firstOrNull()
+        best?.toResult()
+    }
+
+    private fun execute(url: String, parse: (String) -> LyricsResult?): LyricsResult? {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", NetworkModule.USER_AGENT)
@@ -108,9 +103,7 @@ class LrclibClient(private val httpClient: OkHttpClient) {
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 val body = resp.body?.string() ?: return@use null
-                val list = NetworkModule.json.decodeFromString<List<LrclibDto>>(body)
-                val best = list.firstOrNull { !it.syncedLyrics.isNullOrBlank() } ?: list.firstOrNull()
-                best?.toResult()
+                parse(body)
             }
         }.getOrNull()
     }
