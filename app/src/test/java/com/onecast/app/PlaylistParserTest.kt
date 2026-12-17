@@ -34,4 +34,14 @@ class PlaylistParserTest {
         val xspf = "<playlist><trackList><track><location>https://radio.xspf/stream.ogg</location></track></trackList></playlist>"
         assertEquals("https://radio.xspf/stream.ogg", PlaylistParser.parse(xspf)[0].streamUrl)
     }
+    @Test
+    fun `XML playlists retain order and fallback titles while ignoring non HTTP streams`() {
+        val asx = """<ASX><ref href=' https://example.org/a '/><ref href='ftp://example.org/b'/><ref href="http://example.org/c"/></ASX>"""
+        val xspf = """<playlist><location> https://example.org/a </location><location>ftp://example.org/b</location><LOCATION>http://example.org/c</LOCATION></playlist>"""
+        for (playlist in listOf(asx, xspf)) {
+            val entries = PlaylistParser.parse(playlist, "Custom station")
+            assertEquals(listOf("https://example.org/a", "http://example.org/c"), entries.map { it.streamUrl })
+            assertEquals(listOf("Custom station", "Custom station"), entries.map { it.title })
+        }
+    }
 }
