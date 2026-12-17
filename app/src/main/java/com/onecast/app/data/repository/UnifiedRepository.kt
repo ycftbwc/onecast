@@ -46,7 +46,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -86,20 +85,13 @@ object StatsCalculator {
 }
 
 class UnifiedRepository(
-    private val context: Context,
-    private val db: OneCastDatabase,
-    private val httpClient: OkHttpClient,
-    val cacheManager: MediaCacheManager,
-    val innerTube: InnerTubeClient,
-    val lrclib: LrclibClient,
-    val localScanner: LocalAudioScanner,
-    val radioClient: RadioBrowserClient,
-    val podcastClient: ItunesPodcastClient,
-    val transcriptClient: TranscriptChapterClient,
-    val libraVox: LibriVoxClient,
-    val sponsorBlock: SponsorBlockClient,
-    val scrobbler: ListenBrainzScrobbler,
-) {
+    private val context: Context, private val db: OneCastDatabase,
+    private val httpClient: OkHttpClient, val cacheManager: MediaCacheManager,
+    val innerTube: InnerTubeClient, val lrclib: LrclibClient,
+    val localScanner: LocalAudioScanner, val radioClient: RadioBrowserClient,
+    val podcastClient: ItunesPodcastClient, val transcriptClient: TranscriptChapterClient,
+    val libraVox: LibriVoxClient, val sponsorBlock: SponsorBlockClient,
+    val scrobbler: ListenBrainzScrobbler,) {
     private val audioDao = db.audioItemDao()
     private val collectionDao = db.collectionDao()
     private val playlistDao = db.playlistDao()
@@ -489,10 +481,7 @@ class UnifiedRepository(
 
     suspend fun fetchAndParsePodcastFeed(feedUrl: String) = withContext(Dispatchers.IO) {
         if (feedUrl.isBlank()) return@withContext null
-        val req = Request.Builder().url(feedUrl).build()
-        val xml = runCatching {
-            httpClient.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
-        }.getOrNull() ?: return@withContext null
+        val xml = NetworkModule.fetchText(httpClient, feedUrl) ?: return@withContext null
         RssPodcastParser.parseFeed(xml, feedUrl)
     }
 

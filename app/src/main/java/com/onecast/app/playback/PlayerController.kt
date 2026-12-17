@@ -60,15 +60,10 @@ data class PlaybackUiState(
 
 @OptIn(UnstableApi::class)
 class PlayerController(
-    private val context: Context,
-    private val repository: UnifiedRepository,
-    private val settingsRepository: SettingsRepository,
-    val sleepTimerController: SleepTimerController,
-    val effectsController: AudioEffectsController,
-    private val radioRecorder: com.onecast.app.data.source.radio.RadioRecorder,
-    private val cacheManager: MediaCacheManager,
-    private val dataSourceFactory: SmartRoutingDataSourceFactory,
-) {
+    private val context: Context, private val repository: UnifiedRepository,
+    private val settingsRepository: SettingsRepository, val sleepTimerController: SleepTimerController,
+    val effectsController: AudioEffectsController, private val radioRecorder: com.onecast.app.data.source.radio.RadioRecorder,
+    private val cacheManager: MediaCacheManager, private val dataSourceFactory: SmartRoutingDataSourceFactory,) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var pendingAction: ((MediaController) -> Unit)? = null
@@ -500,9 +495,10 @@ class PlayerController(
         }
     }
 
-    fun seekTo(positionMs: Long) = withController { mc ->
-        mc.seekTo(positionMs.coerceAtLeast(0L))
-        _state.value = _state.value.copy(positionMs = positionMs.coerceAtLeast(0L))
+    fun seekTo(positionMs: Long) {
+        val clamped = positionMs.coerceAtLeast(0L)
+        _state.value = _state.value.copy(positionMs = clamped)
+        withController { it.seekTo(clamped) }
     }
 
     fun skipBy(deltaMs: Long) = withController { mc ->
@@ -588,10 +584,7 @@ class PlayerController(
     }
 
     internal fun updateIcyMetadata(title: String?, bitrateKbps: Int?) {
-        _state.value = _state.value.copy(
-            icyTitle = title ?: _state.value.icyTitle,
-            icyBitrateKbps = bitrateKbps ?: _state.value.icyBitrateKbps,
-        )
+        _state.value = _state.value.copy(icyTitle = title ?: _state.value.icyTitle, icyBitrateKbps = bitrateKbps ?: _state.value.icyBitrateKbps)
     }
 
     internal fun onQueueEnded() {

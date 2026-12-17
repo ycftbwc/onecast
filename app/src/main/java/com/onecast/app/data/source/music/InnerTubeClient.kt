@@ -3,6 +3,7 @@ package com.onecast.app.data.source.music
 import com.onecast.app.core.model.ArtistDetail
 import com.onecast.app.core.model.AudioItem
 import com.onecast.app.core.model.AudioQuality
+import com.onecast.app.core.network.NetworkModule
 import com.onecast.app.core.util.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -140,18 +141,9 @@ class InnerTubeClient(
         streamCache.keys.filter { it.startsWith("${cleanId}_") }.forEach { streamCache.remove(it) }
     }
 
-    private fun fetchVisitorFromUrl(url: String, regex: Regex): String? = runCatching {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", WEB_REMIX.userAgent)
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .build()
-        apiClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            val txt = resp.body?.string() ?: return@use null
-            regex.find(txt)?.groupValues?.get(1)
-        }
-    }.getOrNull()
+    private fun fetchVisitorFromUrl(url: String, regex: Regex): String? =
+        NetworkModule.fetchText(apiClient, url, mapOf("User-Agent" to WEB_REMIX.userAgent, "Accept-Language" to "en-US,en;q=0.9"))
+            ?.let { regex.find(it)?.groupValues?.get(1) }
 
     private fun getOrFetchVisitorData(forceRefresh: Boolean = false): String? {
         val now = System.currentTimeMillis()

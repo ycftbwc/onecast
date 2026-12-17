@@ -57,18 +57,12 @@ import com.onecast.app.ui.theme.CrimsonPrimary
 
 @Composable
 fun ArtistDetailScreen(
-    detail: ArtistDetail?,
-    isLoading: Boolean,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onBack: () -> Unit,
-    onPlaySong: (AudioItem, List<AudioItem>) -> Unit,
-    onShufflePlay: (List<AudioItem>) -> Unit,
-    onOpenCollection: (CollectionItem) -> Unit,
-    onOpenArtist: (ArtistSummary) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-) {
+    detail: ArtistDetail?, isLoading: Boolean,
+    activeItemId: String?, isPlaying: Boolean,
+    onBack: () -> Unit, onPlaySong: (AudioItem, List<AudioItem>) -> Unit,
+    onShufflePlay: (List<AudioItem>) -> Unit, onOpenCollection: (CollectionItem) -> Unit,
+    onOpenArtist: (ArtistSummary) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit,) {
     val artist = detail ?: return
     var expandBio by remember(artist.id) { mutableStateOf(false) }
 

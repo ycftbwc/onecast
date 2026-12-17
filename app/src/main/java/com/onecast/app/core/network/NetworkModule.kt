@@ -5,6 +5,7 @@ import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -41,6 +42,13 @@ object NetworkModule {
         }
         return builder.build()
     }
+
+    /** Shared GET-text helper used by every JSON/RSS client. */
+    fun fetchText(httpClient: OkHttpClient, url: String, headers: Map<String, String> = emptyMap()): String? = runCatching {
+        val builder = Request.Builder().url(url)
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        httpClient.newCall(builder.build()).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+    }.getOrNull()
 
     fun createStreamingOkHttpClient(): OkHttpClient {
         return OkHttpClient.Builder()

@@ -54,19 +54,12 @@ import com.onecast.app.ui.theme.MonoTabularStyle
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CollectionDetailScreen(
-    detail: CollectionDetail?,
-    isLoading: Boolean,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onBack: () -> Unit,
-    onPlayAll: (List<AudioItem>) -> Unit,
-    onTrackTap: (AudioItem, List<AudioItem>) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onOpenArtist: ((String) -> Unit)? = null,
-    onDownloadAll: (CollectionDetail) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-    onToggleSubscribe: (CollectionItem) -> Unit,
-) {
+    detail: CollectionDetail?, isLoading: Boolean,
+    activeItemId: String?, isPlaying: Boolean,
+    onBack: () -> Unit, onPlayAll: (List<AudioItem>) -> Unit,
+    onTrackTap: (AudioItem, List<AudioItem>) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onOpenArtist: ((String) -> Unit)? = null, onDownloadAll: (CollectionDetail) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit, onToggleSubscribe: (CollectionItem) -> Unit,) {
     val col = detail?.collection
     val items = detail?.items.orEmpty()
 

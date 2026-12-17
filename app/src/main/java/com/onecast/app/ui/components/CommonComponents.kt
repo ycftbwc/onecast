@@ -388,21 +388,13 @@ fun AudioItemRow(
 
 @Composable
 fun MiniPlayerBar(
-    item: AudioItem,
-    isPlaying: Boolean,
-    positionMs: Long,
-    durationMs: Long,
-    icyTitle: String,
-    showPrevNext: Boolean,
-    swipeDownToDismiss: Boolean,
-    disableSwipeToSkip: Boolean,
-    onTogglePlay: () -> Unit,
-    onSkipNext: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onDismissMiniPlayer: () -> Unit,
-    onOpenNowPlaying: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+    item: AudioItem, isPlaying: Boolean,
+    positionMs: Long, durationMs: Long,
+    icyTitle: String, showPrevNext: Boolean,
+    swipeDownToDismiss: Boolean, disableSwipeToSkip: Boolean,
+    onTogglePlay: () -> Unit, onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit, onDismissMiniPlayer: () -> Unit,
+    onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier,) {
     val progress = if (item.isLive) 1f else if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }

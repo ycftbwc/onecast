@@ -65,18 +65,12 @@ private val HOME_FILTERS = listOf("All", "Music", "Radio", "Podcasts", "Books", 
 
 @Composable
 fun HomeScreen(
-    state: HomeUiState,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onOpenAddUrl: () -> Unit,
-    onOpenLocalFolders: () -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-    onNavigateDirectory: () -> Unit,
-) {
+    state: HomeUiState, activeItemId: String?,
+    isPlaying: Boolean, onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit, onOpenAddUrl: () -> Unit,
+    onOpenLocalFolders: () -> Unit, onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit, onDownloadItem: (AudioItem) -> Unit,
+    onNavigateDirectory: () -> Unit,) {
     var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
 
     fun matchesFilter(item: AudioItem): Boolean = when (selectedFilter) {

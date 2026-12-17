@@ -193,14 +193,10 @@ fun BookmarkDialog(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SleepTimerSheet(
-    state: SleepTimerState,
-    shakeEnabled: Boolean,
-    onSelectMinutes: (Int) -> Unit,
-    onSelectEndOfTrack: () -> Unit,
-    onToggleShake: (Boolean) -> Unit,
-    onCancelTimer: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+    state: SleepTimerState, shakeEnabled: Boolean,
+    onSelectMinutes: (Int) -> Unit, onSelectEndOfTrack: () -> Unit,
+    onToggleShake: (Boolean) -> Unit, onCancelTimer: () -> Unit,
+    onDismiss: () -> Unit,) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -270,21 +266,13 @@ fun SleepTimerSheet(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AudioEffectsSheet(
-    settings: AudioSettings,
-    currentSpeed: Float,
-    currentPitch: Float,
-    onSpeedAndPitchChange: (Float, Float) -> Unit,
-    onToggleSkipSilence: (Boolean) -> Unit,
-    onToggleEq: (Boolean) -> Unit,
-    onSelectPreset: (Int, List<Int>) -> Unit,
-    onBandChange: (Int, Int) -> Unit,
-    onBassBoostChange: (Int) -> Unit,
-    onVirtualizerChange: (Int) -> Unit,
-    onLoudnessGainChange: (Int) -> Unit,
-    onToggleLoudness: (Boolean) -> Unit,
-    onToggleDisableDrc: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
+    settings: AudioSettings, currentSpeed: Float,
+    currentPitch: Float, onSpeedAndPitchChange: (Float, Float) -> Unit,
+    onToggleSkipSilence: (Boolean) -> Unit, onToggleEq: (Boolean) -> Unit,
+    onSelectPreset: (Int, List<Int>) -> Unit, onBandChange: (Int, Int) -> Unit,
+    onBassBoostChange: (Int) -> Unit, onVirtualizerChange: (Int) -> Unit,
+    onLoudnessGainChange: (Int) -> Unit, onToggleLoudness: (Boolean) -> Unit,
+    onToggleDisableDrc: (Boolean) -> Unit, onDismiss: () -> Unit,) {
     val freqLabels = listOf("60Hz", "230Hz", "910Hz", "3.6k", "14k")
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -367,18 +355,12 @@ fun AudioEffectsSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioItemActionSheet(
-    item: AudioItem,
-    playlists: List<CollectionItem>,
-    onPlayNext: () -> Unit,
-    onAddToQueue: () -> Unit,
-    onToggleLike: () -> Unit,
-    onTogglePin: () -> Unit,
-    onDownload: () -> Unit,
-    onAddToPlaylist: (String) -> Unit,
-    onOpenArtist: (() -> Unit)? = null,
-    onShare: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+    item: AudioItem, playlists: List<CollectionItem>,
+    onPlayNext: () -> Unit, onAddToQueue: () -> Unit,
+    onToggleLike: () -> Unit, onTogglePin: () -> Unit,
+    onDownload: () -> Unit, onAddToPlaylist: (String) -> Unit,
+    onOpenArtist: (() -> Unit)? = null, onShare: () -> Unit,
+    onDismiss: () -> Unit,) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -437,15 +419,10 @@ fun AudioItemActionSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueBottomSheet(
-    queue: List<AudioItem>,
-    currentIndex: Int,
-    autoplayEnabled: Boolean,
-    onToggleAutoplay: (Boolean) -> Unit,
-    onPlayQueueItem: (AudioItem) -> Unit,
-    onMoveQueueItem: (Int, Int) -> Unit,
-    onRemoveQueueItem: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
+    queue: List<AudioItem>, currentIndex: Int,
+    autoplayEnabled: Boolean, onToggleAutoplay: (Boolean) -> Unit,
+    onPlayQueueItem: (AudioItem) -> Unit, onMoveQueueItem: (Int, Int) -> Unit,
+    onRemoveQueueItem: (Int) -> Unit, onDismiss: () -> Unit,) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

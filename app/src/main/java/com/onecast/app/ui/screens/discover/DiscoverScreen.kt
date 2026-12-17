@@ -64,22 +64,14 @@ private val SEARCH_TABS = listOf("All", "Music", "Radio", "Podcasts", "Books", "
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverScreen(
-    query: String,
-    searchResults: SearchResults,
-    directoryState: DirectoryState,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onQueryChange: (String) -> Unit,
-    onBrowseDirectory: (String, String) -> Unit,
-    onSettingsClick: () -> Unit,
-    onOpenAddUrl: () -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
-    onOpenArtist: (ArtistSummary) -> Unit,
-    onOpenCollection: (CollectionItem) -> Unit,
-    onToggleSubscribe: (CollectionItem) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-) {
+    query: String, searchResults: SearchResults,
+    directoryState: DirectoryState, activeItemId: String?,
+    isPlaying: Boolean, onQueryChange: (String) -> Unit,
+    onBrowseDirectory: (String, String) -> Unit, onSettingsClick: () -> Unit,
+    onOpenAddUrl: () -> Unit, onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenArtist: (ArtistSummary) -> Unit, onOpenCollection: (CollectionItem) -> Unit,
+    onToggleSubscribe: (CollectionItem) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit,) {
     var searchTab by rememberSaveable { mutableIntStateOf(0) }
 
     LazyColumn(
@@ -266,33 +258,9 @@ fun DiscoverScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(14.dp))
-
-                    Text("Radio by tag", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Top Voted", "Jazz", "Ambient", "Classical", "Electronic", "News", "Lo-Fi", "Rock").forEach { tag ->
-                            DirectoryFilterChip(tag) { onBrowseDirectory("radio", tag) }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("Audiobooks by genre", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Latest Catalog", "Fiction", "Philosophy", "Science", "History", "Poetry", "Adventure").forEach { genre ->
-                            DirectoryFilterChip(genre) { onBrowseDirectory("books", genre) }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("Podcasts by topic", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Technology", "Science", "History", "Design", "Music", "News").forEach { topic ->
-                            DirectoryFilterChip(topic) { onBrowseDirectory("podcasts", topic) }
-                        }
-                    }
+                    DirectoryGroup("Radio by tag", listOf("Top Voted", "Jazz", "Ambient", "Classical", "Electronic", "News", "Lo-Fi", "Rock")) { onBrowseDirectory("radio", it) }
+                    DirectoryGroup("Audiobooks by genre", listOf("Latest Catalog", "Fiction", "Philosophy", "Science", "History", "Poetry", "Adventure")) { onBrowseDirectory("books", it) }
+                    DirectoryGroup("Podcasts by topic", listOf("Technology", "Science", "History", "Design", "Music", "News")) { onBrowseDirectory("podcasts", it) }
                 }
                 Spacer(Modifier.height(18.dp))
             }
@@ -329,6 +297,16 @@ fun DiscoverScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DirectoryGroup(title: String, options: List<String>, onBrowse: (String) -> Unit) {
+    Spacer(Modifier.height(14.dp))
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option -> DirectoryFilterChip(option) { onBrowse(option) } }
     }
 }
 

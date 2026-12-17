@@ -93,32 +93,19 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val playback by viewModel.playbackState.collectAsStateWithLifecycle()
-    val sleepTimer by viewModel.sleepTimerState.collectAsStateWithLifecycle()
-    val homeState by viewModel.homeState.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
-    val directoryState by viewModel.directoryState.collectAsStateWithLifecycle()
-    val likedItems by viewModel.likedItems.collectAsStateWithLifecycle()
-    val savedStations by viewModel.savedStations.collectAsStateWithLifecycle()
-    val subscribedCollections by viewModel.subscribedCollections.collectAsStateWithLifecycle()
-    val recordings by viewModel.recordings.collectAsStateWithLifecycle()
-    val localAudio by viewModel.localAudio.collectAsStateWithLifecycle()
-    val downloadRecords by viewModel.downloadRecords.collectAsStateWithLifecycle()
-    val downloadedItems by viewModel.downloadedItems.collectAsStateWithLifecycle()
-    val history by viewModel.history.collectAsStateWithLifecycle()
-    val stats by viewModel.stats.collectAsStateWithLifecycle()
-    val activeCollection by viewModel.activeCollection.collectAsStateWithLifecycle()
-    val isCollectionLoading by viewModel.isCollectionLoading.collectAsStateWithLifecycle()
-    val activeArtist by viewModel.activeArtist.collectAsStateWithLifecycle()
-    val isArtistLoading by viewModel.isArtistLoading.collectAsStateWithLifecycle()
-    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
-    val chapters by viewModel.chapters.collectAsStateWithLifecycle()
-    val transcript by viewModel.transcript.collectAsStateWithLifecycle()
-    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
-    val streamCacheBytes by viewModel.streamCacheUsedBytes.collectAsStateWithLifecycle()
-    val downloadCacheBytes by viewModel.downloadCacheUsedBytes.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle(); val playback by viewModel.playbackState.collectAsStateWithLifecycle()
+    val sleepTimer by viewModel.sleepTimerState.collectAsStateWithLifecycle(); val homeState by viewModel.homeState.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle(); val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val directoryState by viewModel.directoryState.collectAsStateWithLifecycle(); val likedItems by viewModel.likedItems.collectAsStateWithLifecycle()
+    val savedStations by viewModel.savedStations.collectAsStateWithLifecycle(); val subscribedCollections by viewModel.subscribedCollections.collectAsStateWithLifecycle()
+    val recordings by viewModel.recordings.collectAsStateWithLifecycle(); val localAudio by viewModel.localAudio.collectAsStateWithLifecycle()
+    val downloadRecords by viewModel.downloadRecords.collectAsStateWithLifecycle(); val downloadedItems by viewModel.downloadedItems.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle(); val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val activeCollection by viewModel.activeCollection.collectAsStateWithLifecycle(); val isCollectionLoading by viewModel.isCollectionLoading.collectAsStateWithLifecycle()
+    val activeArtist by viewModel.activeArtist.collectAsStateWithLifecycle(); val isArtistLoading by viewModel.isArtistLoading.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle(); val chapters by viewModel.chapters.collectAsStateWithLifecycle()
+    val transcript by viewModel.transcript.collectAsStateWithLifecycle(); val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val streamCacheBytes by viewModel.streamCacheUsedBytes.collectAsStateWithLifecycle(); val downloadCacheBytes by viewModel.downloadCacheUsedBytes.collectAsStateWithLifecycle()
     val snackbarMsg by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     val startTab = settings.startTab.toAppTab()
@@ -341,36 +328,21 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                     onBack = { showSettings = false },
                                     onOpenEqualizer = { showEffectsSheet = true },
                                     onOpenSleepTimer = { showSleepSheet = true },
-                                    onToggleLoudness = viewModel::setLoudnessNorm,
-                                    onToggleDisableDrc = viewModel::setDisableDrc,
-                                    onToggleSkipSilence = viewModel::setSkipSilence,
-                                    onToggleWifiOnlyDownloads = viewModel::setDownloadWifiOnly,
-                                    onTogglePodcastAutoDownload = viewModel::setPodcastAutoDownload,
-                                    onSelectWifiQuality = viewModel::setWifiQuality,
-                                    onSelectCellularQuality = viewModel::setCellularQuality,
-                                    onSelectCacheLimit = viewModel::setCacheLimitBytes,
-                                    onClearStreamCache = viewModel::clearStreamingCache,
-                                    onPickLocalFolder = { folderPicker.launch(null) },
-                                    onImportOpml = { opmlImporter.launch(arrayOf("*/*")) },
-                                    onExportOpml = { opmlExporter.launch("onecast_subscriptions.opml") },
-                                    onSelectTheme = viewModel::setThemeMode,
-                                    onSelectCrossfade = viewModel::setCrossfadeSeconds,
-                                    onToggleSponsorBlock = viewModel::setSponsorBlock,
-                                    onToggleNoAutoMix = viewModel::setNoAutomaticMix,
-                                    onToggleRememberRepeat = viewModel::setRememberRepeat,
-                                    onToggleRememberShuffle = viewModel::setRememberShuffle,
-                                    onTogglePauseWhenMuted = viewModel::setPauseWhenMuted,
-                                    onToggleDisableDucking = viewModel::setDisableDucking,
-                                    onToggleMiniPrevNext = viewModel::setShowMiniPrevNext,
-                                    onToggleSwipeDismissMini = viewModel::setSwipeDismissMini,
-                                    onToggleDisableSwipeTrack = viewModel::setDisableSwipeTrack,
-                                    onToggleSmartDownloads = viewModel::setSmartDownloads,
-                                    onToggleForcePortrait = viewModel::setForcePortrait,
-                                    onToggleAlwaysFullscreen = viewModel::setAlwaysFullscreen,
-                                    onToggleKeepScreenLyrics = viewModel::setKeepScreenLyrics,
-                                    onSelectStartTab = viewModel::setStartTab,
-                                    onSelectPlaylistTapAction = viewModel::setPlaylistTapAction,
-                                    onSaveListenBrainzToken = viewModel::setListenBrainzToken,
+                                    onToggleLoudness = viewModel::setLoudnessNorm, onToggleDisableDrc = viewModel::setDisableDrc,
+                                    onToggleSkipSilence = viewModel::setSkipSilence, onToggleWifiOnlyDownloads = viewModel::setDownloadWifiOnly,
+                                    onTogglePodcastAutoDownload = viewModel::setPodcastAutoDownload, onSelectWifiQuality = viewModel::setWifiQuality,
+                                    onSelectCellularQuality = viewModel::setCellularQuality, onSelectCacheLimit = viewModel::setCacheLimitBytes,
+                                    onClearStreamCache = viewModel::clearStreamingCache, onPickLocalFolder = { folderPicker.launch(null) },
+                                    onImportOpml = { opmlImporter.launch(arrayOf("*/*")) }, onExportOpml = { opmlExporter.launch("onecast_subscriptions.opml") },
+                                    onSelectTheme = viewModel::setThemeMode, onSelectCrossfade = viewModel::setCrossfadeSeconds,
+                                    onToggleSponsorBlock = viewModel::setSponsorBlock, onToggleNoAutoMix = viewModel::setNoAutomaticMix,
+                                    onToggleRememberRepeat = viewModel::setRememberRepeat, onToggleRememberShuffle = viewModel::setRememberShuffle,
+                                    onTogglePauseWhenMuted = viewModel::setPauseWhenMuted, onToggleDisableDucking = viewModel::setDisableDucking,
+                                    onToggleMiniPrevNext = viewModel::setShowMiniPrevNext, onToggleSwipeDismissMini = viewModel::setSwipeDismissMini,
+                                    onToggleDisableSwipeTrack = viewModel::setDisableSwipeTrack, onToggleSmartDownloads = viewModel::setSmartDownloads,
+                                    onToggleForcePortrait = viewModel::setForcePortrait, onToggleAlwaysFullscreen = viewModel::setAlwaysFullscreen,
+                                    onToggleKeepScreenLyrics = viewModel::setKeepScreenLyrics, onSelectStartTab = viewModel::setStartTab,
+                                    onSelectPlaylistTapAction = viewModel::setPlaylistTapAction, onSaveListenBrainzToken = viewModel::setListenBrainzToken,
                                     onGetDiagnosticDump = viewModel::getDiagnosticDump,
                                 )
                             }

@@ -88,27 +88,16 @@ import com.onecast.app.ui.theme.MonoTabularStyle
 
 @Composable
 fun NowPlayingSheet(
-    state: PlaybackUiState,
-    alwaysFullscreen: Boolean,
-    onDismiss: () -> Unit,
-    onTogglePlay: () -> Unit,
-    onSkipNext: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onSkipBy: (Long) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleLike: (AudioItem) -> Unit,
-    onTogglePin: (AudioItem) -> Unit,
-    onToggleRecordRadio: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onOpenLyricsNotes: () -> Unit,
-    onOpenSleepTimer: () -> Unit,
-    onOpenEffects: () -> Unit,
-    onOpenBookmark: () -> Unit,
-    onOpenArtist: (String, String) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-) {
+    state: PlaybackUiState, alwaysFullscreen: Boolean,
+    onDismiss: () -> Unit, onTogglePlay: () -> Unit,
+    onSkipNext: () -> Unit, onSkipPrevious: () -> Unit,
+    onSeekTo: (Long) -> Unit, onSkipBy: (Long) -> Unit,
+    onToggleShuffle: () -> Unit, onCycleRepeat: () -> Unit,
+    onToggleLike: (AudioItem) -> Unit, onTogglePin: (AudioItem) -> Unit,
+    onToggleRecordRadio: () -> Unit, onOpenQueue: () -> Unit,
+    onOpenLyricsNotes: () -> Unit, onOpenSleepTimer: () -> Unit,
+    onOpenEffects: () -> Unit, onOpenBookmark: () -> Unit,
+    onOpenArtist: (String, String) -> Unit, onOpenMenu: (AudioItem) -> Unit,) {
     val item = state.currentItem ?: return
     val scrollState = rememberScrollState()
     var dragOffsetY by remember { mutableFloatStateOf(0f) }

@@ -428,23 +428,41 @@ object InnerTubeParser {
                 val durText = extractRunsText(row["lengthText"])
                 val art = extractBestThumb(row["thumbnail"])
                 tracks.add(
-                    AudioItem(
-                        id = "yt_$videoId",
-                        mediaType = MediaType.MUSIC,
-                        title = title,
-                        subtitle = "$artist${if (durText.isNotBlank()) " · $durText" else ""}",
-                        artistOrAuthor = artist,
-                        artistId = fromRuns.second,
-                        artworkUrl = upscaleThumb(art),
-                        streamUrl = "onecast://yt/$videoId",
-                        durationMs = parseDurationTextToMs(durText),
-                        codec = "Opus",
+                    ytTrack(
+                        videoId, title, "$artist${if (durText.isNotBlank()) " · $durText" else ""}", artist,
+                        artistId = fromRuns.second, art = upscaleThumb(art), durationMs = parseDurationTextToMs(durText),
                     ),
                 )
             }
         }
         return tracks
     }
+
+    /** Shared builder for the YouTube Music pseudo-track entries returned by every parser path. */
+    private fun ytTrack(
+        videoId: String,
+        title: String,
+        subtitle: String,
+        artist: String,
+        artistId: String = "",
+        art: String = "",
+        collectionId: String = "",
+        collectionTitle: String = "",
+        durationMs: Long = 0L,
+    ) = AudioItem(
+        id = "yt_$videoId",
+        mediaType = MediaType.MUSIC,
+        title = title,
+        subtitle = subtitle,
+        artistOrAuthor = artist,
+        artistId = artistId,
+        collectionId = collectionId,
+        collectionTitle = collectionTitle,
+        artworkUrl = art,
+        streamUrl = "onecast://yt/$videoId",
+        durationMs = durationMs,
+        codec = "Opus",
+    )
 
     private sealed interface ParsedItem {
         data class Track(val item: AudioItem) : ParsedItem
@@ -526,19 +544,9 @@ object InnerTubeParser {
 
         if (!videoId.isNullOrBlank()) {
             return ParsedItem.Track(
-                AudioItem(
-                    id = "yt_$videoId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = if (durationPart != null) "$artist · $durationPart" else artist,
-                    artistOrAuthor = artist,
-                    artistId = extractedArtistId,
-                    collectionId = defaultCollectionId,
-                    collectionTitle = defaultCollectionTitle,
-                    artworkUrl = art,
-                    streamUrl = "onecast://yt/$videoId",
-                    durationMs = parseDurationTextToMs(durationPart),
-                    codec = "Opus",
+                ytTrack(
+                    videoId, title, if (durationPart != null) "$artist · $durationPart" else artist, artist,
+                    extractedArtistId, art, defaultCollectionId, defaultCollectionTitle, parseDurationTextToMs(durationPart),
                 ),
             )
         }
@@ -584,19 +592,7 @@ object InnerTubeParser {
 
         if (!videoId.isNullOrBlank()) {
             val artist = subArtist.first.ifBlank { subParts.firstOrNull().orEmpty().ifBlank { "Music" } }
-            return ParsedItem.Track(
-                AudioItem(
-                    id = "yt_$videoId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subtitle.ifBlank { artist },
-                    artistOrAuthor = artist,
-                    artistId = subArtist.second,
-                    artworkUrl = art,
-                    streamUrl = "onecast://yt/$videoId",
-                    codec = "Opus",
-                ),
-            )
+            return ParsedItem.Track(ytTrack(videoId, title, subtitle.ifBlank { artist }, artist, subArtist.second, art))
         }
         if (!browseId.isNullOrBlank() && browseId.startsWith("UC")) {
             return ParsedItem.Artist(

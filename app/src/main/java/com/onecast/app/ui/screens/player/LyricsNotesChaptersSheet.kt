@@ -67,17 +67,11 @@ private val TABS = listOf("Lyrics", "Notes", "Chapters", "Bookmarks")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LyricsNotesChaptersSheet(
-    playback: PlaybackUiState,
-    lyrics: LyricsResult?,
-    chapters: List<Chapter>,
-    transcript: List<TranscriptCue>,
-    bookmarks: List<Bookmark>,
-    keepScreenOn: Boolean,
-    onSeekTo: (Long) -> Unit,
-    onTogglePlay: () -> Unit,
-    onDeleteBookmark: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
+    playback: PlaybackUiState, lyrics: LyricsResult?,
+    chapters: List<Chapter>, transcript: List<TranscriptCue>,
+    bookmarks: List<Bookmark>, keepScreenOn: Boolean,
+    onSeekTo: (Long) -> Unit, onTogglePlay: () -> Unit,
+    onDeleteBookmark: (String) -> Unit, onDismiss: () -> Unit,) {
     val item = playback.currentItem ?: return
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var syncOffsetMs by remember { mutableLongStateOf(0L) }

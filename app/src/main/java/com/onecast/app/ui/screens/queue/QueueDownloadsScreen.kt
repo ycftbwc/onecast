@@ -61,27 +61,16 @@ private val OFFLINE_TABS = listOf("Offline & Cache", "History")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QueueDownloadsScreen(
-    activeItemId: String?,
-    isPlaying: Boolean,
-    downloads: List<DownloadRecord>,
-    downloadedItems: List<AudioItem>,
-    history: List<HistoryEntry>,
-    stats: ListeningStats,
-    settings: AudioSettings,
-    streamCacheBytes: Long,
-    downloadCacheBytes: Long,
-    onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
-    onPlayById: (String) -> Unit,
-    onPlayHistoryItem: (HistoryEntry) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onLongPressById: (String) -> Unit,
-    onPauseDownload: (String) -> Unit,
-    onResumeDownload: (String) -> Unit,
-    onRemoveDownload: (String) -> Unit,
-    onClearStreamCache: () -> Unit,
-) {
+    activeItemId: String?, isPlaying: Boolean,
+    downloads: List<DownloadRecord>, downloadedItems: List<AudioItem>,
+    history: List<HistoryEntry>, stats: ListeningStats,
+    settings: AudioSettings, streamCacheBytes: Long,
+    downloadCacheBytes: Long, onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit, onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onPlayById: (String) -> Unit, onPlayHistoryItem: (HistoryEntry) -> Unit,
+    onOpenMenu: (AudioItem) -> Unit, onLongPressById: (String) -> Unit,
+    onPauseDownload: (String) -> Unit, onResumeDownload: (String) -> Unit,
+    onRemoveDownload: (String) -> Unit, onClearStreamCache: () -> Unit,) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     LazyColumn(

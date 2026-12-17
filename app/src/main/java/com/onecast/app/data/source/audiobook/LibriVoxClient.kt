@@ -11,7 +11,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 @Serializable
 data class LibriVoxResponse(
@@ -165,11 +164,6 @@ class LibriVoxClient(private val httpClient: OkHttpClient) {
         fetchAndParse(apiUrl("id" to bookId.removePrefix("lv_"))).firstOrNull()
     }
 
-    private fun fetchAndParse(url: String): List<CollectionDetail> {
-        val req = Request.Builder().url(url).build()
-        val body = runCatching {
-            httpClient.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
-        }.getOrNull() ?: return emptyList()
-        return LibriVoxParser.parseBooksJson(body)
-    }
+    private fun fetchAndParse(url: String): List<CollectionDetail> =
+        NetworkModule.fetchText(httpClient, url)?.let { LibriVoxParser.parseBooksJson(it) }.orEmpty()
 }

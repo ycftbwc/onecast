@@ -65,24 +65,15 @@ private val LIBRARY_FILTERS = listOf("All", "Playlists", "Stations", "Shows", "B
 
 @Composable
 fun LibraryScreen(
-    likedItems: List<AudioItem>,
-    savedStations: List<AudioItem>,
-    subscribedCollections: List<CollectionItem>,
-    downloadedItems: List<AudioItem>,
-    recordings: List<AudioItem>,
-    localAudio: List<AudioItem>,
-    activeItemId: String?,
-    isPlaying: Boolean,
-    onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onOpenAddUrl: () -> Unit,
-    onOpenLocalFolderPicker: () -> Unit,
-    onOpenCreatePlaylist: () -> Unit,
-    onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
-    onOpenCollection: (CollectionItem) -> Unit,
-    onOpenMenu: (AudioItem) -> Unit,
-    onDownloadItem: (AudioItem) -> Unit,
-) {
+    likedItems: List<AudioItem>, savedStations: List<AudioItem>,
+    subscribedCollections: List<CollectionItem>, downloadedItems: List<AudioItem>,
+    recordings: List<AudioItem>, localAudio: List<AudioItem>,
+    activeItemId: String?, isPlaying: Boolean,
+    onSearchClick: () -> Unit, onSettingsClick: () -> Unit,
+    onOpenAddUrl: () -> Unit, onOpenLocalFolderPicker: () -> Unit,
+    onOpenCreatePlaylist: () -> Unit, onPlayItem: (AudioItem, List<AudioItem>) -> Unit,
+    onOpenCollection: (CollectionItem) -> Unit, onOpenMenu: (AudioItem) -> Unit,
+    onDownloadItem: (AudioItem) -> Unit,) {
     var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
     var activePlaylistTag by remember { mutableStateOf("") }
 

@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 @Serializable
 internal data class JsonChaptersDoc(val chapters: List<JsonChapterDto> = emptyList())
@@ -110,9 +109,5 @@ class TranscriptChapterClient(private val httpClient: OkHttpClient) {
         TranscriptParser.parseTranscript(raw)
     }
 
-    private fun getText(url: String): String? = runCatching {
-        httpClient.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (r.isSuccessful) r.body?.string() else null
-        }
-    }.getOrNull()
+    private fun getText(url: String): String? = NetworkModule.fetchText(httpClient, url)
 }
