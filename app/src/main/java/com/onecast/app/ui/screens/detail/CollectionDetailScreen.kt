@@ -272,8 +272,7 @@ private fun HeroAction(icon: ImageVector, contentDescription: String, tint: Colo
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = CircleShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.size(48.dp),
-        onClick = onClick,
+        modifier = Modifier.size(48.dp).clickable(onClick = onClick),
     ) {
         Icon(icon, contentDescription, tint = tint ?: LocalContentColor.current, modifier = Modifier.padding(12.dp))
     }
