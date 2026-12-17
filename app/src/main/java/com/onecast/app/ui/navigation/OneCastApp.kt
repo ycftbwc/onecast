@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -178,10 +179,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             viewModel.addLocalFolderUri(uri.toString())
         }
@@ -235,6 +233,22 @@ fun OneCastApp(viewModel: OneCastViewModel) {
         context.startActivity(Intent.createChooser(sendIntent, "Share audio"))
     }
 
+    val selectTab: (AppTab) -> Unit = { tab ->
+        showCollectionDetail = false
+        showArtistDetail = false
+        currentTab = tab
+        if (tab == AppTab.OFFLINE) viewModel.refreshCacheSizes()
+    }
+
+    val tabIcon: (AppTab) -> ImageVector = { tab ->
+        when (tab) {
+            AppTab.HOME -> Icons.Rounded.Home
+            AppTab.DISCOVER -> Icons.Rounded.Explore
+            AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
+            AppTab.OFFLINE -> Icons.Rounded.DownloadForOffline
+        }
+    }
+
     OneCastTheme(themeMode = settings.themeMode) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 600.dp
@@ -247,22 +261,10 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                         modifier = Modifier.fillMaxHeight(),
                     ) {
                         AppTab.entries.forEach { tab ->
-                            val selected = !showCollectionDetail && !showArtistDetail && currentTab == tab
-                            val icon = when (tab) {
-                                AppTab.HOME -> Icons.Rounded.Home
-                                AppTab.DISCOVER -> Icons.Rounded.Explore
-                                AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
-                                AppTab.OFFLINE -> Icons.Rounded.DownloadForOffline
-                            }
                             NavigationRailItem(
-                                selected = selected,
-                                onClick = {
-                                    showCollectionDetail = false
-                                    showArtistDetail = false
-                                    currentTab = tab
-                                    if (tab == AppTab.OFFLINE) viewModel.refreshCacheSizes()
-                                },
-                                icon = { Icon(icon, tab.label) },
+                                selected = !showCollectionDetail && !showArtistDetail && currentTab == tab,
+                                onClick = { selectTab(tab) },
+                                icon = { Icon(tabIcon(tab), tab.label) },
                                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = CrimsonPrimary,
@@ -310,22 +312,10 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                                         tonalElevation = 0.dp,
                                     ) {
                                         AppTab.entries.forEach { tab ->
-                                            val selected = !showCollectionDetail && !showArtistDetail && currentTab == tab
-                                            val icon = when (tab) {
-                                                AppTab.HOME -> Icons.Rounded.Home
-                                                AppTab.DISCOVER -> Icons.Rounded.Explore
-                                                AppTab.LIBRARY -> Icons.Rounded.LibraryMusic
-                                                AppTab.OFFLINE -> Icons.Rounded.DownloadForOffline
-                                            }
                                             NavigationBarItem(
-                                                selected = selected,
-                                                onClick = {
-                                                    showCollectionDetail = false
-                                                    showArtistDetail = false
-                                                    currentTab = tab
-                                                    if (tab == AppTab.OFFLINE) viewModel.refreshCacheSizes()
-                                                },
-                                                icon = { Icon(icon, tab.label) },
+                                                selected = !showCollectionDetail && !showArtistDetail && currentTab == tab,
+                                                onClick = { selectTab(tab) },
+                                                icon = { Icon(tabIcon(tab), tab.label) },
                                                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                                 colors = NavigationBarItemDefaults.colors(
                                                     selectedIconColor = CrimsonPrimary,

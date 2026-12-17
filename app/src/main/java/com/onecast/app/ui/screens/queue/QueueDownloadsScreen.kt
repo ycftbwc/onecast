@@ -48,9 +48,9 @@ import com.onecast.app.core.model.DownloadState
 import com.onecast.app.core.model.HistoryEntry
 import com.onecast.app.core.model.ListeningStats
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.audioItems
 import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -91,19 +91,11 @@ fun QueueDownloadsScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
-            OneCastTopBar(
-                title = "Offline",
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
-            )
+            OneCastTopBar(title = "Offline", onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
         }
 
         item(key = "tabs") {
-            FilterChipStrip(
-                options = OFFLINE_TABS,
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-            )
+            FilterChipStrip(options = OFFLINE_TABS, selectedIndex = selectedTab, onSelect = { selectedTab = it })
             Spacer(Modifier.height(14.dp))
         }
 
@@ -122,11 +114,7 @@ fun QueueDownloadsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Offline Cache & Downloads", style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        "Wi-Fi: ${settings.wifiQuality.shortLabel} · Cellular: ${settings.cellularQuality.shortLabel}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Text("Wi-Fi: ${settings.wifiQuality.shortLabel} · Cellular: ${settings.cellularQuality.shortLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(
                                     formatBytes(streamCacheBytes + downloadCacheBytes),
@@ -135,11 +123,7 @@ fun QueueDownloadsScreen(
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                "100% cached audio is auto-saved offline. Recordings: Music/OneCast/Recordings/ · Downloads: App offline storage.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text("100% cached audio is auto-saved offline. Recordings: Music/OneCast/Recordings/ · Downloads: App offline storage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -158,14 +142,7 @@ fun QueueDownloadsScreen(
                 }
 
                 items(downloads, key = { "dl_${it.itemId}" }) { rec ->
-                    DownloadRecordRow(
-                        record = rec,
-                        onOpen = { onPlayById(rec.itemId) },
-                        onLongPress = { onLongPressById(rec.itemId) },
-                        onPause = { onPauseDownload(rec.itemId) },
-                        onResume = { onResumeDownload(rec.itemId) },
-                        onRemove = { onRemoveDownload(rec.itemId) },
-                    )
+                    DownloadRecordRow(record = rec, onOpen = { onPlayById(rec.itemId) }, onLongPress = { onLongPressById(rec.itemId) }, onPause = { onPauseDownload(rec.itemId) }, onResume = { onResumeDownload(rec.itemId) }, onRemove = { onRemoveDownload(rec.itemId) })
                 }
 
                 if (downloadedItems.isNotEmpty()) {
@@ -176,15 +153,7 @@ fun QueueDownloadsScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
-                    items(downloadedItems, key = { "off_${it.id}" }) { item ->
-                        AudioItemRow(
-                            item = item,
-                            isPlayingNow = isPlaying,
-                            isActiveItem = item.id == activeItemId,
-                            onClick = { onPlayItem(item, downloadedItems) },
-                            onMenuClick = { onOpenMenu(item) },
-                        )
-                    }
+                    audioItems(list = downloadedItems, keyPrefix = "off", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, downloadedItems) }, onMenu = onOpenMenu)
                 } else if (downloads.isEmpty()) {
                     item(key = "empty_offline") {
                         Text(
@@ -230,11 +199,7 @@ fun QueueDownloadsScreen(
                             Text(h.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        Text(
-                            h.mediaType.name.lowercase().replaceFirstChar { it.uppercase() },
-                            style = MonoTabularStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(h.mediaType.name.lowercase().replaceFirstChar { it.uppercase() }, style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

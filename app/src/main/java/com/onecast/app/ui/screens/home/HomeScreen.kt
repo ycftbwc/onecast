@@ -48,13 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.CollectionItem
 import com.onecast.app.core.model.MediaType
 import com.onecast.app.ui.HomeUiState
 import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
 import com.onecast.app.ui.components.FilterChipStrip
 import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.audioItems
 import com.onecast.app.ui.components.formatDuration
 import com.onecast.app.ui.theme.CrimsonContainer
 import com.onecast.app.ui.theme.CrimsonPrimary
@@ -100,20 +99,11 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "topbar") {
-            OneCastTopBar(
-                title = "onecast",
-                showBrandMark = true,
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
-            )
+            OneCastTopBar(title = "onecast", showBrandMark = true, onSearchClick = onSearchClick, onSettingsClick = onSettingsClick)
         }
 
         item(key = "filters") {
-            FilterChipStrip(
-                options = HOME_FILTERS,
-                selectedIndex = selectedFilter,
-                onSelect = { selectedFilter = it },
-            )
+            FilterChipStrip(options = HOME_FILTERS, selectedIndex = selectedFilter, onSelect = { selectedFilter = it })
             Spacer(Modifier.height(18.dp))
         }
 
@@ -130,11 +120,7 @@ fun HomeScreen(
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("Your shelf is ready", style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Nothing is pre-loaded or pushed here. Search music, browse live radio or audiobooks, paste a feed URL, or scan local folders — everything you play or pin stays yours.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text("Nothing is pre-loaded or pushed here. Search music, browse live radio or audiobooks, paste a feed URL, or scan local folders — everything you play or pin stays yours.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(16.dp))
                         Button(
                             onClick = onNavigateDirectory,
@@ -225,11 +211,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(inProgress, key = { "cont_${it.id}" }) { item ->
-                        ContinueCard(
-                            item = item,
-                            onClick = { onPlayItem(item, inProgress) },
-                            onLongClick = { onOpenMenu(item) },
-                        )
+                        ContinueCard(item = item, onClick = { onPlayItem(item, inProgress) }, onLongClick = { onOpenMenu(item) })
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -267,16 +249,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(6.dp))
             }
-            items(recent, key = { "rec_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, recent) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            audioItems(list = recent, keyPrefix = "rec", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, recent) }, onMenu = onOpenMenu, onDownload = onDownloadItem)
         }
 
         if (liked.isNotEmpty()) {
@@ -289,16 +262,7 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            items(liked.take(12), key = { "lk_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, liked) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            audioItems(list = liked.take(12), keyPrefix = "lk", isPlaying = isPlaying, activeItemId = activeItemId, onPlay = { onPlayItem(it, liked) }, onMenu = onOpenMenu, onDownload = onDownloadItem)
         }
     }
 }
@@ -335,13 +299,7 @@ private fun PinnedShelfTile(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = item.artistOrAuthor.ifBlank { item.subtitle },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(text = item.artistOrAuthor.ifBlank { item.subtitle }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -370,11 +328,7 @@ private fun ContinueCard(
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}",
-                        style = MonoTabularStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}", style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -388,46 +342,5 @@ private fun ContinueCard(
                     .clip(RoundedCornerShape(2.dp)),
             )
         }
-    }
-}
-
-@Composable
-fun CollectionSquareCard(
-    collection: CollectionItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .width(146.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-    ) {
-        ArtworkImage(
-            url = collection.artworkUrl,
-            mediaType = collection.mediaType,
-            contentDescription = collection.title,
-            modifier = Modifier.size(146.dp),
-            cornerRadius = 10.dp,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = collection.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val cardMeta = when {
-            collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
-                if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
-            else -> collection.subtitle.ifBlank { collection.author }
-        }
-        Text(
-            text = cardMeta,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

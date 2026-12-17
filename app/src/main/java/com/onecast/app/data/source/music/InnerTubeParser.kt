@@ -149,18 +149,7 @@ object InnerTubeParser {
         val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val hlsList = if (hlsUrl != null) {
             listOf(
-                ResolvedStream(
-                    url = hlsUrl,
-                    mimeType = "application/x-mpegURL",
-                    bitrateKbps = 128,
-                    userAgent = userAgent,
-                    loudnessDb = loudnessDb,
-                    durationMs = videoDurationMs,
-                    author = author,
-                    channelId = channelId,
-                    isHls = true,
-                    expiresAtMs = expMs,
-                ),
+                ResolvedStream(url = hlsUrl, mimeType = "application/x-mpegURL", bitrateKbps = 128, userAgent = userAgent, loudnessDb = loudnessDb, durationMs = videoDurationMs, author = author, channelId = channelId, isHls = true, expiresAtMs = expMs),
             )
         } else {
             emptyList()
@@ -545,27 +534,14 @@ object InnerTubeParser {
 
         if (!browseId.isNullOrBlank() && browseId.startsWith("UC")) {
             return ParsedItem.Artist(
-                ArtistSummary(
-                    id = browseId,
-                    name = title,
-                    subtitle = subLine.ifBlank { "Artist" },
-                    artworkUrl = art,
-                ),
+                ArtistSummary(id = browseId, name = title, subtitle = subLine.ifBlank { "Artist" }, artworkUrl = art),
             )
         }
 
         if (!browseId.isNullOrBlank() && (browseId.startsWith("MPREb_") || browseId.startsWith("VL") || browseId.startsWith("OLAK"))) {
             val colOwner = artistFromRuns.first.ifBlank { parsedArtistFromText }
             return ParsedItem.Col(
-                CollectionItem(
-                    id = "ytcol_$browseId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subLine.ifBlank { colOwner },
-                    author = colOwner,
-                    artworkUrl = art,
-                    sourceUrl = browseId,
-                ),
+                CollectionItem(id = "ytcol_$browseId", mediaType = MediaType.MUSIC, title = title, subtitle = subLine.ifBlank { colOwner }, author = colOwner, artworkUrl = art, sourceUrl = browseId),
             )
         }
         return null
@@ -585,41 +561,18 @@ object InnerTubeParser {
         if (!videoId.isNullOrBlank()) {
             val artist = subArtist.first.ifBlank { subParts.firstOrNull().orEmpty().ifBlank { "Music" } }
             return ParsedItem.Track(
-                AudioItem(
-                    id = "yt_$videoId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subtitle.ifBlank { artist },
-                    artistOrAuthor = artist,
-                    artistId = subArtist.second,
-                    artworkUrl = art,
-                    streamUrl = "onecast://yt/$videoId",
-                    codec = "Opus",
-                ),
+                AudioItem(id = "yt_$videoId", mediaType = MediaType.MUSIC, title = title, subtitle = subtitle.ifBlank { artist }, artistOrAuthor = artist, artistId = subArtist.second, artworkUrl = art, streamUrl = "onecast://yt/$videoId", codec = "Opus"),
             )
         }
         if (!browseId.isNullOrBlank() && browseId.startsWith("UC")) {
             return ParsedItem.Artist(
-                ArtistSummary(
-                    id = browseId,
-                    name = title,
-                    subtitle = subtitle.ifBlank { "Artist" },
-                    artworkUrl = art,
-                ),
+                ArtistSummary(id = browseId, name = title, subtitle = subtitle.ifBlank { "Artist" }, artworkUrl = art),
             )
         }
         if (!browseId.isNullOrBlank()) {
             val owner = subArtist.first.ifBlank { firstNonLabelToken(subParts) }
             return ParsedItem.Col(
-                CollectionItem(
-                    id = "ytcol_$browseId",
-                    mediaType = MediaType.MUSIC,
-                    title = title,
-                    subtitle = subtitle.ifBlank { "Playlist / Album" },
-                    author = owner,
-                    artworkUrl = art,
-                    sourceUrl = browseId,
-                ),
+                CollectionItem(id = "ytcol_$browseId", mediaType = MediaType.MUSIC, title = title, subtitle = subtitle.ifBlank { "Playlist / Album" }, author = owner, artworkUrl = art, sourceUrl = browseId),
             )
         }
         return null

@@ -33,12 +33,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,11 +97,7 @@ fun CollectionDetailScreen(
             )
             if (col != null) {
                 IconButton(onClick = { onToggleSubscribe(col) }, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                        contentDescription = "Subscribe or Save",
-                        tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                    )
+                    Icon(imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = "Subscribe or Save", tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -123,12 +122,7 @@ fun CollectionDetailScreen(
                             cornerRadius = 14.dp,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = col.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Text(text = col.title, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(4.dp))
                         if (col.author.isNotBlank()) {
                             val canOpenOwner = col.mediaType == com.onecast.app.core.model.MediaType.MUSIC && onOpenArtist != null
@@ -147,13 +141,7 @@ fun CollectionDetailScreen(
                         }
                         if (col.subtitle.isNotBlank() && !col.subtitle.equals(col.author, ignoreCase = true)) {
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = col.subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Text(text = col.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (col.description.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
@@ -170,15 +158,7 @@ fun CollectionDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(48.dp),
-                                onClick = { if (detail != null) onDownloadAll(detail) },
-                            ) {
-                                Icon(Icons.Rounded.Download, "Download all", modifier = Modifier.padding(12.dp))
-                            }
+                            HeroAction(Icons.Rounded.Download, "Download all") { if (detail != null) onDownloadAll(detail) }
                             Button(
                                 onClick = { if (items.isNotEmpty()) onPlayAll(items) },
                                 enabled = items.isNotEmpty(),
@@ -194,20 +174,11 @@ fun CollectionDetailScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Play", style = MaterialTheme.typography.labelLarge)
                             }
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(48.dp),
-                                onClick = { onToggleSubscribe(col) },
-                            ) {
-                                Icon(
-                                    imageVector = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
-                                    contentDescription = "Save",
-                                    tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
+                            HeroAction(
+                                icon = if (col.isSubscribed) Icons.Rounded.Check else Icons.Rounded.Add,
+                                contentDescription = "Save",
+                                tint = if (col.isSubscribed) CrimsonPrimary else MaterialTheme.colorScheme.onSurface,
+                            ) { onToggleSubscribe(col) }
                         }
                     }
                 }
@@ -276,13 +247,7 @@ fun CollectionDetailScreen(
                                 }
                             }
                             if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = MonoTabularStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Text(text = meta, style = MonoTabularStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         if (isActive) {
@@ -298,5 +263,18 @@ fun CollectionDetailScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HeroAction(icon: ImageVector, contentDescription: String, tint: Color? = null, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(48.dp),
+        onClick = onClick,
+    ) {
+        Icon(icon, contentDescription, tint = tint ?: LocalContentColor.current, modifier = Modifier.padding(12.dp))
     }
 }

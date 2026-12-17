@@ -222,9 +222,7 @@ class UnifiedRepository(
         if (items.isNotEmpty()) {
             items.forEach { saveAudioItem(it) }
         }
-        queueDao.replaceQueue(
-            items.mapIndexed { idx, it -> QueueItemEntity(itemId = it.id, sortOrder = idx, isCurrent = idx == currentIndex) },
-        )
+        queueDao.replaceQueue(items.mapIndexed { idx, it -> QueueItemEntity(itemId = it.id, sortOrder = idx, isCurrent = idx == currentIndex) })
     }
 
     suspend fun markCachedAsDownloaded(item: AudioItem) = withContext(Dispatchers.IO) {
@@ -394,10 +392,7 @@ class UnifiedRepository(
         if (remote != null) {
             val mergedSongs = (remote.topSongs + localMatches).distinctBy { it.id }
             val art = remote.artworkUrl.ifBlank { localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty() }
-            remote.copy(
-                artworkUrl = art,
-                topSongs = mergedSongs,
-            )
+            remote.copy(artworkUrl = art, topSongs = mergedSongs)
         } else {
             ArtistDetail(
                 id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
