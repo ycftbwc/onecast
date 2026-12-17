@@ -34,4 +34,24 @@ class PlaylistParserTest {
         val xspf = "<playlist><trackList><track><location>https://radio.xspf/stream.ogg</location></track></trackList></playlist>"
         assertEquals("https://radio.xspf/stream.ogg", PlaylistParser.parse(xspf)[0].streamUrl)
     }
+    @Test
+    fun `playlist formats retain titles order and only accept lowercase http schemes`() {
+        val inputs = listOf(
+            "#EXTM3U\n#EXTINF:-1,First\nhttps://one\nftp://ignored\nhttp://two",
+            "[playlist]\nFile1=https://one\nTitle1=First\nFile2=ftp://ignored\nFile3=http://two",
+        )
+        inputs.forEach { input ->
+            val entries = PlaylistParser.parse(input, "Fallback")
+            assertEquals(listOf("https://one", "http://two"), entries.map { it.streamUrl })
+            assertEquals(listOf("First", "Fallback"), entries.map { it.title })
+        }
+        listOf(
+            "<ASX><ref href=' https://one '/><ref href='FTP://ignored'/><ref href='http://two'/></ASX>",
+            "<playlist><location> https://one </location><location>FTP://ignored</location><location>http://two</location></playlist>",
+        ).forEach { input ->
+            val entries = PlaylistParser.parse(input, "Fallback")
+            assertEquals(listOf("https://one", "http://two"), entries.map { it.streamUrl })
+            assertEquals(listOf("Fallback", "Fallback"), entries.map { it.title })
+        }
+    }
 }
