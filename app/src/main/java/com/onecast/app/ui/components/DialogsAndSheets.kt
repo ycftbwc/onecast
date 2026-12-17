@@ -414,7 +414,7 @@ fun AudioEffectsSheet(
 private fun ActionListItem(
     label: String,
     icon: ImageVector,
-    tint: Color = LocalContentColor.current,
+    tint: Color? = null,
     singleLine: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -422,7 +422,7 @@ private fun ActionListItem(
         headlineContent = {
             if (singleLine) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) else Text(label)
         },
-        leadingContent = { Icon(icon, null, tint = tint) },
+        leadingContent = { Icon(icon, null, tint = tint ?: LocalContentColor.current) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
