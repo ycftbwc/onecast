@@ -29,6 +29,7 @@ import com.onecast.app.playback.PlaybackUiState
 import com.onecast.app.playback.SleepTimerState
 import com.onecast.app.ui.components.formatDuration
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,30 +71,21 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     val settings: StateFlow<AudioSettings> = settingsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AudioSettings())
 
-    val likedItems: StateFlow<List<AudioItem>> = repo.likedItemsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val pinnedItems: StateFlow<List<AudioItem>> = repo.pinnedItemsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val recentItems: StateFlow<List<AudioItem>> = repo.recentItemsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val savedStations: StateFlow<List<AudioItem>> = repo.savedStationsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val downloadedItems: StateFlow<List<AudioItem>> = repo.downloadedItemsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val recordings: StateFlow<List<AudioItem>> = repo.recordingsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val localAudio: StateFlow<List<AudioItem>> = repo.localAudioFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val inProgressItems: StateFlow<List<AudioItem>> = repo.inProgressFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val subscribedCollections: StateFlow<List<CollectionItem>> = repo.subscribedCollectionsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val downloadRecords: StateFlow<List<DownloadRecord>> = downloads.downloadsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val history: StateFlow<List<HistoryEntry>> = repo.historyFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val stats: StateFlow<ListeningStats> = repo.statsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ListeningStats())
+    val likedItems: StateFlow<List<AudioItem>> = repo.likedItemsFlow.sharedState(emptyList())
+    val pinnedItems: StateFlow<List<AudioItem>> = repo.pinnedItemsFlow.sharedState(emptyList())
+    val recentItems: StateFlow<List<AudioItem>> = repo.recentItemsFlow.sharedState(emptyList())
+    val savedStations: StateFlow<List<AudioItem>> = repo.savedStationsFlow.sharedState(emptyList())
+    val downloadedItems: StateFlow<List<AudioItem>> = repo.downloadedItemsFlow.sharedState(emptyList())
+    val recordings: StateFlow<List<AudioItem>> = repo.recordingsFlow.sharedState(emptyList())
+    val localAudio: StateFlow<List<AudioItem>> = repo.localAudioFlow.sharedState(emptyList())
+    val inProgressItems: StateFlow<List<AudioItem>> = repo.inProgressFlow.sharedState(emptyList())
+    val subscribedCollections: StateFlow<List<CollectionItem>> = repo.subscribedCollectionsFlow.sharedState(emptyList())
+    val downloadRecords: StateFlow<List<DownloadRecord>> = downloads.downloadsFlow.sharedState(emptyList())
+    val history: StateFlow<List<HistoryEntry>> = repo.historyFlow.sharedState(emptyList())
+    val stats: StateFlow<ListeningStats> = repo.statsFlow.sharedState(ListeningStats())
+
+    private fun <T> Flow<T>.sharedState(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initial)
 
     // Strictly user-curated Home state — zero unsolicited or hardcoded recommendations
     val homeState: StateFlow<HomeUiState> = combine(
@@ -281,25 +273,15 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun getItemById(itemId: String): AudioItem? = repo.getItemById(itemId)
 
-    fun playItemById(itemId: String) {
+    fun playItemById(itemId: String) = playSavedItem(itemId, "Item not available for playback")
+
+    fun playHistoryEntry(entry: HistoryEntry) =
+        playSavedItem(entry.itemId, "Playback link unavailable for '${entry.title}'")
+
+    private fun playSavedItem(itemId: String, unavailableMessage: String) {
         viewModelScope.launch {
             val found = repo.getItemById(itemId)
-            if (found != null) {
-                playItem(found)
-            } else {
-                _snackbarMessage.value = "Item not available for playback"
-            }
-        }
-    }
-
-    fun playHistoryEntry(entry: HistoryEntry) {
-        viewModelScope.launch {
-            val found = repo.getItemById(entry.itemId)
-            if (found != null) {
-                playItem(found)
-            } else {
-                _snackbarMessage.value = "Playback link unavailable for '${entry.title}'"
-            }
+            if (found != null) playItem(found) else _snackbarMessage.value = unavailableMessage
         }
     }
 
