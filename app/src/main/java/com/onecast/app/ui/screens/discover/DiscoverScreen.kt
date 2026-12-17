@@ -272,6 +272,7 @@ fun DiscoverScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DirectoryGroup(title: String, options: List<String>, onBrowse: (String) -> Unit) {
     Spacer(Modifier.height(14.dp))
