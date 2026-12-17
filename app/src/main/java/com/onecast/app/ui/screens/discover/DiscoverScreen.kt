@@ -257,7 +257,6 @@ fun DiscoverScreen(
     }
 }
 
-@Composable
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DirectoryGroup(label: String, kind: String, options: List<String>, onBrowse: (String, String) -> Unit) {
