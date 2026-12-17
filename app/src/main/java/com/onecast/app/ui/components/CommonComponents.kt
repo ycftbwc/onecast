@@ -126,7 +126,7 @@ fun LazyListScope.audioItems(
     onMenu: (AudioItem) -> Unit,
     onDownload: ((AudioItem) -> Unit)? = null,
 ) = items(list, key = { "${keyPrefix}_${it.id}" }) { item ->
-    val downloadClick: ((AudioItem) -> Unit)? = onDownload?.let { cb -> { cb(item) } }
+    val downloadClick: (() -> Unit)? = onDownload?.let { cb -> { cb(item) } }
     AudioItemRow(item = item, isPlayingNow = isPlaying, isActiveItem = item.id == activeItemId, onClick = { onPlay(item) }, onMenuClick = { onMenu(item) }, onDownloadClick = downloadClick)
 }
 
