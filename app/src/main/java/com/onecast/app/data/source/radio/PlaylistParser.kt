@@ -6,6 +6,13 @@ data class ParsedStreamEntry(
 )
 
 object PlaylistParser {
+    private fun isHttp(url: String) = url.startsWith("http://") || url.startsWith("https://")
+
+    private fun parsedEntries(text: String, regex: Regex, fallbackTitle: String) =
+        regex.findAll(text).mapNotNull { match ->
+            match.groupValues[1].trim().takeIf(::isHttp)?.let { ParsedStreamEntry(fallbackTitle, it) }
+        }.toList()
+
     fun parse(content: String, fallbackTitle: String = "Radio Stream"): List<ParsedStreamEntry> {
         val trimmed = content.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -27,7 +34,7 @@ object PlaylistParser {
             if (line.startsWith("#EXTINF:", ignoreCase = true)) {
                 val afterComma = line.substringAfter(",", "").trim()
                 if (afterComma.isNotBlank()) nextTitle = afterComma
-            } else if (!line.startsWith("#") && (line.startsWith("http://") || line.startsWith("https://"))) {
+            } else if (!line.startsWith("#") && isHttp(line)) {
                 entries.add(ParsedStreamEntry(title = nextTitle, streamUrl = line))
                 nextTitle = fallbackTitle
             }
@@ -51,33 +58,14 @@ object PlaylistParser {
                     titles[key.substring(5)] = value
             }
         }
-        return files.entries
-            .filter { it.value.startsWith("http://") || it.value.startsWith("https://") }
-            .map { (idx, url) ->
-                ParsedStreamEntry(
-                    title = titles[idx]?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                    streamUrl = url,
-                )
-            }
+        return files.mapNotNull { (idx, url) ->
+            if (isHttp(url)) ParsedStreamEntry(titles[idx]?.takeIf(String::isNotBlank) ?: fallbackTitle, url) else null
+        }
     }
 
-    private fun parseAsx(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
-        val regex = Regex("<ref[^>]+href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
-        return regex.findAll(text).mapNotNull { m ->
-            val url = m.groupValues[1].trim()
-            if (url.startsWith("http://") || url.startsWith("https://")) {
-                ParsedStreamEntry(title = fallbackTitle, streamUrl = url)
-            } else null
-        }.toList()
-    }
+    private fun parseAsx(text: String, fallbackTitle: String) =
+        parsedEntries(text, Regex("<ref[^>]+href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE), fallbackTitle)
 
-    private fun parseXspf(text: String, fallbackTitle: String): List<ParsedStreamEntry> {
-        val locRegex = Regex("<location>([^<]+)</location>", RegexOption.IGNORE_CASE)
-        return locRegex.findAll(text).mapNotNull { m ->
-            val url = m.groupValues[1].trim()
-            if (url.startsWith("http://") || url.startsWith("https://")) {
-                ParsedStreamEntry(title = fallbackTitle, streamUrl = url)
-            } else null
-        }.toList()
-    }
+    private fun parseXspf(text: String, fallbackTitle: String) =
+        parsedEntries(text, Regex("<location>([^<]+)</location>", RegexOption.IGNORE_CASE), fallbackTitle)
 }
