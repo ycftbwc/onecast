@@ -1,19 +1,13 @@
 package com.onecast.app.data.source.podcast
-
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.CollectionItem
-import com.onecast.app.core.model.MediaType
+import com.onecast.app.core.model.AudioItem; import com.onecast.app.core.model.CollectionItem; import com.onecast.app.core.model.MediaType
 import org.w3c.dom.Element
-
 data class OpmlEntry(
     val title: String,
     val feedUrl: String,
 )
-
 object OpmlManager {
     fun parseOpml(xmlContent: String): List<OpmlEntry> {
         val doc = XmlHelper.parseSafe(xmlContent) ?: return emptyList()
-
         val outlines = doc.getElementsByTagName("outline")
         val entries = mutableListOf<OpmlEntry>()
         val seen = hashSetOf<String>()
@@ -26,7 +20,6 @@ object OpmlManager {
         }
         return entries
     }
-
     fun exportOpml(collections: List<CollectionItem>): String {
         val podcasts = collections.filter { it.mediaType == MediaType.PODCAST && it.sourceUrl.isNotBlank() }
         val sb = StringBuilder()
@@ -43,7 +36,6 @@ object OpmlManager {
         sb.appendLine("</opml>")
         return sb.toString()
     }
-
     fun exportM3u(items: List<AudioItem>): String {
         val sb = StringBuilder("#EXTM3U\n")
         for (item in items) {
@@ -53,10 +45,5 @@ object OpmlManager {
         }
         return sb.toString()
     }
-
-    private fun escapeXml(input: String): String = input
-        .replace("&", "&amp;")
-        .replace("\"", "&quot;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
+    private fun escapeXml(input: String): String = input.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 }

@@ -1,67 +1,25 @@
 package com.onecast.app.ui.screens.home
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddLink
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.CollectionItem
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.ui.HomeUiState
-import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
-import com.onecast.app.ui.components.FilterChipStrip
-import com.onecast.app.ui.components.OneCastTopBar
-import com.onecast.app.ui.components.formatDuration
-import com.onecast.app.ui.theme.CrimsonContainer
-import com.onecast.app.ui.theme.CrimsonPrimary
-import com.onecast.app.ui.theme.MonoTabularStyle
-
+import androidx.compose.foundation.BorderStroke; import androidx.compose.foundation.ExperimentalFoundationApi; import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable; import androidx.compose.foundation.combinedClickable; import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column; import androidx.compose.foundation.layout.PaddingValues; import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer; import androidx.compose.foundation.layout.fillMaxSize; import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height; import androidx.compose.foundation.layout.heightIn; import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size; import androidx.compose.foundation.layout.width; import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow; import androidx.compose.foundation.lazy.items; import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons; import androidx.compose.material.icons.rounded.AddLink; import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.FolderOpen; import androidx.compose.material.icons.rounded.PlayArrow; import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.Button; import androidx.compose.material3.ButtonDefaults; import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator; import androidx.compose.material3.MaterialTheme; import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface; import androidx.compose.material3.Text; import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue; import androidx.compose.runtime.mutableIntStateOf; import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue; import androidx.compose.ui.Alignment; import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip; import androidx.compose.ui.graphics.Color; import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow; import androidx.compose.ui.unit.dp; import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.CollectionItem; import com.onecast.app.core.model.MediaType; import com.onecast.app.ui.HomeUiState
+import com.onecast.app.ui.components.ArtworkImage; import com.onecast.app.ui.components.AudioItemEntries; import com.onecast.app.ui.components.FilterChipStrip
+import com.onecast.app.ui.components.OneCastTopBar; import com.onecast.app.ui.components.collectionMetaLine; import com.onecast.app.ui.components.formatDuration
+import com.onecast.app.ui.theme.CrimsonContainer; import com.onecast.app.ui.theme.CrimsonPrimary; import com.onecast.app.ui.theme.MonoTabularStyle
 private val HOME_FILTERS = listOf("All", "Music", "Radio", "Podcasts", "Books", "Offline")
-
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -77,7 +35,6 @@ fun HomeScreen(
     onNavigateDirectory: () -> Unit,
 ) {
     var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
-
     fun matchesFilter(item: AudioItem): Boolean = when (selectedFilter) {
         1 -> item.mediaType == MediaType.MUSIC || item.mediaType == MediaType.LOCAL
         2 -> item.mediaType == MediaType.RADIO || item.mediaType == MediaType.RECORDING
@@ -86,28 +43,16 @@ fun HomeScreen(
         5 -> item.isDownloaded
         else -> true
     }
-
     val pinned = state.pinnedItems.filter(::matchesFilter)
     val inProgress = state.continueListening.filter(::matchesFilter)
     val recent = state.recentItems.filter(::matchesFilter)
     val liked = state.likedItems.filter(::matchesFilter)
     val hasAnyContent = pinned.isNotEmpty() || inProgress.isNotEmpty() || recent.isNotEmpty() || liked.isNotEmpty()
-
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item(key = "topbar") {
-            OneCastTopBar(
-                title = "onecast",
-                showBrandMark = true,
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
-            )
-        }
-
+        item(key = "topbar") { OneCastTopBar(title = "onecast", showBrandMark = true, onSearchClick = onSearchClick, onSettingsClick = onSettingsClick) }
         item(key = "filters") {
             FilterChipStrip(
                 options = HOME_FILTERS,
@@ -116,16 +61,13 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(18.dp))
         }
-
         if (!hasAnyContent) {
             item(key = "empty_curate") {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("Your shelf is ready", style = MaterialTheme.typography.headlineSmall)
@@ -168,13 +110,10 @@ fun HomeScreen(
                 }
             }
         }
-
         if (pinned.isNotEmpty()) {
             item(key = "pinned_h") {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.PushPin, null, tint = CrimsonPrimary, modifier = Modifier.size(18.dp))
@@ -209,7 +148,6 @@ fun HomeScreen(
                 Spacer(Modifier.height(22.dp))
             }
         }
-
         if (inProgress.isNotEmpty()) {
             item(key = "continue_header") {
                 Text(
@@ -235,13 +173,10 @@ fun HomeScreen(
                 Spacer(Modifier.height(22.dp))
             }
         }
-
         if (recent.isNotEmpty()) {
             item(key = "recent_header") {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -267,18 +202,8 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(6.dp))
             }
-            items(recent, key = { "rec_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, recent) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            AudioItemEntries(recent, "rec", activeItemId, isPlaying, onPlayItem, onOpenMenu, onDownloadItem)
         }
-
         if (liked.isNotEmpty()) {
             item(key = "liked_header") {
                 Spacer(Modifier.height(16.dp))
@@ -289,20 +214,10 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            items(liked.take(12), key = { "lk_${it.id}" }) { item ->
-                AudioItemRow(
-                    item = item,
-                    isPlayingNow = isPlaying,
-                    isActiveItem = item.id == activeItemId,
-                    onClick = { onPlayItem(item, liked) },
-                    onMenuClick = { onOpenMenu(item) },
-                    onDownloadClick = { onDownloadItem(item) },
-                )
-            }
+            AudioItemEntries(liked.take(12), "lk", activeItemId, isPlaying, onPlayItem, onOpenMenu, onDownloadItem, queue = liked)
         }
     }
 }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PinnedShelfTile(
@@ -316,10 +231,7 @@ private fun PinnedShelfTile(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (isActive) CrimsonPrimary else MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -346,7 +258,6 @@ private fun PinnedShelfTile(
         }
     }
 }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueCard(
@@ -359,10 +270,7 @@ private fun ContinueCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .width(248.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier.width(248.dp).clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,15 +290,11 @@ private fun ContinueCard(
                 progress = { progress },
                 color = CrimsonContainer,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
             )
         }
     }
 }
-
 @Composable
 fun CollectionSquareCard(
     collection: CollectionItem,
@@ -398,10 +302,7 @@ fun CollectionSquareCard(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .width(146.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+        modifier = modifier.width(146.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
     ) {
         ArtworkImage(
             url = collection.artworkUrl,
@@ -417,13 +318,8 @@ fun CollectionSquareCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val cardMeta = when {
-            collection.author.isNotBlank() && !collection.subtitle.contains(collection.author, ignoreCase = true) ->
-                if (collection.subtitle.isNotBlank()) "${collection.author} · ${collection.subtitle}" else collection.author
-            else -> collection.subtitle.ifBlank { collection.author }
-        }
         Text(
-            text = cardMeta,
+            text = collectionMetaLine(collection),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

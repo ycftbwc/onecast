@@ -1,18 +1,9 @@
 package com.onecast.app.data.source.music
-
-import com.onecast.app.core.model.LyricsLine
-import com.onecast.app.core.model.LyricsResult
-import com.onecast.app.core.network.NetworkModule
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
-
+import com.onecast.app.core.model.LyricsLine; import com.onecast.app.core.model.LyricsResult; import com.onecast.app.core.network.NetworkModule
+import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.withContext; import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl; import okhttp3.OkHttpClient; import okhttp3.Request
 object LrcParser {
     private val TIMESTAMP_REGEX = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]")
-
     fun parse(lrcContent: String?): List<LyricsLine> {
         if (lrcContent.isNullOrBlank()) return emptyList()
         val result = mutableListOf<LyricsLine>()
@@ -36,7 +27,6 @@ object LrcParser {
         }
         return result.sortedBy { it.timeMs }
     }
-
     fun activeLineIndex(lines: List<LyricsLine>, positionMs: Long, offsetMs: Long = 0L): Int {
         if (lines.isEmpty()) return -1
         val adjusted = positionMs + offsetMs
@@ -55,7 +45,6 @@ object LrcParser {
         return ans
     }
 }
-
 @Serializable
 internal data class LrclibDto(
     val id: Long = 0,
@@ -65,30 +54,17 @@ internal data class LrclibDto(
     val syncedLyrics: String? = null,
     val instrumental: Boolean = false,
 )
-
 class LrclibClient(private val httpClient: OkHttpClient) {
     suspend fun fetchLyrics(title: String, artist: String, durationSec: Int): LyricsResult? = withContext(Dispatchers.IO) {
         val cleanTitle = title.replace(Regex("\\(.*?\\)|\\[.*?\\]"), "").trim().ifBlank { title }
         val cleanArtist = artist.substringBefore(",").substringBefore("&").trim().ifBlank { artist }
-
-        val getUrl = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", cleanTitle)
-            .addQueryParameter("artist_name", cleanArtist)
-            .apply { if (durationSec > 0) addQueryParameter("duration", durationSec.toString()) }
-            .build()
+        val getUrl = "https://lrclib.net/api/get".toHttpUrl().newBuilder().addQueryParameter("track_name", cleanTitle).addQueryParameter("artist_name", cleanArtist).apply { if (durationSec > 0) addQueryParameter("duration", durationSec.toString()) }.build()
         executeSingle(getUrl.toString())?.let { return@withContext it }
-
-        val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", "$cleanArtist $cleanTitle".trim())
-            .build()
+        val searchUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder().addQueryParameter("q", "$cleanArtist $cleanTitle".trim()).build()
         executeSearch(searchUrl.toString())
     }
-
     private fun executeSingle(url: String): LyricsResult? {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", NetworkModule.USER_AGENT)
-            .build()
+        val req = Request.Builder().url(url).header("User-Agent", NetworkModule.USER_AGENT).build()
         return runCatching {
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
@@ -98,12 +74,8 @@ class LrclibClient(private val httpClient: OkHttpClient) {
             }
         }.getOrNull()
     }
-
     private fun executeSearch(url: String): LyricsResult? {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", NetworkModule.USER_AGENT)
-            .build()
+        val req = Request.Builder().url(url).header("User-Agent", NetworkModule.USER_AGENT).build()
         return runCatching {
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
@@ -114,7 +86,6 @@ class LrclibClient(private val httpClient: OkHttpClient) {
             }
         }.getOrNull()
     }
-
     private fun LrclibDto.toResult(): LyricsResult? {
         val synced = LrcParser.parse(syncedLyrics)
         val plain = plainLyrics.orEmpty().trim()

@@ -1,12 +1,6 @@
 package com.onecast.app.core.database
-
-import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-
+import android.content.Context; import androidx.room.Database; import androidx.room.Room
+import androidx.room.RoomDatabase; import androidx.room.migration.Migration; import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         AudioItemEntity::class,
@@ -31,20 +25,13 @@ abstract class OneCastDatabase : RoomDatabase() {
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun downloadDao(): DownloadDao
     abstract fun cacheDao(): CacheDao
-
     companion object {
-        private val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("DROP TABLE IF EXISTS api_cache")
-            }
-        }
-
+        private val MIGRATION_3_4 = object : Migration(3, 4) { override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("DROP TABLE IF EXISTS api_cache") } }
         fun create(context: Context): OneCastDatabase = Room.databaseBuilder(
             context.applicationContext,
             OneCastDatabase::class.java,
             "onecast.db",
         ).addMigrations(MIGRATION_3_4)
-            .fallbackToDestructiveMigration()
-            .build()
+            .fallbackToDestructiveMigration().build()
     }
 }

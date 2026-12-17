@@ -1,81 +1,34 @@
 package com.onecast.app.data.repository
-
-import android.content.Context
-import com.onecast.app.core.cache.MediaCacheManager
-import com.onecast.app.core.database.BookmarkEntity
-import com.onecast.app.core.database.ChapterCacheEntity
-import com.onecast.app.core.database.HistoryEntity
-import com.onecast.app.core.database.LyricsCacheEntity
-import com.onecast.app.core.database.OneCastDatabase
-import com.onecast.app.core.database.PlaylistItemEntity
-import com.onecast.app.core.database.QueueItemEntity
-import com.onecast.app.core.database.toEntity
-import com.onecast.app.core.database.toModel
-import com.onecast.app.core.model.ArtistDetail
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.Bookmark
-import com.onecast.app.core.model.Chapter
-import com.onecast.app.core.model.CollectionDetail
-import com.onecast.app.core.model.CollectionItem
-import com.onecast.app.core.model.HistoryEntry
-import com.onecast.app.core.model.ListeningStats
-import com.onecast.app.core.model.LyricsResult
-import com.onecast.app.core.model.MediaType
-import com.onecast.app.core.model.SearchResults
-import com.onecast.app.core.model.TranscriptCue
-import com.onecast.app.core.network.NetworkModule
-import com.onecast.app.data.source.audiobook.LibriVoxClient
-import com.onecast.app.data.source.music.ExternalMusicLinkResolver
-import com.onecast.app.data.source.music.InnerTubeClient
-import com.onecast.app.data.source.music.ListenBrainzScrobbler
-import com.onecast.app.data.source.music.LocalAudioScanner
-import com.onecast.app.data.source.music.LrcParser
-import com.onecast.app.data.source.music.LrclibClient
-import com.onecast.app.data.source.music.SponsorBlockClient
-import com.onecast.app.data.source.podcast.ItunesPodcastClient
-import com.onecast.app.data.source.podcast.OpmlManager
-import com.onecast.app.data.source.podcast.RssPodcastParser
-import com.onecast.app.data.source.podcast.TranscriptChapterClient
-import com.onecast.app.data.source.radio.RadioBrowserClient
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.time.Instant
-import java.time.ZoneId
-import java.util.UUID
-
+import android.content.Context; import com.onecast.app.core.cache.MediaCacheManager; import com.onecast.app.core.database.BookmarkEntity
+import com.onecast.app.core.database.ChapterCacheEntity; import com.onecast.app.core.database.HistoryEntity; import com.onecast.app.core.database.LyricsCacheEntity
+import com.onecast.app.core.database.OneCastDatabase; import com.onecast.app.core.database.PlaylistItemEntity; import com.onecast.app.core.database.QueueItemEntity
+import com.onecast.app.core.database.toEntity; import com.onecast.app.core.database.toModel; import com.onecast.app.core.model.ArtistDetail
+import com.onecast.app.core.model.AudioItem; import com.onecast.app.core.model.Bookmark; import com.onecast.app.core.model.Chapter
+import com.onecast.app.core.model.CollectionDetail; import com.onecast.app.core.model.CollectionItem; import com.onecast.app.core.model.HistoryEntry
+import com.onecast.app.core.model.ListeningStats; import com.onecast.app.core.model.LyricsResult; import com.onecast.app.core.model.MediaType
+import com.onecast.app.core.model.SearchResults; import com.onecast.app.core.model.TranscriptCue; import com.onecast.app.core.network.NetworkModule
+import com.onecast.app.data.source.audiobook.LibriVoxClient; import com.onecast.app.data.source.music.ExternalMusicLinkResolver; import com.onecast.app.data.source.music.InnerTubeClient
+import com.onecast.app.data.source.music.ListenBrainzScrobbler; import com.onecast.app.data.source.music.LocalAudioScanner; import com.onecast.app.data.source.music.LrcParser
+import com.onecast.app.data.source.music.LrclibClient; import com.onecast.app.data.source.music.SponsorBlockClient; import com.onecast.app.data.source.podcast.ItunesPodcastClient
+import com.onecast.app.data.source.podcast.OpmlManager; import com.onecast.app.data.source.podcast.RssPodcastParser; import com.onecast.app.data.source.podcast.TranscriptChapterClient
+import com.onecast.app.data.source.radio.RadioBrowserClient; import kotlinx.coroutines.Dispatchers; import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope; import kotlinx.coroutines.flow.Flow; import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext; import kotlinx.coroutines.withTimeoutOrNull; import kotlinx.serialization.builtins.ListSerializer
+import okhttp3.OkHttpClient; import okhttp3.Request; import java.time.Instant
+import java.time.ZoneId; import java.util.UUID
 object StatsCalculator {
     fun computeStats(entries: List<HistoryEntry>, nowMs: Long = System.currentTimeMillis()): ListeningStats {
         val weekAgo = nowMs - 7L * 24L * 3600L * 1000L
         val weekEntries = entries.filter { it.playedAtMs >= weekAgo }
         val weekMs = weekEntries.sumOf { it.durationListenedMs.coerceAtLeast(0L) }
-
         val byType = mutableMapOf<MediaType, Long>()
-        for (e in weekEntries) {
-            byType[e.mediaType] = (byType[e.mediaType] ?: 0L) + e.durationListenedMs.coerceAtLeast(0L)
-        }
-
+        for (e in weekEntries) byType[e.mediaType] = (byType[e.mediaType] ?: 0L) + e.durationListenedMs.coerceAtLeast(0L)
         val zone = ZoneId.systemDefault()
-        val activeDays = entries
-            .map { Instant.ofEpochMilli(it.playedAtMs).atZone(zone).toLocalDate() }
-            .toHashSet()
+        val activeDays = entries.map { Instant.ofEpochMilli(it.playedAtMs).atZone(zone).toLocalDate() }.toHashSet()
         var streak = 0
         var cursor = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-        if (cursor !in activeDays && cursor.minusDays(1) in activeDays) {
-            cursor = cursor.minusDays(1)
-        }
-        while (cursor in activeDays) {
-            streak++
-            cursor = cursor.minusDays(1)
-        }
-
+        if (cursor !in activeDays && cursor.minusDays(1) in activeDays) cursor = cursor.minusDays(1)
+        while (cursor in activeDays) { streak++; cursor = cursor.minusDays(1) }
         return ListeningStats(
             weekDurationMs = weekMs,
             streakDays = streak,
@@ -84,7 +37,6 @@ object StatsCalculator {
         )
     }
 }
-
 class UnifiedRepository(
     private val context: Context,
     private val db: OneCastDatabase,
@@ -107,7 +59,6 @@ class UnifiedRepository(
     private val historyDao = db.historyDao()
     private val bookmarkDao = db.bookmarkDao()
     private val cacheDao = db.cacheDao()
-
     val likedItemsFlow: Flow<List<AudioItem>> = audioDao.observeLiked().map { list -> list.map { it.toModel() } }
     val pinnedItemsFlow: Flow<List<AudioItem>> = audioDao.observePinned().map { list -> list.map { it.toModel() } }
     val savedStationsFlow: Flow<List<AudioItem>> = audioDao.observeSavedStations().map { list -> list.map { it.toModel() } }
@@ -119,22 +70,17 @@ class UnifiedRepository(
     val recentItemsFlow: Flow<List<AudioItem>> = historyDao.observeRecentDistinctItems().map { list -> list.map { it.toModel() } }
     val historyFlow: Flow<List<HistoryEntry>> = historyDao.observeRecent().map { list -> list.map { it.toModel() } }
     val statsFlow: Flow<ListeningStats> = historyFlow.map { StatsCalculator.computeStats(it) }
-
     fun observeBookmarks(itemId: String): Flow<List<Bookmark>> =
         bookmarkDao.observeForItem(itemId).map { list -> list.map { it.toModel() } }
-
     suspend fun getItemById(id: String): AudioItem? = withContext(Dispatchers.IO) {
         audioDao.getById(id)?.toModel()
     }
-
     suspend fun getQueueOnce(): List<AudioItem> = withContext(Dispatchers.IO) {
         queueDao.getQueueOnce().map { it.toModel() }
     }
-
     suspend fun getSmartDownloadCandidates(limit: Int): List<AudioItem> = withContext(Dispatchers.IO) {
         historyDao.getFrequentlyPlayed(limit).map { it.toModel() }.filter { !it.isDownloaded }
     }
-
     suspend fun saveAudioItem(item: AudioItem) = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val merged = if (existing != null) {
@@ -150,56 +96,30 @@ class UnifiedRepository(
         } else item
         audioDao.upsert(merged.toEntity())
     }
-
     suspend fun toggleLike(item: AudioItem): Boolean = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val nextLiked = !(existing?.isLiked ?: item.isLiked)
-        if (existing == null) {
-            audioDao.upsert(item.copy(isLiked = nextLiked).toEntity())
-        } else {
-            audioDao.setLiked(item.id, nextLiked)
-        }
+        if (existing == null) audioDao.upsert(item.copy(isLiked = nextLiked).toEntity()) else audioDao.setLiked(item.id, nextLiked)
         nextLiked
     }
-
     suspend fun togglePin(item: AudioItem): Boolean = withContext(Dispatchers.IO) {
         val existing = audioDao.getById(item.id)
         val nextPinned = !(existing?.isPinned ?: item.isPinned)
-        if (existing == null) {
-            audioDao.upsert(item.copy(isPinned = nextPinned).toEntity())
-        } else {
-            audioDao.setPinned(item.id, nextPinned)
-        }
+        if (existing == null) audioDao.upsert(item.copy(isPinned = nextPinned).toEntity()) else audioDao.setPinned(item.id, nextPinned)
         nextPinned
     }
-
     suspend fun toggleSubscribe(collection: CollectionItem): Boolean = withContext(Dispatchers.IO) {
         val existing = collectionDao.getById(collection.id)
         val nextSub = !(existing?.isSubscribed ?: collection.isSubscribed)
-        if (existing == null) {
-            collectionDao.upsert(collection.copy(isSubscribed = nextSub).toEntity())
-        } else {
-            collectionDao.setSubscribed(collection.id, nextSub)
-        }
+        if (existing == null) collectionDao.upsert(collection.copy(isSubscribed = nextSub).toEntity()) else collectionDao.setSubscribed(collection.id, nextSub)
         nextSub
     }
-
     suspend fun setPlaylistTags(collectionId: String, tags: String) = withContext(Dispatchers.IO) {
         collectionDao.setTags(collectionId, tags.trim())
     }
-
     suspend fun createPlaylist(title: String, tags: String = "", initialItems: List<AudioItem> = emptyList()): CollectionItem = withContext(Dispatchers.IO) {
         val id = "pl_${UUID.randomUUID().toString().take(8)}"
-        val col = CollectionItem(
-            id = id,
-            mediaType = MediaType.MUSIC,
-            title = title.trim(),
-            subtitle = "Playlist · ${initialItems.size} items",
-            author = "You",
-            itemCount = initialItems.size,
-            isSubscribed = true,
-            tags = tags.trim(),
-        )
+        val col = CollectionItem(id = id, mediaType = MediaType.MUSIC, title = title.trim(), subtitle = "Playlist · ${initialItems.size} items", author = "You", itemCount = initialItems.size, isSubscribed = true, tags = tags.trim())
         collectionDao.upsert(col.toEntity())
         initialItems.forEachIndexed { index, audioItem ->
             saveAudioItem(audioItem)
@@ -207,33 +127,25 @@ class UnifiedRepository(
         }
         col
     }
-
     suspend fun addToPlaylist(playlistId: String, item: AudioItem) = withContext(Dispatchers.IO) {
         saveAudioItem(item)
         val nextOrd = playlistDao.nextOrder(playlistId)
         playlistDao.addItem(PlaylistItemEntity(playlistId = playlistId, itemId = item.id, sortOrder = nextOrd, addedAtMs = System.currentTimeMillis()))
         val col = collectionDao.getById(playlistId)
-        if (col != null) {
-            collectionDao.upsert(col.copy(itemCount = col.itemCount + 1, subtitle = "Playlist · ${col.itemCount + 1} items", updatedAtMs = System.currentTimeMillis()))
-        }
+        if (col != null) collectionDao.upsert(col.copy(itemCount = col.itemCount + 1, subtitle = "Playlist · ${col.itemCount + 1} items", updatedAtMs = System.currentTimeMillis()))
     }
-
     suspend fun saveQueue(items: List<AudioItem>, currentIndex: Int) = withContext(Dispatchers.IO) {
-        if (items.isNotEmpty()) {
-            items.forEach { saveAudioItem(it) }
-        }
+        if (items.isNotEmpty()) items.forEach { saveAudioItem(it) }
         queueDao.replaceQueue(
             items.mapIndexed { idx, it -> QueueItemEntity(itemId = it.id, sortOrder = idx, isCurrent = idx == currentIndex) },
         )
     }
-
     suspend fun markCachedAsDownloaded(item: AudioItem) = withContext(Dispatchers.IO) {
         if (item.isLive) return@withContext
         val path = item.localFilePath?.takeIf { it.isNotBlank() } ?: "cache://${item.id}"
         saveAudioItem(item.copy(isDownloaded = true, localFilePath = path))
         audioDao.setDownloaded(item.id, true, path)
     }
-
     suspend fun syncFullyCachedAsDownloads(): Int = withContext(Dispatchers.IO) {
         val pending = audioDao.getNotDownloadedNonLive()
         var marked = 0
@@ -248,12 +160,10 @@ class UnifiedRepository(
         }
         marked
     }
-
     suspend fun clearStreamCacheAndUpdateFlags() = withContext(Dispatchers.IO) {
         cacheManager.clearStreamingCache()
         audioDao.clearStreamCachedDownloads()
     }
-
     suspend fun recordListening(item: AudioItem, listenedMs: Long) = withContext(Dispatchers.IO) {
         saveAudioItem(item)
         historyDao.insert(
@@ -268,11 +178,9 @@ class UnifiedRepository(
             ),
         )
     }
-
     suspend fun updatePlaybackPosition(itemId: String, positionMs: Long, durationMs: Long) = withContext(Dispatchers.IO) {
         audioDao.updatePosition(itemId, positionMs, durationMs)
     }
-
     suspend fun addBookmark(item: AudioItem, positionMs: Long, note: String) = withContext(Dispatchers.IO) {
         bookmarkDao.upsert(
             BookmarkEntity(
@@ -286,26 +194,19 @@ class UnifiedRepository(
             ),
         )
     }
-
     suspend fun deleteBookmark(id: String) = withContext(Dispatchers.IO) {
         bookmarkDao.deleteById(id)
     }
-
     suspend fun rescanLocalAudio(folderUris: List<String>): Int = withContext(Dispatchers.IO) {
         val items = localScanner.scanDeviceAndFolders(folderUris)
         audioDao.clearLocal()
-        if (items.isNotEmpty()) {
-            audioDao.upsertAll(items.map { it.toEntity() })
-        }
+        if (items.isNotEmpty()) audioDao.upsertAll(items.map { it.toEntity() })
         items.size
     }
-
     suspend fun getLyricsForTrack(item: AudioItem): LyricsResult? = withContext(Dispatchers.IO) {
         localScanner.findSidecarLrc(item.localFilePath)?.let { lrc ->
             val lines = LrcParser.parse(lrc)
-            if (lines.isNotEmpty()) {
-                return@withContext LyricsResult(syncedLines = lines, plainText = lrc, source = "Local .lrc")
-            }
+            if (lines.isNotEmpty()) return@withContext LyricsResult(syncedLines = lines, plainText = lrc, source = "Local .lrc")
         }
         cacheDao.getLyrics(item.id)?.let { cached ->
             val lines = LrcParser.parse(cached.syncedLrc)
@@ -336,40 +237,27 @@ class UnifiedRepository(
         }
         remote
     }
-
     suspend fun getChaptersForItem(item: AudioItem): List<Chapter> = withContext(Dispatchers.IO) {
         cacheDao.getChapters(item.id)?.let { cached ->
             runCatching { return@withContext NetworkModule.json.decodeFromString<List<Chapter>>(cached.chaptersJson) }
         }
         val url = item.chaptersUrl ?: return@withContext emptyList()
         val fetched = transcriptClient.fetchChapters(url)
-        if (fetched.isNotEmpty()) {
-            cacheDao.putChapters(
-                ChapterCacheEntity(
-                    itemId = item.id,
-                    chaptersJson = NetworkModule.json.encodeToString(ListSerializer(Chapter.serializer()), fetched),
-                    fetchedAtMs = System.currentTimeMillis(),
-                ),
-            )
-        }
+        if (fetched.isNotEmpty()) cacheDao.putChapters(ChapterCacheEntity(itemId = item.id, chaptersJson = NetworkModule.json.encodeToString(ListSerializer(Chapter.serializer()), fetched), fetchedAtMs = System.currentTimeMillis()))
         fetched
     }
-
     suspend fun getTranscriptForItem(item: AudioItem): List<TranscriptCue> = withContext(Dispatchers.IO) {
         val url = item.transcriptUrl ?: return@withContext emptyList()
         transcriptClient.fetchTranscript(url)
     }
-
     suspend fun searchAll(query: String): SearchResults = coroutineScope {
         val q = query.trim()
         if (q.isBlank()) return@coroutineScope SearchResults()
-
         val musicDef = async { runCatching { withTimeoutOrNull(10_000L) { innerTube.searchMusic(q) } }.getOrNull() }
         val radioDef = async { runCatching { withTimeoutOrNull(10_000L) { radioClient.searchStations(q, 20) } }.getOrNull().orEmpty() }
         val podDef = async { runCatching { withTimeoutOrNull(10_000L) { podcastClient.searchPodcasts(q, 20) } }.getOrNull().orEmpty() }
         val bookDef = async { runCatching { withTimeoutOrNull(10_000L) { libraVox.searchByTitleOrAuthor(q, 20).map { it.collection } } }.getOrNull().orEmpty() }
         val localDef = async { runCatching { audioDao.searchLocal(q).map { it.toModel() } }.getOrDefault(emptyList()) }
-
         val musicRes = musicDef.await()
         SearchResults(
             query = q,
@@ -383,7 +271,6 @@ class UnifiedRepository(
             isLoading = false,
         )
     }
-
     suspend fun loadArtistDetail(artistName: String, artistId: String = ""): ArtistDetail = withContext(Dispatchers.IO) {
         val remote = runCatching { innerTube.getArtistDetail(artistId, artistName) }.getOrNull()
         val localMatches = if (artistName.isNotBlank()) {
@@ -399,37 +286,19 @@ class UnifiedRepository(
                 topSongs = mergedSongs,
             )
         } else {
-            ArtistDetail(
-                id = artistId.ifBlank { "artist_${artistName.hashCode()}" },
-                name = artistName.ifBlank { "Artist" },
-                subtitle = if (localMatches.isNotEmpty()) "${localMatches.size} tracks in library" else "",
-                artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(),
-                topSongs = localMatches,
-            )
+            ArtistDetail(id = artistId.ifBlank { "artist_${artistName.hashCode()}" }, name = artistName.ifBlank { "Artist" }, subtitle = if (localMatches.isNotEmpty()) "${localMatches.size} tracks in library" else "", artworkUrl = localMatches.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty(), topSongs = localMatches)
         }
     }
-
     // Pure on-demand open directory queries (triggered only when user explicitly taps a directory tag/genre)
     suspend fun queryRadioDirectoryByTag(tag: String): List<AudioItem> = withContext(Dispatchers.IO) {
-        if (tag.equals("Top Voted", ignoreCase = true)) {
-            radioClient.getTopStations(30)
-        } else {
-            radioClient.getStationsByTag(tag.lowercase(), 30)
-        }
+        if (tag.equals("Top Voted", ignoreCase = true)) radioClient.getTopStations(30) else radioClient.getStationsByTag(tag.lowercase(), 30)
     }
-
     suspend fun queryAudiobookDirectoryByGenre(genre: String): List<CollectionItem> = withContext(Dispatchers.IO) {
-        if (genre.equals("Latest Catalog", ignoreCase = true)) {
-            libraVox.browseRecent(25).map { it.collection }
-        } else {
-            libraVox.searchByGenre(genre, 25).map { it.collection }
-        }
+        if (genre.equals("Latest Catalog", ignoreCase = true)) libraVox.browseRecent(25).map { it.collection } else libraVox.searchByGenre(genre, 25).map { it.collection }
     }
-
     suspend fun queryPodcastDirectory(term: String): List<CollectionItem> = withContext(Dispatchers.IO) {
         podcastClient.searchPodcasts(term, 25)
     }
-
     suspend fun loadCollectionDetail(collection: CollectionItem): CollectionDetail = withContext(Dispatchers.IO) {
         when (collection.mediaType) {
             MediaType.MUSIC -> {
@@ -460,20 +329,14 @@ class UnifiedRepository(
                     val existingSub = collectionDao.getById(parsed.show.id)?.isSubscribed ?: collection.isSubscribed
                     val finalShow = parsed.show.copy(isSubscribed = existingSub)
                     collectionDao.upsert(finalShow.toEntity())
-                    val existingMap = audioDao.getByCollection(finalShow.id).associateBy { it.id }
-                    val mergedEps = parsed.episodes.map { ep ->
-                        val ex = existingMap[ep.id]
-                        if (ex != null) ep.copy(positionMs = ex.positionMs, isPlayed = ex.isPlayed, isDownloaded = ex.isDownloaded, localFilePath = ex.localFilePath) else ep
-                    }
-                    audioDao.upsertAll(mergedEps.map { it.toEntity() })
+                    val mergedEps = mergeWithSavedState(parsed.episodes, finalShow.id)
                     CollectionDetail(
                         collection = finalShow,
                         items = mergedEps,
                         metadataChips = listOf("${mergedEps.size} episodes", "RSS 2.0"),
                     )
                 } else {
-                    val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached)
+                    cachedCollectionDetail(collection)
                 }
             }
             MediaType.AUDIOBOOK -> {
@@ -482,29 +345,31 @@ class UnifiedRepository(
                     val existingSub = collectionDao.getById(remote.collection.id)?.isSubscribed ?: collection.isSubscribed
                     val finalCol = remote.collection.copy(isSubscribed = existingSub)
                     collectionDao.upsert(finalCol.toEntity())
-                    val existingMap = audioDao.getByCollection(finalCol.id).associateBy { it.id }
-                    val merged = remote.items.map { ch ->
-                        val ex = existingMap[ch.id]
-                        if (ex != null) ch.copy(positionMs = ex.positionMs, isPlayed = ex.isPlayed, isDownloaded = ex.isDownloaded, localFilePath = ex.localFilePath) else ch
-                    }
-                    audioDao.upsertAll(merged.map { it.toEntity() })
+                    val merged = mergeWithSavedState(remote.items, finalCol.id)
                     remote.copy(collection = finalCol, items = merged)
                 } else if (collection.sourceUrl.contains("rss") || collection.sourceUrl.contains("xml")) {
                     val rss = fetchAndParsePodcastFeed(collection.sourceUrl)
                     val items = rss?.episodes?.map { it.copy(mediaType = MediaType.AUDIOBOOK) }.orEmpty()
                     CollectionDetail(collection = collection, items = items)
                 } else {
-                    val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                    CollectionDetail(collection = collection, items = cached)
+                    cachedCollectionDetail(collection)
                 }
             }
-            else -> {
-                val cached = audioDao.getByCollection(collection.id).map { it.toModel() }
-                CollectionDetail(collection = collection, items = cached)
-            }
+            else -> cachedCollectionDetail(collection)
         }
     }
-
+    /** Persist fresh collection items while restoring locally tracked progress/download flags. */
+    private suspend fun mergeWithSavedState(fresh: List<AudioItem>, collectionId: String): List<AudioItem> {
+        val existingMap = audioDao.getByCollection(collectionId).associateBy { it.id }
+        val merged = fresh.map { ep ->
+            val ex = existingMap[ep.id]
+            if (ex != null) ep.copy(positionMs = ex.positionMs, isPlayed = ex.isPlayed, isDownloaded = ex.isDownloaded, localFilePath = ex.localFilePath) else ep
+        }
+        audioDao.upsertAll(merged.map { it.toEntity() })
+        return merged
+    }
+    private suspend fun cachedCollectionDetail(collection: CollectionItem): CollectionDetail =
+        CollectionDetail(collection = collection, items = audioDao.getByCollection(collection.id).map { it.toModel() })
     suspend fun fetchAndParsePodcastFeed(feedUrl: String) = withContext(Dispatchers.IO) {
         if (feedUrl.isBlank()) return@withContext null
         val req = Request.Builder().url(feedUrl).build()
@@ -513,7 +378,6 @@ class UnifiedRepository(
         }.getOrNull() ?: return@withContext null
         RssPodcastParser.parseFeed(xml, feedUrl)
     }
-
     suspend fun addBySmartUrl(rawUrl: String): Result<String> = withContext(Dispatchers.IO) {
         val trimmed = rawUrl.trim()
         if (ExternalMusicLinkResolver.isExternalMusicServiceUrl(trimmed)) {
@@ -525,33 +389,16 @@ class UnifiedRepository(
             saveAudioItem(best.copy(isLiked = true))
             return@withContext Result.success("Matched & saved: ${best.title}")
         }
-
         val detected = SmartUrlDetector.classify(trimmed)
             ?: return@withContext Result.failure(IllegalArgumentException("Enter a valid http:// or https:// audio, RSS, M3U, Spotify, Apple Music, TIDAL, or YouTube Music URL."))
         when (detected) {
             is DetectedUrl.YouTubeMusicTrack -> {
-                val item = AudioItem(
-                    id = "yt_${detected.videoId}",
-                    mediaType = MediaType.MUSIC,
-                    title = "YouTube Track (${detected.videoId})",
-                    subtitle = "YouTube Music · Imported",
-                    artistOrAuthor = "YouTube Music",
-                    streamUrl = "onecast://yt/${detected.videoId}",
-                    isLiked = true,
-                    codec = "Opus",
-                )
+                val item = AudioItem(id = "yt_${detected.videoId}", mediaType = MediaType.MUSIC, title = "YouTube Track (${detected.videoId})", subtitle = "YouTube Music · Imported", artistOrAuthor = "YouTube Music", streamUrl = "onecast://yt/${detected.videoId}", isLiked = true, codec = "Opus")
                 saveAudioItem(item)
                 Result.success("Added music track to Saved & Liked")
             }
             is DetectedUrl.YouTubeMusicPlaylist -> {
-                val col = CollectionItem(
-                    id = "ytcol_VL${detected.playlistId}",
-                    mediaType = MediaType.MUSIC,
-                    title = "Imported Playlist",
-                    subtitle = "YouTube Music",
-                    sourceUrl = "VL${detected.playlistId}",
-                    isSubscribed = true,
-                )
+                val col = CollectionItem(id = "ytcol_VL${detected.playlistId}", mediaType = MediaType.MUSIC, title = "Imported Playlist", subtitle = "YouTube Music", sourceUrl = "VL${detected.playlistId}", isSubscribed = true)
                 collectionDao.upsert(col.toEntity())
                 Result.success("Added playlist to Library")
             }
@@ -587,30 +434,20 @@ class UnifiedRepository(
             }
         }
     }
-
     suspend fun importOpml(xml: String): Int = withContext(Dispatchers.IO) {
         val entries = OpmlManager.parseOpml(xml)
         var count = 0
         for (entry in entries) {
-            val col = CollectionItem(
-                id = "pod_${entry.feedUrl.hashCode()}",
-                mediaType = MediaType.PODCAST,
-                title = entry.title,
-                subtitle = "Podcast RSS",
-                sourceUrl = entry.feedUrl,
-                isSubscribed = true,
-            )
+            val col = CollectionItem(id = "pod_${entry.feedUrl.hashCode()}", mediaType = MediaType.PODCAST, title = entry.title, subtitle = "Podcast RSS", sourceUrl = entry.feedUrl, isSubscribed = true)
             collectionDao.upsert(col.toEntity())
             count++
         }
         count
     }
-
     suspend fun exportOpmlString(): String = withContext(Dispatchers.IO) {
         val subs = collectionDao.getSubscribedPodcasts().map { it.toModel() }
         OpmlManager.exportOpml(subs)
     }
-
     suspend fun refreshAllSubscribedPodcasts(): Int = withContext(Dispatchers.IO) {
         val subs = collectionDao.getSubscribedPodcasts()
         var refreshed = 0
@@ -622,7 +459,6 @@ class UnifiedRepository(
         refreshed
     }
 }
-
 sealed interface DetectedUrl {
     data class YouTubeMusicTrack(val videoId: String, val originalUrl: String) : DetectedUrl
     data class YouTubeMusicPlaylist(val playlistId: String, val originalUrl: String) : DetectedUrl
@@ -630,15 +466,11 @@ sealed interface DetectedUrl {
     data class LibriVoxBook(val url: String) : DetectedUrl
     data class PodcastRssFeed(val url: String) : DetectedUrl
 }
-
 object SmartUrlDetector {
     fun classify(rawUrl: String): DetectedUrl? {
         val url = rawUrl.trim()
-        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            return null
-        }
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return null
         val lower = url.lowercase()
-
         if ("youtube.com" in lower || "youtu.be" in lower) {
             val listId = Regex("[?&]list=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1)
             val videoId = Regex("[?&]v=([a-zA-Z0-9_-]{11})").find(url)?.groupValues?.get(1)
@@ -649,7 +481,6 @@ object SmartUrlDetector {
                 else -> null
             }
         }
-
         if (lower.endsWith(".m3u") || lower.endsWith(".m3u8") || lower.endsWith(".pls") ||
             lower.endsWith(".asx") || lower.endsWith(".xspf") ||
             lower.endsWith(".aac") || lower.endsWith(".ogg") ||
@@ -657,11 +488,7 @@ object SmartUrlDetector {
         ) {
             return DetectedUrl.RadioPlaylistOrStream(url)
         }
-
-        if ("librivox.org" in lower) {
-            return DetectedUrl.LibriVoxBook(url)
-        }
-
+        if ("librivox.org" in lower) return DetectedUrl.LibriVoxBook(url)
         return DetectedUrl.PodcastRssFeed(url)
     }
 }

@@ -1,63 +1,24 @@
 package com.onecast.app.ui.screens.queue
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.onecast.app.core.model.AudioItem
-import com.onecast.app.core.model.AudioSettings
-import com.onecast.app.core.model.DownloadRecord
-import com.onecast.app.core.model.DownloadState
-import com.onecast.app.core.model.HistoryEntry
-import com.onecast.app.core.model.ListeningStats
-import com.onecast.app.ui.components.ArtworkImage
-import com.onecast.app.ui.components.AudioItemRow
-import com.onecast.app.ui.components.FilterChipStrip
-import com.onecast.app.ui.components.OneCastTopBar
-import com.onecast.app.ui.components.formatDuration
-import com.onecast.app.ui.theme.CrimsonContainer
-import com.onecast.app.ui.theme.CrimsonPrimary
+import androidx.compose.foundation.BorderStroke; import androidx.compose.foundation.ExperimentalFoundationApi; import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable; import androidx.compose.foundation.layout.Arrangement; import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues; import androidx.compose.foundation.layout.Row; import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize; import androidx.compose.foundation.layout.fillMaxWidth; import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn; import androidx.compose.foundation.layout.padding; import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn; import androidx.compose.foundation.lazy.items; import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons; import androidx.compose.material.icons.rounded.DeleteOutline; import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Pause; import androidx.compose.material.icons.rounded.PlayArrow; import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton; import androidx.compose.material3.LinearProgressIndicator; import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface; import androidx.compose.material3.Text; import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable; import androidx.compose.runtime.getValue; import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable; import androidx.compose.runtime.setValue; import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier; import androidx.compose.ui.draw.clip; import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow; import androidx.compose.ui.unit.dp; import com.onecast.app.core.model.AudioItem
+import com.onecast.app.core.model.AudioSettings; import com.onecast.app.core.model.DownloadRecord; import com.onecast.app.core.model.DownloadState
+import com.onecast.app.core.model.HistoryEntry; import com.onecast.app.core.model.ListeningStats; import com.onecast.app.ui.components.ArtworkImage
+import com.onecast.app.ui.components.AudioItemEntries; import com.onecast.app.ui.components.FilterChipStrip; import com.onecast.app.ui.components.OneCastTopBar
+import com.onecast.app.ui.components.formatDuration; import com.onecast.app.ui.theme.CrimsonContainer; import com.onecast.app.ui.theme.CrimsonPrimary
 import com.onecast.app.ui.theme.MonoTabularStyle
-
 private val OFFLINE_TABS = listOf("Offline & Cache", "History")
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QueueDownloadsScreen(
@@ -83,21 +44,11 @@ fun QueueDownloadsScreen(
     onClearStreamCache: () -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item(key = "topbar") {
-            OneCastTopBar(
-                title = "Offline",
-                onSearchClick = onSearchClick,
-                onSettingsClick = onSettingsClick,
-            )
-        }
-
+        item(key = "topbar") { OneCastTopBar(title = "Offline", onSearchClick = onSearchClick, onSettingsClick = onSettingsClick) }
         item(key = "tabs") {
             FilterChipStrip(
                 options = OFFLINE_TABS,
@@ -106,7 +57,6 @@ fun QueueDownloadsScreen(
             )
             Spacer(Modifier.height(14.dp))
         }
-
         when (selectedTab) {
             0 -> {
                 item(key = "cache_summary") {
@@ -114,9 +64,7 @@ fun QueueDownloadsScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,15 +96,12 @@ fun QueueDownloadsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(onClick = onClearStreamCache) {
-                                    Text("Clear Stream Cache")
-                                }
+                                TextButton(onClick = onClearStreamCache) { Text("Clear Stream Cache") }
                             }
                         }
                     }
                     Spacer(Modifier.height(14.dp))
                 }
-
                 items(downloads, key = { "dl_${it.itemId}" }) { rec ->
                     DownloadRecordRow(
                         record = rec,
@@ -167,42 +112,17 @@ fun QueueDownloadsScreen(
                         onRemove = { onRemoveDownload(rec.itemId) },
                     )
                 }
-
                 if (downloadedItems.isNotEmpty()) {
-                    item(key = "dl_offline_h") {
-                        Text(
-                            "Offline Library (${downloadedItems.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        )
-                    }
-                    items(downloadedItems, key = { "off_${it.id}" }) { item ->
-                        AudioItemRow(
-                            item = item,
-                            isPlayingNow = isPlaying,
-                            isActiveItem = item.id == activeItemId,
-                            onClick = { onPlayItem(item, downloadedItems) },
-                            onMenuClick = { onOpenMenu(item) },
-                        )
-                    }
+                    item(key = "dl_offline_h") { Text("Offline Library (${downloadedItems.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) }
+                    AudioItemEntries(downloadedItems, "off", activeItemId, isPlaying, onPlayItem, onOpenMenu)
                 } else if (downloads.isEmpty()) {
-                    item(key = "empty_offline") {
-                        Text(
-                            "Downloaded and 100% cached audio will appear here for offline playback.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
+                    item(key = "empty_offline") { Text("Downloaded and 100% cached audio will appear here for offline playback.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
                 }
             }
-
             1 -> {
                 item(key = "stats_cards") {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         StatTile("This week", formatDuration(stats.weekDurationMs), Modifier.weight(1f))
@@ -211,12 +131,9 @@ fun QueueDownloadsScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-
                 items(history, key = { "hist_${it.id}" }) { h ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                             .combinedClickable(
                                 onClick = { onPlayHistoryItem(h) },
                                 onLongClick = { onLongPressById(h.itemId) },
@@ -241,7 +158,6 @@ fun QueueDownloadsScreen(
         }
     }
 }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadRecordRow(
@@ -253,8 +169,7 @@ private fun DownloadRecordRow(
     onRemove: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .combinedClickable(
                 onClick = onOpen,
                 onLongClick = onLongPress,
@@ -281,9 +196,7 @@ private fun DownloadRecordRow(
                 DownloadState.COMPLETED -> Icon(Icons.Rounded.OfflinePin, "Ready", tint = MaterialTheme.colorScheme.tertiary)
                 else -> Unit
             }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Rounded.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            IconButton(onClick = onRemove) { Icon(Icons.Rounded.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (record.state == DownloadState.DOWNLOADING || record.state == DownloadState.QUEUED) {
             Spacer(Modifier.height(6.dp))
@@ -291,15 +204,11 @@ private fun DownloadRecordRow(
                 progress = { (record.progressPercent / 100f).coerceIn(0f, 1f) },
                 color = CrimsonContainer,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp)),
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
             )
         }
     }
 }
-
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
@@ -315,12 +224,10 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
         }
     }
 }
-
 fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 MB"
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024.0) "%.1f GB".format(mb / 1024.0) else "%.0f MB".format(mb)
 }
-
 fun formatCacheLimit(limitBytes: Long): String =
     if (limitBytes <= 0L) "Unlimited" else formatBytes(limitBytes)

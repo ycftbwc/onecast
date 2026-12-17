@@ -1,24 +1,11 @@
 package com.onecast.app
-
-import com.onecast.app.core.cache.CacheCompleteness
-import com.onecast.app.core.model.AudioQuality
-import com.onecast.app.core.model.AudioSettings
-import com.onecast.app.data.source.music.ExternalMusicLinkResolver
-import com.onecast.app.data.source.music.InnerTubeClient
-import com.onecast.app.data.source.music.InnerTubeParser
-import com.onecast.app.data.source.music.LinkSanitizer
-import com.onecast.app.data.source.music.LocalAudioMetadataFilter
-import com.onecast.app.data.source.music.SponsorBlockParser
-import com.onecast.app.data.source.podcast.RssPodcastParser
-import com.onecast.app.playback.AudioEffectsController
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import com.onecast.app.core.cache.CacheCompleteness; import com.onecast.app.core.model.AudioQuality; import com.onecast.app.core.model.AudioSettings
+import com.onecast.app.data.source.music.ExternalMusicLinkResolver; import com.onecast.app.data.source.music.InnerTubeClient; import com.onecast.app.data.source.music.InnerTubeParser
+import com.onecast.app.data.source.music.LinkSanitizer; import com.onecast.app.data.source.music.LocalAudioMetadataFilter; import com.onecast.app.data.source.music.SponsorBlockParser
+import com.onecast.app.data.source.podcast.RssPodcastParser; import com.onecast.app.playback.AudioEffectsController; import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse; import org.junit.Assert.assertNotNull; import org.junit.Assert.assertTrue
 import org.junit.Test
-
 class MorpheFeaturesTest {
-
     @Test
     fun `has 24 valid 5-band EQ presets`() {
         assertEquals(24, AudioEffectsController.PRESETS.size)
@@ -27,14 +14,12 @@ class MorpheFeaturesTest {
             assertEquals(5, preset.bandOffsetsMb.size)
         }
     }
-
     @Test
     fun `LinkSanitizer strips tracking parameters cleanly`() {
         val dirty = "https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abcdef123&feature=share&utm_source=yt"
         val clean = LinkSanitizer.clean(dirty)
         assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", clean)
     }
-
     @Test
     fun `SponsorBlockParser parses and detects active segment`() {
         val json = """
@@ -47,12 +32,10 @@ class MorpheFeaturesTest {
         assertEquals(2, segs.size)
         assertEquals(12_500L, segs[0].startMs)
         assertEquals(28_000L, segs[0].endMs)
-
         val hit = SponsorBlockParser.findActiveSegment(segs, 15_000L)
         assertNotNull(hit)
         assertEquals("music_offtopic", hit!!.category)
     }
-
     @Test
     fun `ExternalMusicLinkResolver identifies Spotify Apple TIDAL Deezer`() {
         assertTrue(ExternalMusicLinkResolver.isExternalMusicServiceUrl("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"))
@@ -60,7 +43,6 @@ class MorpheFeaturesTest {
         assertTrue(ExternalMusicLinkResolver.isExternalMusicServiceUrl("https://tidal.com/browse/track/999"))
         assertFalse(ExternalMusicLinkResolver.isExternalMusicServiceUrl("https://feeds.simplecast.com/BqbsxVfO"))
     }
-
     @Test
     fun `default cache setting is unlimited and RSS strips DOCTYPE`() {
         assertEquals(AudioSettings.CACHE_UNLIMITED, AudioSettings().cacheLimitBytes)
@@ -74,7 +56,6 @@ class MorpheFeaturesTest {
         assertEquals("Safe Cast", parsed!!.show.title)
         assertEquals(1, parsed.episodes.size)
     }
-
     @Test
     fun `LocalAudioMetadataFilter accepts tagged music and rejects recordings and unknown tags`() {
         assertTrue(
@@ -110,7 +91,6 @@ class MorpheFeaturesTest {
             ),
         )
     }
-
     @Test
     fun `CacheCompleteness requires positive length and full byte count`() {
         assertFalse(CacheCompleteness.isComplete(0L, 0L))
@@ -119,7 +99,6 @@ class MorpheFeaturesTest {
         assertTrue(CacheCompleteness.isComplete(1000L, 1000L))
         assertTrue(CacheCompleteness.isComplete(2048L, 1000L))
     }
-
     @Test
     fun `InnerTubeParser extracts artists and artist detail shelves`() {
         val searchJson = """
@@ -162,22 +141,16 @@ class MorpheFeaturesTest {
           }
         }
         """.trimIndent()
-
         val searchRes = InnerTubeParser.parseSearchResponse(searchJson)
         assertEquals(1, searchRes.artists.size)
         assertEquals("UC12345artist", searchRes.artists[0].id)
         assertEquals("Boards of Canada", searchRes.artists[0].name)
         assertEquals(1, searchRes.tracks.size)
         assertEquals("UC12345artist", searchRes.tracks[0].artistId)
-
         val artistJson = """
         {
           "header": {
-            "musicImmersiveHeaderRenderer": {
-              "title": {"runs": [{"text": "Boards of Canada"}]},
-              "description": {"runs": [{"text": "Scottish electronic music duo."}]},
-              "subscriptionButton": {"subscribeButtonRenderer": {"subscriberCountText": {"runs": [{"text": "500K subscribers"}]}}}
-            }
+            "musicImmersiveHeaderRenderer": { "title": {"runs": [{"text": "Boards of Canada"}]}, "description": {"runs": [{"text": "Scottish electronic music duo."}]}, "subscriptionButton": {"subscribeButtonRenderer": {"subscriberCountText": {"runs": [{"text": "500K subscribers"}]}}} }
           },
           "contents": {
             "singleColumnBrowseResultsRenderer": {
@@ -201,11 +174,7 @@ class MorpheFeaturesTest {
                         "musicCarouselShelfRenderer": {
                           "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Albums"}]}}},
                           "contents": [{
-                            "musicTwoRowItemRenderer": {
-                              "title": {"runs": [{"text": "Geogaddi"}]},
-                              "subtitle": {"runs": [{"text": "Album • 2002"}]},
-                              "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_geo"}}
-                            }
+                            "musicTwoRowItemRenderer": { "title": {"runs": [{"text": "Geogaddi"}]}, "subtitle": {"runs": [{"text": "Album • 2002"}]}, "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_geo"}} }
                           }]
                         }
                       }]
@@ -217,7 +186,6 @@ class MorpheFeaturesTest {
           }
         }
         """.trimIndent()
-
         val artistDetail = InnerTubeParser.parseArtistDetailResponse(artistJson, "UC12345artist")
         assertEquals("Boards of Canada", artistDetail.name)
         assertEquals("Scottish electronic music duo.", artistDetail.description)
@@ -226,7 +194,6 @@ class MorpheFeaturesTest {
         assertEquals(1, artistDetail.albums.size)
         assertEquals("Geogaddi", artistDetail.albums[0].title)
     }
-
     @Test
     fun `InnerTubeParser extracts author from player response and straplineTextOne on albums`() {
         val playerJson = """
@@ -249,7 +216,6 @@ class MorpheFeaturesTest {
         assertNotNull(resolved)
         assertEquals("Aphex Twin", resolved!!.author)
         assertEquals("UC_aphex_topic", resolved.channelId)
-
         val albumJson = """
         {
           "contents": {
@@ -259,12 +225,7 @@ class MorpheFeaturesTest {
                   "content": {
                     "sectionListRenderer": {
                       "contents": [{
-                        "musicResponsiveHeaderRenderer": {
-                          "title": {"runs": [{"text": "Selected Ambient Works 85-92"}]},
-                          "straplineTextOne": {
-                            "runs": [{"text": "Aphex Twin", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_aphex"}}}]
-                          }
-                        }
+                        "musicResponsiveHeaderRenderer": { "title": {"runs": [{"text": "Selected Ambient Works 85-92"}]}, "straplineTextOne": { "runs": [{"text": "Aphex Twin", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_aphex"}}}] } }
                       }]
                     }
                   }
@@ -297,7 +258,6 @@ class MorpheFeaturesTest {
         assertEquals("Aphex Twin", albumRes.tracks[0].artistOrAuthor)
         assertEquals("UC_aphex", albumRes.tracks[0].artistId)
     }
-
     @Test
     fun `InnerTubeParser extracts playlist owner from facepile, native like count, and HLS fallback`() {
         val playlistJson = """
@@ -309,11 +269,7 @@ class MorpheFeaturesTest {
                   "content": {
                     "sectionListRenderer": {
                       "contents": [{
-                        "musicResponsiveHeaderRenderer": {
-                          "title": {"runs": [{"text": "Late Night Mix"}]},
-                          "subtitle": {"runs": [{"text": "Playlist • 2024"}]},
-                          "facepile": {"avatarStackViewModel": {"text": {"content": "lyndsay smith"}}}
-                        }
+                        "musicResponsiveHeaderRenderer": { "title": {"runs": [{"text": "Late Night Mix"}]}, "subtitle": {"runs": [{"text": "Playlist • 2024"}]}, "facepile": {"avatarStackViewModel": {"text": {"content": "lyndsay smith"}}} }
                       }]
                     }
                   }
@@ -325,7 +281,6 @@ class MorpheFeaturesTest {
         """.trimIndent()
         val plRes = InnerTubeParser.parseBrowseDetailResponse(playlistJson, "ytcol_VL123")
         assertEquals("lyndsay smith", plRes.author)
-
         val nextJson = """
         {
           "contents": {
@@ -365,7 +320,6 @@ class MorpheFeaturesTest {
         }
         """.trimIndent()
         assertEquals("19M", InnerTubeParser.parseNativeLikeCount(nextJson))
-
         val hlsPlayerJson = """
         {
           "playabilityStatus": {"status": "OK"},
@@ -382,7 +336,6 @@ class MorpheFeaturesTest {
         assertTrue(hlsStream!!.isHls)
         assertEquals("application/x-mpegURL", hlsStream.mimeType)
     }
-
     @Test
     fun `InnerTubeParser returns ranked format candidates and multi-artist playlist creators without inheriting uploader`() {
         val multiFmtJson = """
@@ -404,7 +357,6 @@ class MorpheFeaturesTest {
         assertEquals(160, candidates[0].bitrateKbps)
         assertEquals(129, candidates[1].bitrateKbps)
         assertTrue(candidates[2].isHls)
-
         val multiArtistPlaylistJson = """
         {
           "contents": {
@@ -414,11 +366,7 @@ class MorpheFeaturesTest {
                   "content": {
                     "sectionListRenderer": {
                       "contents": [{
-                        "musicResponsiveHeaderRenderer": {
-                          "title": {"runs": [{"text": "Summer Collab Mix"}]},
-                          "subtitle": {"runs": [{"text": "Playlist • 2025"}]},
-                          "facepile": {"avatarStackViewModel": {"text": {"content": "CuratorAlex"}}}
-                        }
+                        "musicResponsiveHeaderRenderer": { "title": {"runs": [{"text": "Summer Collab Mix"}]}, "subtitle": {"runs": [{"text": "Playlist • 2025"}]}, "facepile": {"avatarStackViewModel": {"text": {"content": "CuratorAlex"}}} }
                       }]
                     }
                   }
@@ -464,7 +412,6 @@ class MorpheFeaturesTest {
         assertEquals("Daft Punk, Pharrell Williams", plRes.tracks[0].artistOrAuthor)
         assertFalse(plRes.tracks[1].artistOrAuthor == "CuratorAlex")
     }
-
     @Test
     fun `InnerTube extracts contentLength, falls back to muxed itag 18, and orders verified clients`() {
         val iosProducerJson = """
@@ -483,7 +430,6 @@ class MorpheFeaturesTest {
         assertEquals(1, muxedCandidates.size)
         assertEquals("https://cdn.example/itag18.mp4", muxedCandidates[0].url)
         assertEquals(3_200_000L, muxedCandidates[0].contentLengthBytes)
-
         val clients = InnerTubeClient.STREAM_FALLBACK_CLIENTS.map { it.profileId }
         assertEquals("VISIONOS_0_1", clients.first())
         assertTrue("ANDROID_KIDS" in clients)
