@@ -323,3 +323,8 @@ private fun SummaryBucketCard(
         }
     }
 }
+
+@Composable
+private fun SubSectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+}
