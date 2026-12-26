@@ -66,6 +66,10 @@ class LyricsMultiProviderTest {
     fun `matcher strips video noise, blocks wrong variants and duration mismatch, allows cross-script`() {
         assertEquals(
             "Blinding Lights",
+            LyricsTrackMatcher.stripVideoNoise("The Weeknd - Blinding Lights (Official Music Video) [4K]", "The Weeknd"),
+        )
+        assertEquals(
+            "The Weeknd - Blinding Lights",
             LyricsTrackMatcher.stripVideoNoise("The Weeknd - Blinding Lights (Official Music Video) [4K]"),
         )
         assertEquals(
