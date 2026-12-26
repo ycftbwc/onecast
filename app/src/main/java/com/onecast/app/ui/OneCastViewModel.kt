@@ -29,6 +29,7 @@ import com.onecast.app.playback.PlaybackUiState
 import com.onecast.app.playback.SleepTimerState
 import com.onecast.app.ui.components.formatDuration
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -134,6 +135,13 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
     private val _lyrics = MutableStateFlow<LyricsResult?>(null)
     val lyrics: StateFlow<LyricsResult?> = _lyrics.asStateFlow()
 
+    private val _isLyricsLoading = MutableStateFlow(false)
+    val isLyricsLoading: StateFlow<Boolean> = _isLyricsLoading.asStateFlow()
+
+    private var companionJob: Job? = null
+    private var loadedCompanionItemId: String? = null
+    private val excludedLyricsProviders = mutableSetOf<String>()
+
     private val _chapters = MutableStateFlow<List<Chapter>>(emptyList())
     val chapters: StateFlow<List<Chapter>> = _chapters.asStateFlow()
 
@@ -198,20 +206,68 @@ class OneCastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun loadCompanionMetadata(item: AudioItem) {
-        viewModelScope.launch {
+    fun loadCompanionMetadata(item: AudioItem, force: Boolean = false) {
+        if (!force && loadedCompanionItemId == item.id && companionJob != null) return
+        loadedCompanionItemId = item.id
+        excludedLyricsProviders.clear()
+        companionJob?.cancel()
+        companionJob = viewModelScope.launch {
             _lyrics.value = null
             _chapters.value = emptyList()
             _transcript.value = emptyList()
+            val needsLyrics = item.mediaType == MediaType.MUSIC || item.mediaType == MediaType.LOCAL
+            _isLyricsLoading.value = needsLyrics
             launch { repo.observeBookmarks(item.id).collect { _bookmarks.value = it } }
-            if (item.mediaType == MediaType.MUSIC || item.mediaType == MediaType.LOCAL) {
-                _lyrics.value = repo.getLyricsForTrack(item)
+            if (needsLyrics) {
+                _lyrics.value = repo.getLyricsForTrack(effectiveItemForLyrics(item))
+                _isLyricsLoading.value = false
             }
             if (item.chaptersUrl != null) {
                 _chapters.value = repo.getChaptersForItem(item)
             }
             if (item.transcriptUrl != null) {
                 _transcript.value = repo.getTranscriptForItem(item)
+            }
+        }
+    }
+
+    private fun effectiveItemForLyrics(item: AudioItem): AudioItem {
+        val dur = item.durationMs.takeIf { it > 0L } ?: playbackState.value.durationMs.coerceAtLeast(0L)
+        return if (dur != item.durationMs) item.copy(durationMs = dur) else item
+    }
+
+    fun retryLyrics() {
+        val item = playbackState.value.currentItem ?: return
+        if (item.mediaType != MediaType.MUSIC && item.mediaType != MediaType.LOCAL) return
+        excludedLyricsProviders.clear()
+        viewModelScope.launch {
+            _isLyricsLoading.value = true
+            _lyrics.value = repo.getLyricsForTrack(effectiveItemForLyrics(item), forceRefresh = true)
+            _isLyricsLoading.value = false
+            if (_lyrics.value == null) {
+                _snackbarMessage.value = "No matching lyrics found across providers"
+            }
+        }
+    }
+
+    fun tryNextLyricsSource() {
+        val item = playbackState.value.currentItem ?: return
+        if (item.mediaType != MediaType.MUSIC && item.mediaType != MediaType.LOCAL) return
+        _lyrics.value?.source?.takeIf { it.isNotBlank() }?.let { excludedLyricsProviders.add(it) }
+        val snapshot = excludedLyricsProviders.toSet()
+        viewModelScope.launch {
+            _isLyricsLoading.value = true
+            val next = repo.getLyricsForTrack(
+                effectiveItemForLyrics(item),
+                forceRefresh = true,
+                excludeProviders = snapshot,
+            )
+            _isLyricsLoading.value = false
+            if (next != null) {
+                _lyrics.value = next
+                _snackbarMessage.value = "Switched lyrics to ${next.source}"
+            } else {
+                _snackbarMessage.value = "No other matching lyrics source found"
             }
         }
     }

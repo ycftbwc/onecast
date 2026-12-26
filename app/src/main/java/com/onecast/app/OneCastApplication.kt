@@ -11,7 +11,7 @@ import com.onecast.app.data.source.audiobook.LibriVoxClient
 import com.onecast.app.data.source.music.InnerTubeClient
 import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
-import com.onecast.app.data.source.music.LrclibClient
+import com.onecast.app.data.source.music.LyricsAggregator
 import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.TranscriptChapterClient
@@ -38,7 +38,7 @@ class AppContainer(application: Application) {
 
     val cacheManager = MediaCacheManager(application, initialLimit)
     val innerTubeClient = InnerTubeClient(httpClient, streamingHttpClient)
-    val lrclibClient = LrclibClient(httpClient)
+    val lyricsAggregator = LyricsAggregator(streamingHttpClient)
     val localScanner = LocalAudioScanner(application)
     val radioBrowserClient = RadioBrowserClient(httpClient)
     val itunesPodcastClient = ItunesPodcastClient(httpClient)
@@ -62,7 +62,7 @@ class AppContainer(application: Application) {
         httpClient = httpClient,
         cacheManager = cacheManager,
         innerTube = innerTubeClient,
-        lrclib = lrclibClient,
+        lyricsAggregator = lyricsAggregator,
         localScanner = localScanner,
         radioClient = radioBrowserClient,
         podcastClient = itunesPodcastClient,

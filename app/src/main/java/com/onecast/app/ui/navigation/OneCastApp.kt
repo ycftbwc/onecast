@@ -113,6 +113,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
     val activeArtist by viewModel.activeArtist.collectAsStateWithLifecycle()
     val isArtistLoading by viewModel.isArtistLoading.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val isLyricsLoading by viewModel.isLyricsLoading.collectAsStateWithLifecycle()
     val chapters by viewModel.chapters.collectAsStateWithLifecycle()
     val transcript by viewModel.transcript.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
@@ -540,6 +541,7 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                 LyricsNotesChaptersSheet(
                     playback = playback,
                     lyrics = lyrics,
+                    isLyricsLoading = isLyricsLoading,
                     chapters = chapters,
                     transcript = transcript,
                     bookmarks = bookmarks,
@@ -547,6 +549,8 @@ fun OneCastApp(viewModel: OneCastViewModel) {
                     onSeekTo = { viewModel.player.seekTo(it) },
                     onTogglePlay = { viewModel.player.togglePlayPause() },
                     onDeleteBookmark = viewModel::deleteBookmark,
+                    onRetryLyrics = viewModel::retryLyrics,
+                    onTryNextLyricsSource = viewModel::tryNextLyricsSource,
                     onDismiss = { showLyricsNotes = false },
                 )
             }

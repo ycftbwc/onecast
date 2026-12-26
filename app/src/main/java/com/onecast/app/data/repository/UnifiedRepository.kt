@@ -30,7 +30,7 @@ import com.onecast.app.data.source.music.InnerTubeClient
 import com.onecast.app.data.source.music.ListenBrainzScrobbler
 import com.onecast.app.data.source.music.LocalAudioScanner
 import com.onecast.app.data.source.music.LrcParser
-import com.onecast.app.data.source.music.LrclibClient
+import com.onecast.app.data.source.music.LyricsAggregator
 import com.onecast.app.data.source.music.SponsorBlockClient
 import com.onecast.app.data.source.podcast.ItunesPodcastClient
 import com.onecast.app.data.source.podcast.OpmlManager
@@ -91,7 +91,7 @@ class UnifiedRepository(
     private val httpClient: OkHttpClient,
     val cacheManager: MediaCacheManager,
     val innerTube: InnerTubeClient,
-    val lrclib: LrclibClient,
+    val lyricsAggregator: LyricsAggregator,
     val localScanner: LocalAudioScanner,
     val radioClient: RadioBrowserClient,
     val podcastClient: ItunesPodcastClient,
@@ -300,33 +300,34 @@ class UnifiedRepository(
         items.size
     }
 
-    suspend fun getLyricsForTrack(item: AudioItem): LyricsResult? = withContext(Dispatchers.IO) {
-        localScanner.findSidecarLrc(item.localFilePath)?.let { lrc ->
-            val lines = LrcParser.parse(lrc)
-            if (lines.isNotEmpty()) {
-                return@withContext LyricsResult(syncedLines = lines, plainText = lrc, source = "Local .lrc")
+    suspend fun getLyricsForTrack(
+        item: AudioItem,
+        forceRefresh: Boolean = false,
+        excludeProviders: Set<String> = emptySet(),
+    ): LyricsResult? = withContext(Dispatchers.IO) {
+        if (!forceRefresh && excludeProviders.isEmpty()) {
+            localScanner.findSidecarLrc(item.localFilePath)?.let { lrc ->
+                val lines = LrcParser.parse(lrc)
+                if (lines.isNotEmpty()) {
+                    return@withContext LyricsResult(syncedLines = lines, plainText = lrc, source = "Local .lrc")
+                }
+            }
+            cacheDao.getLyrics(item.id)?.let { cached ->
+                val lines = LrcParser.parse(cached.syncedLrc)
+                return@withContext LyricsResult(
+                    syncedLines = lines,
+                    plainText = cached.plainLyrics,
+                    source = cached.source,
+                    isInstrumental = cached.isInstrumental,
+                )
             }
         }
-        cacheDao.getLyrics(item.id)?.let { cached ->
-            val lines = LrcParser.parse(cached.syncedLrc)
-            return@withContext LyricsResult(
-                syncedLines = lines,
-                plainText = cached.plainLyrics,
-                source = cached.source,
-                isInstrumental = cached.isInstrumental,
-            )
-        }
-        val remote = lrclib.fetchLyrics(item.title, item.artistOrAuthor, (item.durationMs / 1000L).toInt())
+        val remote = lyricsAggregator.fetchLyrics(item, excludeProviders)
         if (remote != null) {
-            val lrcSerialized = remote.syncedLines.joinToString("\n") { line ->
-                val sec = line.timeMs / 1000L
-                val cs = (line.timeMs % 1000L) / 10L
-                "[%02d:%02d.%02d]%s".format(sec / 60L, sec % 60L, cs, line.text)
-            }
             cacheDao.putLyrics(
                 LyricsCacheEntity(
                     itemId = item.id,
-                    syncedLrc = lrcSerialized,
+                    syncedLrc = LrcParser.serializeToLrc(remote.syncedLines),
                     plainLyrics = remote.plainText,
                     source = remote.source,
                     isInstrumental = remote.isInstrumental,

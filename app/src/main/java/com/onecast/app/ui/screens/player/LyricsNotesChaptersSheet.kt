@@ -28,7 +28,9 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,6 +71,7 @@ private val TABS = listOf("Lyrics", "Notes", "Chapters", "Bookmarks")
 fun LyricsNotesChaptersSheet(
     playback: PlaybackUiState,
     lyrics: LyricsResult?,
+    isLyricsLoading: Boolean = false,
     chapters: List<Chapter>,
     transcript: List<TranscriptCue>,
     bookmarks: List<Bookmark>,
@@ -76,6 +79,8 @@ fun LyricsNotesChaptersSheet(
     onSeekTo: (Long) -> Unit,
     onTogglePlay: () -> Unit,
     onDeleteBookmark: (String) -> Unit,
+    onRetryLyrics: () -> Unit = {},
+    onTryNextLyricsSource: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val item = playback.currentItem ?: return
@@ -137,16 +142,46 @@ fun LyricsNotesChaptersSheet(
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
                     0 -> {
-                        if (syncedLines.isNotEmpty()) {
+                        if (isLyricsLoading) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CircularProgressIndicator(color = CrimsonPrimary, modifier = Modifier.size(32.dp))
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    "Searching lyrics providers…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else if (syncedLines.isNotEmpty()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                        .padding(horizontal = 16.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        "Source: ${lyrics?.source.orEmpty()} · Sync ${syncOffsetMs / 1000.0}s",
+                                        "Source: ${lyrics?.source.orEmpty()}",
+                                        style = MonoTabularStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = onTryNextLyricsSource) { Text("Switch") }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Sync ${syncOffsetMs / 1000.0}s",
                                         style = MonoTabularStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
@@ -192,16 +227,66 @@ fun LyricsNotesChaptersSheet(
                                     }
                                 }
                             }
-                        } else {
-                            val plain = lyrics?.plainText.orEmpty().ifBlank {
-                                if (lyrics?.isInstrumental == true) "Instrumental track" else "No synced lyrics found for this item yet."
+                        } else if (lyrics?.isInstrumental == true) {
+                            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Source: ${lyrics.source} · Instrumental",
+                                        style = MonoTabularStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = onTryNextLyricsSource) { Text("Switch") }
+                                }
+                                Text(
+                                    text = "Instrumental track",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                                )
                             }
-                            Text(
-                                text = plain,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp),
-                            )
+                        } else if (lyrics != null && lyrics.plainText.isNotBlank()) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Source: ${lyrics.source} · Plain",
+                                        style = MonoTabularStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = onTryNextLyricsSource) { Text("Switch") }
+                                }
+                                LazyColumn(
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                ) {
+                                    item(key = "plain_lyrics") {
+                                        Text(
+                                            text = lyrics.plainText,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Text(
+                                    text = "No matching lyrics found across providers yet.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                TextButton(onClick = onRetryLyrics) { Text("Retry") }
+                            }
                         }
                     }
 
